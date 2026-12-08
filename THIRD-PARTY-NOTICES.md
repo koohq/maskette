@@ -11,6 +11,12 @@ files below are, and others made them:
 
 `scripts/notices/nsis-COPYING.txt` is NSIS's own license file, kept so the
 notices can name the parts of the installer.
+`scripts/notices/onnxruntime-1.31.1-ThirdPartyNotices.txt` is ONNX Runtime's
+list of the third-party components it builds in, from the
+[v1.31.1 tag](https://github.com/microsoft/onnxruntime/blob/v1.31.1/ThirdPartyNotices.txt)
+of microsoft/onnxruntime. The onnxruntime-web package does not ship it, so it
+is kept here for the notices; its file name follows the version of
+onnxruntime-web.
 
 ## Everything in a build
 

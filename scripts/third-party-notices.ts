@@ -98,6 +98,8 @@ type Package = {
   holder: string;
   url: string;
   note?: string | undefined;
+  /** Texts that always go with the package whatever its license, like the list of what its binaries bundle. */
+  alsoTexts?: string[] | undefined;
 };
 
 function addPackage(pkg: Package) {
@@ -117,10 +119,10 @@ function addPackage(pkg: Package) {
     if (ids.length === 0 || !ids.every(isAccepted)) {
       problems.push(`${where}: its license file reads as ${ids.join(" AND ") || "nothing known"}`);
     }
-    addComponent(
-      { name: pkg.name, version: pkg.version, group: pkg.group, license: ids.join(" AND "), url: pkg.url },
-      files.map((file) => file.text),
-    );
+    addComponent({ name: pkg.name, version: pkg.version, group: pkg.group, license: ids.join(" AND "), url: pkg.url }, [
+      ...files.map((file) => file.text),
+      ...(pkg.alsoTexts ?? []),
+    ]);
     return;
   }
 
@@ -150,6 +152,7 @@ function addPackage(pkg: Package) {
       else componentTexts.push(text);
     }
   }
+  componentTexts.push(...(pkg.alsoTexts ?? []));
   let note = pkg.note;
   if (wanted.has("MPL-2.0")) {
     note = [note, "Its source code is at the link above."].filter(Boolean).join(" ");
@@ -290,11 +293,31 @@ const NPM_HOLDERS: Record<string, string> = {
 };
 const NPM_NOTES: Record<string, (version: string) => string> = {
   "onnxruntime-web": () =>
-    "Its WebAssembly module also holds third-party components, which ONNX Runtime lists in its ThirdPartyNotices.txt.",
+    "Its WebAssembly module also holds third-party components. ONNX Runtime lists them in its " +
+    "ThirdPartyNotices.txt, which follows its license text.",
   "@mediapipe/tasks-vision": (version) =>
     "Its WebAssembly module is built with third-party components; see the third_party folder of the MediaPipe " +
     `source: https://github.com/google-ai-edge/mediapipe/tree/v${version}/third_party`,
 };
+/**
+ * A package's own list of what its binaries bundle, which the package does not ship: kept in scripts/notices/ for
+ * each version, so updating the package stops the list until the matching file is added.
+ */
+const NPM_BUNDLED_NOTICES: Record<string, (version: string) => { file: string; source: string }> = {
+  "onnxruntime-web": (version) => ({
+    file: `onnxruntime-${version}-ThirdPartyNotices.txt`,
+    source: `https://github.com/microsoft/onnxruntime/blob/v${version}/ThirdPartyNotices.txt`,
+  }),
+};
+
+function bundledNotices(manifest: NpmManifest): string[] | undefined {
+  const bundled = NPM_BUNDLED_NOTICES[manifest.name]?.(manifest.version);
+  if (bundled === undefined) return undefined;
+  const path = join(root, "scripts", "notices", bundled.file);
+  if (existsSync(path)) return [readFileSync(path, "utf8")];
+  problems.push(`${manifest.name} ${manifest.version}: add scripts/notices/${bundled.file} (from ${bundled.source})`);
+  return undefined;
+}
 
 /** Where Node would find `name` from `from`: the nearest node_modules on the way up. */
 function resolvePackage(name: string, from: string): string | undefined {
@@ -354,6 +377,7 @@ while (queue.length > 0) {
       holder,
       url: `https://www.npmjs.com/package/${manifest.name}/v/${manifest.version}`,
       note: NPM_NOTES[manifest.name]?.(manifest.version),
+      alsoTexts: bundledNotices(manifest),
     });
   }
   for (const name of Object.keys(manifest.dependencies ?? {})) queue.push({ name, from: dir, optional: false });
