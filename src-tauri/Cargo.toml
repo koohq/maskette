@@ -33,8 +33,7 @@ keyring = "4.2.0"
 which = "8.0.6"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
 regex = "1.13.1"
-# 9.4.x was days old; stay on a release that has been out a while.
-zip = { version = "=9.3.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 base64 = "0.23.1"
 ab_glyph = "0.2.32"
 dejavu = "2.37.0"
