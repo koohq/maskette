@@ -126,4 +126,10 @@ export default defineConfig({
   preview: {
     headers: crossOriginIsolationHeaders,
   },
+  build: {
+    // Vite's 500 kB default is about download time on the web. Here the files are read from the app itself, so the
+    // main chunk (about 1.4 MB with React, MUI, onnxruntime and MediaPipe) and pixi.js (about 1 MB, imported only when
+    // the editor opens) cost no waiting. The limit stays, to point out a chunk that grows well past them.
+    chunkSizeWarningLimit: 2000,
+  },
 });
