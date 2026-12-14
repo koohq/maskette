@@ -71,11 +71,15 @@ pub fn run() {
 
             // Built here rather than in tauri.conf.json, so the backend's
             // address and token can be injected before the UI loads.
+            // Tauri's own drop handler is turned off: on Windows it takes file
+            // drops away from WebView2, and the workspace reads dropped images
+            // from the page's `drop` event.
             WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("Maskette")
                 .inner_size(1280.0, 720.0)
                 .min_inner_size(1024.0, 640.0)
                 .center()
+                .disable_drag_drop_handler()
                 .initialization_script(backend.init_script())
                 .build()?;
 
