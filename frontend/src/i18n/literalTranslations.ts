@@ -118,7 +118,7 @@ const en: Record<string, string> = {
   "审计数据加载失败，请确认后端服务正在运行。": "Audit data failed to load. Check that the backend service is running.",
   审计面板: "Audit Panel",
   小时: "hours",
-  已取消: "Cancelled",
+  已取消: "Canceled",
   并发生成上限: "Concurrent generation limit",
   并按图片均摊: "averaged by image",
   并行占用: "Running in parallel",
