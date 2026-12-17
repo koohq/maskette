@@ -21,6 +21,7 @@ type AgentPanelProps = {
   onOpenVersion: (imageId: string) => void;
   onDeleteMessage: (seq: number) => void;
   onRegenerate: () => void;
+  onRetryImage?: ((imageId: string) => void) | undefined;
 };
 
 export function AgentPanel({
@@ -38,6 +39,7 @@ export function AgentPanel({
   onOpenVersion,
   onDeleteMessage,
   onRegenerate,
+  onRetryImage,
 }: AgentPanelProps) {
   const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -75,6 +77,7 @@ export function AgentPanel({
             onOpenImage={onOpenImage}
             onOpenVersion={onOpenVersion}
             onRegenerate={onRegenerate}
+            onRetryImage={onRetryImage}
             running={running}
           />
         )}

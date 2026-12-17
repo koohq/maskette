@@ -16,6 +16,7 @@ export const DETAIL_CODES = new Set([
   "conversation_running",
   "message_not_found",
   "nothing_to_regenerate",
+  "retry_unavailable",
   "empty_message",
   "too_many_files",
   "too_many_references",

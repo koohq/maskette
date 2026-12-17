@@ -112,8 +112,11 @@ const ja: TranslationResource = {
     stop: "停止",
     dropHint: "ドロップして参考画像を追加",
     thinking: "考え中…",
-    regenerate: "再生成",
+    regenerate: "返信を再生成",
     retry: "再試行",
+    retryImage: "画像を再生成",
+    retryImageHint:
+      "会話はやり直さず、同じ指示と参考画像で画像を再生成します。チャット分のトークンは使わず、画像 1 枚分の生成だけを行います。このバージョンも残ります。",
     deleteMessage: "返信を削除",
     confirmDeleteMessage:
       "この返信を削除しますか？以降の会話では、この返信の内容は使われません。生成済みの画像は残ります。",
@@ -146,6 +149,7 @@ const ja: TranslationResource = {
     actions: {
       local_revision: "部分再生成",
       annotated_revision: "注釈から再生成",
+      retry_image: "画像を再生成",
     },
     referencesAdded: "参考画像を追加しました",
     openInEditor: "エディターで開く",
@@ -208,6 +212,7 @@ const ja: TranslationResource = {
       conversation_running: "アシスタントが作業中です。終わってから、もう一度試してください。",
       message_not_found: "この返信が見つかりません。画面を開き直してください。",
       nothing_to_regenerate: "再生成できるメッセージがありません。",
+      retry_unavailable: "この画像は再生成できなくなりました。画面を開き直してください。",
       empty_message: "メッセージが空です。文字を入力するか、画像を添付してください。",
       too_many_files: "1 回のメッセージで添付できる画像は 6 枚までです。",
       too_many_references: "1 つのプロジェクトに追加できる参考画像は 8 枚までです。",

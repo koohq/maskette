@@ -12,7 +12,7 @@ use image::DynamicImage;
 use serde_json::{Value, json};
 
 use super::llm::ToolSpec;
-use super::store::{Conversation, DESIGN_ROLES, DesignImage, Entry};
+use super::store::{Conversation, DESIGN_ROLES, DesignImage, Entry, event_seq, event_type};
 use crate::backend::SharedState;
 use crate::backend::chat_api::JsonObject;
 use crate::backend::failure::Failure;
@@ -236,6 +236,103 @@ fn clean_text(text: &str) -> String {
 
 pub fn reference_key(kind: &str, key: &str) -> String {
     format!("{kind}:{key}")
+}
+
+/// The `action` of the user message a retry adds to the timeline.
+pub const RETRY_ACTION: &str = "retry_image";
+
+/// The newest generated version and the tool call that makes it again: the
+/// same tool, instructions and base version, run without the model. `None`
+/// when no version may be retried.
+///
+/// Nothing new is stored: the version keeps its instructions and base, and
+/// the `tool` event just before it names the tool that made it (an annotated
+/// regeneration also saves an `agent` version, so its source cannot tell).
+/// The tool reads the references and the image model when it runs again.
+pub fn retry_call(conversation: &Conversation) -> Option<(&DesignImage, &'static str, JsonObject)> {
+    let state = &conversation.state;
+    // The screen's eye correction copies a version; the retry stays with
+    // the version it copied.
+    let image = state
+        .images
+        .iter()
+        .rev()
+        .find(|image| image.source != "auto_symmetry")?;
+    if image.source != "agent" {
+        return None;
+    }
+    let approved = |id: &str| {
+        [&state.approved_design_id, &state.approved_front_id]
+            .iter()
+            .any(|approved| approved.as_deref() == Some(id))
+    };
+    let copy_approved = state.images.iter().any(|copy| {
+        copy.source == "auto_symmetry"
+            && copy.parent_id.as_deref() == Some(image.id.as_str())
+            && approved(&copy.id)
+    });
+    if approved(&image.id) || copy_approved {
+        return None;
+    }
+    // Once the user has said something else, the chat has moved on.
+    let later_message = conversation.events.iter().any(|event| {
+        event_seq(event) > image.created_seq
+            && event_type(event) == "user_message"
+            && event.get("action").and_then(Value::as_str) != Some(RETRY_ACTION)
+    });
+    if later_message {
+        return None;
+    }
+    let made_by = conversation
+        .events
+        .iter()
+        .rev()
+        .find(|event| event_seq(event) < image.created_seq && event_type(event) == "tool")?
+        .get("tool")
+        .and_then(Value::as_str)?;
+    let parent = match image.parent_id.as_deref() {
+        Some(id) => Some(state.image(Some(id))?),
+        None => None,
+    };
+    let parent_id = parent.map(|parent| Value::from(parent.id.clone()));
+    let made_from_approved =
+        |approved: &Option<String>| image.parent_id.is_some() && image.parent_id == *approved;
+    let mut arguments = JsonObject::new();
+    arguments.insert("instructions".to_owned(), image.instructions.clone().into());
+    let tool = match made_by {
+        "generate_design" => {
+            if image.role == "design_turnaround" {
+                arguments.insert("view".to_owned(), "turnaround".into());
+                if let Some(parent_id) = parent_id {
+                    arguments.insert("base_image_id".to_owned(), parent_id);
+                }
+            }
+            "generate_design"
+        }
+        // The base is pinned: the current version is the retried one now.
+        "revise_design" => {
+            arguments.insert("base_image_id".to_owned(), parent_id?);
+            "revise_design"
+        }
+        "revise_front_view" => {
+            arguments.insert("base_image_id".to_owned(), parent_id?);
+            "revise_front_view"
+        }
+        // Made from the approved design, or without one (skip_design).
+        "generate_front_view" if image.parent_id == state.approved_design_id => {
+            arguments.insert("skip_design".to_owned(), parent.is_none().into());
+            "generate_front_view"
+        }
+        "generate_turnaround" if made_from_approved(&state.approved_front_id) => {
+            "generate_turnaround"
+        }
+        "generate_eye_detail" if made_from_approved(&state.approved_front_id) => {
+            arguments.clear();
+            "generate_eye_detail"
+        }
+        _ => return None,
+    };
+    Some((image, tool, arguments))
 }
 
 pub async fn run_tool(name: &str, arguments: &JsonObject, context: &ToolContext) -> ToolResult {

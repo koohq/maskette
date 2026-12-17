@@ -51,6 +51,7 @@ const conversation: Conversation = {
     approved_design_id: null,
     current_front_id: "front-3",
     approved_front_id: "front-2",
+    retry_image_id: null,
   },
 };
 

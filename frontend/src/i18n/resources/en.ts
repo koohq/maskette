@@ -113,8 +113,11 @@ const en: TranslationResource = {
     stop: "Stop",
     dropHint: "Drop to add reference images",
     thinking: "Thinking…",
-    regenerate: "Regenerate",
+    regenerate: "Regenerate reply",
     retry: "Retry",
+    retryImage: "Regenerate image",
+    retryImageHint:
+      "Regenerates the image with the same instructions and reference images, without rerunning the chat. Only runs one image generation without using chat tokens. This version is also kept.",
     deleteMessage: "Delete reply",
     confirmDeleteMessage:
       "Delete this reply? It is also removed from the assistant's context. Generated images are kept.",
@@ -147,6 +150,7 @@ const en: TranslationResource = {
     actions: {
       local_revision: "Local generation",
       annotated_revision: "Regenerate from annotations",
+      retry_image: "Regenerate image",
     },
     referencesAdded: "Added reference images",
     openInEditor: "Open in editor",
@@ -210,6 +214,7 @@ const en: TranslationResource = {
       conversation_running: "The assistant is working, please try again shortly.",
       message_not_found: "That reply was not found. Reopen the page.",
       nothing_to_regenerate: "There is no message of yours to answer again.",
+      retry_unavailable: "This image can no longer be regenerated. Reopen the page.",
       empty_message: "The message is empty. Type something or attach an image.",
       too_many_files: "Up to 6 images per message.",
       too_many_references: "Too many reference images (max 8 per chat).",

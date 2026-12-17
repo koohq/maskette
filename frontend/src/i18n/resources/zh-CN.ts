@@ -109,8 +109,11 @@ const zhCN = {
     stop: "停止",
     dropHint: "松开以添加参考图",
     thinking: "正在思考…",
-    regenerate: "重新生成",
+    regenerate: "重新生成回复",
     retry: "重试",
+    retryImage: "重新生成图片",
+    retryImageHint:
+      "不重新进行对话，用相同的提示词和参考图重新生成图片。只进行一次生图，不消耗对话 token。这个版本也会保留。",
     deleteMessage: "删除回复",
     confirmDeleteMessage: "删除这条回复？它也会从助手的上下文里去掉，已生成的图片会保留。",
     you: "你",
@@ -142,6 +145,7 @@ const zhCN = {
     actions: {
       local_revision: "局部生成",
       annotated_revision: "按标注重新生成",
+      retry_image: "重新生成图片",
     },
     referencesAdded: "添加了参考图",
     openInEditor: "在编辑器中打开",
@@ -203,6 +207,7 @@ const zhCN = {
       conversation_running: "助手正在处理，请稍后再试。",
       message_not_found: "找不到这条回复。请重新打开页面。",
       nothing_to_regenerate: "没有可以重新回答的消息。",
+      retry_unavailable: "这张图片已无法重新生成。请重新打开页面。",
       empty_message: "消息是空的。请输入文字或添加图片。",
       too_many_files: "一次最多上传 6 张图。",
       too_many_references: "参考图太多了（每个对话最多 8 张）。",

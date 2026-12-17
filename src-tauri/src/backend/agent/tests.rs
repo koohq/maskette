@@ -2129,6 +2129,281 @@ async fn regenerate_needs_a_user_turn() {
     assert_eq!(json_body(response).await["detail"], "nothing_to_regenerate");
 }
 
+impl Setup {
+    async fn retry(&self, id: &str, image_id: &str) -> Response {
+        self.post(&format!(
+            "/api/agent/conversations/{id}/images/{image_id}/retry"
+        ))
+        .await
+    }
+
+    async fn save_version(&self, id: &str, base: &str, source: &str) -> Value {
+        let response = self
+            .form(
+                &format!("/api/agent/conversations/{id}/versions"),
+                &[
+                    Part::text("base_image_id", base),
+                    Part::text("recipe", "{}"),
+                    Part::text("source", source),
+                    Part::file("image", "edit.png", "image/png", png(80, 110, [5, 5, 200])),
+                ],
+            )
+            .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        json_body(response).await
+    }
+}
+
+#[tokio::test]
+async fn retry_generates_the_newest_image_again_without_the_model() {
+    let setup = setup(auto_design).await;
+    let id = setup.start().await;
+    let body = setup.send(&id, "", 1, &[]).await;
+    assert_eq!(body["state"]["retry_image_id"], "design-1");
+    setup.llm.set(no_llm);
+    let calls = setup.llm.calls();
+
+    let response = setup.retry(&id, "design-1").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(json_body(response).await["running"], true);
+    let body = setup.settled(&id).await;
+    let retried = images(&body).last().unwrap().clone();
+    assert_eq!(retried["id"], "design-2");
+    assert_eq!(retried["source"], "agent");
+    assert_eq!(retried["instructions"], "soft eyes");
+    assert_eq!(retried["parent_id"], Value::Null);
+    // The old version stays and the new one is the current design.
+    assert_eq!(images(&body)[0]["id"], "design-1");
+    assert_eq!(body["state"]["current_design_id"], "design-2");
+    let (first, again) = (setup.job(&body, "design-1"), setup.job(&body, "design-2"));
+    assert_eq!(again.generation_mode, Mode::CharacterFront);
+    assert_eq!(again.free_text, first.free_text);
+    assert_eq!(again.reference_keys, first.reference_keys);
+    assert_eq!(
+        tools(&body).last().unwrap(),
+        &("generate_design".to_owned(), "succeeded".to_owned())
+    );
+    let user = events(&body, "user_message")
+        .last()
+        .copied()
+        .unwrap()
+        .clone();
+    assert_eq!(
+        (&user["action"], &user["image_id"]),
+        (&json!("retry_image"), &json!("design-1"))
+    );
+    let said = setup.transcript(&id).last().unwrap()["content"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(
+        said.starts_with("[app action]") && said.ends_with("(succeeded)"),
+        "{said}"
+    );
+    assert_eq!(setup.llm.calls(), calls);
+
+    // Only the newest version can be retried, and the retry has no reply to
+    // run again.
+    assert_eq!(body["state"]["retry_image_id"], "design-2");
+    let stale = setup.retry(&id, "design-1").await;
+    assert_eq!(stale.status(), StatusCode::CONFLICT);
+    assert_eq!(json_body(stale).await["detail"], "retry_unavailable");
+    let regenerate = setup
+        .post(&format!("/api/agent/conversations/{id}/regenerate"))
+        .await;
+    assert_eq!(regenerate.status(), StatusCode::CONFLICT);
+    assert_eq!(setup.llm.calls(), calls);
+}
+
+#[tokio::test]
+async fn a_retried_revision_starts_from_the_same_base() {
+    let setup = setup(auto_front).await;
+    let id = setup.start().await;
+    setup.send(&id, "", 1, &[]).await;
+    setup.llm.set(no_llm);
+    // A front view made without a design is made without one again.
+    assert_eq!(setup.retry(&id, "front-1").await.status(), StatusCode::OK);
+    let body = setup.settled(&id).await;
+    let again = setup.job(&body, "front-2");
+    assert_eq!(again.generation_mode, Mode::FrontDesign);
+    assert_eq!(
+        again.reference_keys,
+        setup.job(&body, "front-1").reference_keys
+    );
+
+    setup.llm.set(|messages| {
+        if last_is_user(messages) {
+            call(
+                "",
+                "revise_front_view",
+                json!({"instructions": "shorter bangs"}),
+            )
+        } else {
+            say("改好了。")
+        }
+    });
+    let body = setup.send(&id, "刘海短一点", 0, &[]).await;
+    assert_eq!(images(&body).last().unwrap()["parent_id"], "front-2");
+    assert_eq!(body["state"]["retry_image_id"], "front-3");
+    setup.llm.set(no_llm);
+    assert_eq!(setup.retry(&id, "front-3").await.status(), StatusCode::OK);
+    let body = setup.settled(&id).await;
+    let retried = images(&body).last().unwrap().clone();
+    assert_eq!(retried["id"], "front-4");
+    // From front-2 like front-3, not from front-3, the current one by then.
+    assert_eq!(retried["parent_id"], "front-2");
+    assert_eq!(retried["instructions"], "shorter bangs");
+    let again = setup.job(&body, "front-4");
+    assert_eq!(again.generation_mode, Mode::FrontRevision);
+    assert_eq!(
+        again.reference_keys,
+        setup.job(&body, "front-3").reference_keys
+    );
+}
+
+#[tokio::test]
+async fn retry_is_offered_until_the_image_is_edited_approved_or_answered() {
+    let setup = setup(auto_front).await;
+    let id = setup.start().await;
+    setup.send(&id, "", 1, &[]).await;
+
+    // The screen's eye correction leaves the retry on the generated version.
+    let body = setup.save_version(&id, "front-1", "auto_symmetry").await;
+    assert_eq!(body["state"]["retry_image_id"], "front-1");
+    // A manual edit is the user's own version.
+    let body = setup.save_version(&id, "front-1", "").await;
+    assert_eq!(body["state"]["retry_image_id"], Value::Null);
+    let refused = setup.retry(&id, "front-1").await;
+    assert_eq!(refused.status(), StatusCode::CONFLICT);
+
+    // An annotated regeneration saves an `agent` version, but is no tool call.
+    setup.llm.set(no_llm);
+    setup
+        .form(
+            &format!("/api/agent/conversations/{id}/annotated-revision"),
+            &[
+                Part::text("base_image_id", "front-1"),
+                Part::text("instructions", "刘海剪短"),
+                Part::file(
+                    "image",
+                    "annotated.png",
+                    "image/png",
+                    png(80, 110, [255, 0, 0]),
+                ),
+            ],
+        )
+        .await;
+    let body = setup.settled(&id).await;
+    assert_eq!(images(&body).last().unwrap()["source"], "agent");
+    assert_eq!(body["state"]["retry_image_id"], Value::Null);
+
+    // A new generation can be retried until the user says something else...
+    setup.llm.set(|messages| {
+        if last_is_user(messages) {
+            call("", "generate_front_view", json!({"skip_design": true}))
+        } else {
+            say("新的一版。")
+        }
+    });
+    let body = setup.send(&id, "重新做一个", 0, &[]).await;
+    let newest = images(&body).last().unwrap()["id"].clone();
+    assert_eq!(body["state"]["retry_image_id"], newest);
+    setup.llm.set(|_| say("好的。"));
+    let body = setup.send(&id, "眼睛呢？", 0, &[]).await;
+    assert_eq!(body["state"]["retry_image_id"], Value::Null);
+
+    // ...or approves it.
+    setup.llm.set(|messages| {
+        if last_is_user(messages) {
+            call("", "generate_front_view", json!({"skip_design": true}))
+        } else {
+            say("再来一版。")
+        }
+    });
+    let body = setup.send(&id, "再做一个", 0, &[]).await;
+    let newest = images(&body).last().unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(body["state"]["retry_image_id"], newest.as_str());
+    setup.llm.set(|_| say("确认了。"));
+    let body = setup
+        .send(
+            &id,
+            "",
+            0,
+            &[("action", "approve_front"), ("image_id", &newest)],
+        )
+        .await;
+    assert_eq!(body["state"]["approved_front_id"], newest.as_str());
+    assert_eq!(body["state"]["retry_image_id"], Value::Null);
+}
+
+#[tokio::test]
+async fn the_turnaround_and_eye_close_up_retry_from_the_approved_front_view() {
+    let setup = setup(auto_front).await;
+    let id = setup.start().await;
+    setup.send(&id, "", 1, &[]).await;
+    setup.llm.set(|messages| {
+        if last_is_user(messages) {
+            call(
+                "",
+                "generate_turnaround",
+                json!({"instructions": "long back hair"}),
+            )
+        } else {
+            say("四视图完成。")
+        }
+    });
+    let body = setup
+        .send(
+            &id,
+            "",
+            0,
+            &[("action", "approve_front"), ("image_id", "front-1")],
+        )
+        .await;
+    assert_eq!(body["state"]["retry_image_id"], "turnaround-1");
+    setup.llm.set(no_llm);
+    assert_eq!(
+        setup.retry(&id, "turnaround-1").await.status(),
+        StatusCode::OK
+    );
+    let body = setup.settled(&id).await;
+    let retried = images(&body).last().unwrap().clone();
+    assert_eq!(
+        (
+            &retried["id"],
+            &retried["parent_id"],
+            &retried["instructions"]
+        ),
+        (
+            &json!("turnaround-2"),
+            &json!("front-1"),
+            &json!("long back hair")
+        )
+    );
+    assert_eq!(
+        setup.job(&body, "turnaround-2").generation_mode,
+        Mode::Turnaround
+    );
+
+    setup.llm.set(|messages| {
+        if last_is_user(messages) {
+            call("", "generate_eye_detail", json!({}))
+        } else {
+            say("目の拡大図。")
+        }
+    });
+    let body = setup.send(&id, "要眼睛特写", 0, &[]).await;
+    assert_eq!(body["state"]["retry_image_id"], "eyes-1");
+    setup.llm.set(no_llm);
+    assert_eq!(setup.retry(&id, "eyes-1").await.status(), StatusCode::OK);
+    let body = setup.settled(&id).await;
+    assert_eq!(images(&body).last().unwrap()["id"], "eyes-2");
+    assert_eq!(setup.job(&body, "eyes-2").generation_mode, Mode::EyeDetail);
+}
+
 #[tokio::test]
 async fn events_stream_live_after_the_cursor() {
     let setup = setup(|_| say("你好呀")).await;

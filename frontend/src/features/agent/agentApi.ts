@@ -77,6 +77,8 @@ export const conversationSchema = z.object({
     approved_design_id: z.string().nullable().default(null),
     current_front_id: z.string().nullable(),
     approved_front_id: z.string().nullable(),
+    /** The newest generated version, while it can be generated again without the assistant. */
+    retry_image_id: z.string().nullable().default(null),
   }),
 });
 
@@ -266,6 +268,13 @@ export function deleteAssistantMessage(id: string, seq: number) {
 
 export function regenerateLastTurn(id: string) {
   return request(`/conversations/${id}/regenerate`, conversationSchema, { method: "POST" });
+}
+
+/** Generate a version again with the same tool, instructions and references, without the assistant. */
+export function retryImage(id: string, imageId: string) {
+  return request(`/conversations/${id}/images/${encodeURIComponent(imageId)}/retry`, conversationSchema, {
+    method: "POST",
+  });
 }
 
 const SSE_RETRY_MS = 3000;

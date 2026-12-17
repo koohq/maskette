@@ -109,6 +109,10 @@ pub fn routes() -> Router<SharedState> {
             delete(delete_message),
         )
         .route("/api/agent/conversations/{id}/regenerate", post(regenerate))
+        .route(
+            "/api/agent/conversations/{id}/images/{image_id}/retry",
+            post(retry_image),
+        )
         .route("/api/agent/conversations/{id}/cancel", post(cancel_run))
         .route("/api/agent/conversations/{id}/events", get(stream_events))
         .route(
@@ -201,6 +205,8 @@ fn out(state: &SharedState, conversation: &Conversation) -> Json<Value> {
             "current_front_id": agent_state.current_front_id,
             "approved_front_id": agent_state.approved_front_id,
             "analysis": agent_state.analysis,
+            // The version the chat offers to generate again.
+            "retry_image_id": tools::retry_call(conversation).map(|(image, ..)| &image.id),
         },
     }))
 }
@@ -657,6 +663,42 @@ async fn regenerate(
         history::prepare_regenerate(&entry, &mut conversation).map_err(conflict)?;
     }
     state.agent.runner.start(&state, entry.clone());
+    Ok(out(&state, &entry.lock()))
+}
+
+/// Generates the newest generated version again with the same tool,
+/// instructions and base version, without the model; the result is a new
+/// version and the old one stays.
+async fn retry_image(
+    State(state): State<SharedState>,
+    UrlPath((id, image_id)): UrlPath<(String, String)>,
+) -> Result<Json<Value>, ApiError> {
+    let entry = require(&state, &id)?;
+    ensure_idle(&state, &id)?;
+    let (tool, arguments) = {
+        let mut conversation = entry.lock();
+        let Some((tool, arguments)) = tools::retry_call(&conversation)
+            .filter(|(image, ..)| image.id == image_id)
+            .map(|(_, tool, arguments)| (tool, arguments))
+        else {
+            return Err(conflict("retry_unavailable"));
+        };
+        entry.emit(
+            &mut conversation,
+            "user_message",
+            json!({"text": "", "action": tools::RETRY_ACTION, "image_id": image_id, "attachments": []}),
+        );
+        (tool, arguments)
+    };
+    let note = format!(
+        "the user had the app generate {image_id} again ({tool} with the same instructions), as a new version"
+    );
+    state.agent.runner.start_direct(
+        &state,
+        entry.clone(),
+        DirectAction::Retry { tool, arguments },
+        note,
+    );
     Ok(out(&state, &entry.lock()))
 }
 

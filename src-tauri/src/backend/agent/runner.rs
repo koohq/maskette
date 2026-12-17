@@ -1,6 +1,7 @@
 //! The agent loop: user message -> model -> tools -> model ... until the
 //! model waits for the user. Editor actions (local and annotated
-//! regeneration) run through the same timeline and lock, without the model.
+//! regeneration) and image retries run through the same timeline and lock,
+//! without the model.
 //!
 //! Ported from the old backend's `app/agent/runner.py`.
 
@@ -17,6 +18,7 @@ use super::llm::{self, ToolCall};
 use super::store::{Conversation, DESIGN_ROLES, DesignImage, Entry};
 use super::tools::{self, GENERATION_TOOLS, LocalRevision, ToolContext};
 use crate::backend::SharedState;
+use crate::backend::chat_api::JsonObject;
 use crate::backend::failure::Failure;
 use crate::backend::prompts::Overrides;
 
@@ -203,13 +205,18 @@ fn state_summary(conversation: &Conversation) -> Value {
     })
 }
 
-/// An editor action that runs without the model.
+/// An action that runs without the model: an editor action, or a retry of
+/// the newest generated image ([`tools::retry_call`]).
 pub enum DirectAction {
     LocalRevision(LocalRevision),
     AnnotatedRevision {
         base: DesignImage,
         image: Vec<u8>,
         instructions: String,
+    },
+    Retry {
+        tool: &'static str,
+        arguments: JsonObject,
     },
 }
 
@@ -218,6 +225,15 @@ impl DirectAction {
         match self {
             Self::LocalRevision(_) => "local_revision",
             Self::AnnotatedRevision { .. } => "annotated_revision",
+            Self::Retry { tool, .. } => tool,
+        }
+    }
+
+    /// How the transcript line starts, for the model.
+    fn transcript_tag(&self) -> &'static str {
+        match self {
+            Self::Retry { .. } => "[app action]",
+            Self::LocalRevision(_) | Self::AnnotatedRevision { .. } => "[editor action]",
         }
     }
 }
@@ -467,7 +483,7 @@ async fn run_direct(
     action: Box<DirectAction>,
     note: &str,
 ) {
-    let name = action.tool_name();
+    let (name, tag) = (action.tool_name(), action.transcript_tag());
     let result = execute(state, entry, cancelled, name, Action::Direct(action)).await;
     let outcome = if result.get("ok") == Some(&Value::Bool(true)) {
         "succeeded".to_owned()
@@ -483,7 +499,7 @@ async fn run_direct(
     let mut conversation = entry.lock();
     conversation.llm_messages.push(json!({
         "role": "user",
-        "content": format!("[editor action] {note} ({outcome})"),
+        "content": format!("{tag} {note} ({outcome})"),
     }));
     entry.save(&conversation);
 }
@@ -529,6 +545,9 @@ async fn execute(
             } => tools::run_annotated_revision(&context, &base, image, &instructions)
                 .await
                 .map(|image| json!({"ok": true, "image_id": image.id})),
+            DirectAction::Retry { tool, arguments } => {
+                tools::run_tool(tool, &arguments, &context).await
+            }
         },
     };
     let mut conversation = entry.lock();

@@ -34,7 +34,7 @@ describe("assistant reply actions", () => {
     );
     expect(screen.queryByText("被删掉的")).toBeNull();
     expect(screen.getAllByRole("button", { name: "删除回复" })).toHaveLength(2);
-    const regenerate = screen.getAllByRole("button", { name: "重新生成" });
+    const regenerate = screen.getAllByRole("button", { name: "重新生成回复" });
     expect(regenerate).toHaveLength(1);
     fireEvent.click(regenerate[0]!);
     expect(onRegenerate).toHaveBeenCalledOnce();
@@ -54,7 +54,7 @@ describe("assistant reply actions", () => {
         running
       />,
     );
-    expect(screen.queryByRole("button", { name: "重新生成" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "重新生成回复" })).toBeNull();
     expect(screen.queryByRole("button", { name: "删除回复" })).toBeNull();
   });
 });

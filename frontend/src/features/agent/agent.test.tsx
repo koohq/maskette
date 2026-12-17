@@ -4,7 +4,7 @@ import i18n from "../../i18n";
 import { type AgentEvent, applyEvent, type Conversation } from "./agentApi";
 import { ChatTimeline } from "./ChatTimeline";
 
-function conversation(approved: string | null = null): Conversation {
+function conversation(approved: string | null = null, retry: string | null = null): Conversation {
   return {
     id: "c",
     title: "",
@@ -22,6 +22,7 @@ function conversation(approved: string | null = null): Conversation {
       approved_design_id: null,
       current_front_id: "front-1",
       approved_front_id: approved,
+      retry_image_id: retry,
     },
   };
 }
@@ -332,5 +333,60 @@ describe("ChatTimeline", () => {
       />,
     );
     expect(screen.queryByRole("button", { name: "重试" })).toBeNull();
+  });
+
+  it("offers to regenerate only the image the backend names, apart from the reply", () => {
+    const onRetryImage = vi.fn();
+    const onRegenerate = vi.fn();
+    const events: AgentEvent[] = [
+      { seq: 1, type: "user_message", text: "出一版" },
+      { ...frontImage, seq: 2, image_id: "front-1" },
+      { ...frontImage, seq: 3, image_id: "front-2" },
+      { seq: 4, type: "assistant_message", text: "看看可以吗？" },
+    ];
+    const props = { events, onApprove: vi.fn(), onOpenImage: vi.fn(), onRegenerate, onRetryImage };
+    const { rerender } = render(
+      <ChatTimeline {...props} conversation={conversation(null, "front-2")} running={false} />,
+    );
+    const retry = screen.getAllByRole("button", { name: "重新生成图片" });
+    expect(retry).toHaveLength(1);
+    expect(retry[0]!.title).toContain("不重新进行对话");
+    fireEvent.click(retry[0]!);
+    expect(onRetryImage).toHaveBeenCalledWith("front-2");
+    expect(onRegenerate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "重新生成回复" }));
+    expect(onRegenerate).toHaveBeenCalledOnce();
+
+    rerender(<ChatTimeline {...props} conversation={conversation(null, "front-2")} running />);
+    expect(screen.queryByRole("button", { name: "重新生成图片" })).toBeNull();
+    rerender(<ChatTimeline {...props} conversation={conversation()} running={false} />);
+    expect(screen.queryByRole("button", { name: "重新生成图片" })).toBeNull();
+  });
+
+  it("labels a retry in the chat and offers no reply to regenerate after it", () => {
+    const events: AgentEvent[] = [
+      { seq: 1, type: "user_message", text: "出一版" },
+      { ...frontImage, seq: 2, image_id: "front-1" },
+      { seq: 3, type: "assistant_message", text: "看看可以吗？" },
+      { seq: 4, type: "user_message", text: "", action: "retry_image", image_id: "front-1" },
+      { seq: 5, type: "error", message: "internal error" },
+    ];
+    render(
+      <ChatTimeline
+        conversation={conversation(null, "front-1")}
+        events={events}
+        onApprove={vi.fn()}
+        onDeleteMessage={vi.fn()}
+        onOpenImage={vi.fn()}
+        onRegenerate={vi.fn()}
+        onRetryImage={vi.fn()}
+        running={false}
+      />,
+    );
+    expect(screen.getByText(/重新生成图片 · front-1/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "重新生成回复" })).toBeNull();
+    // The turn-level retry runs the assistant again, which a retry never did.
+    expect(screen.queryByRole("button", { name: "重试" })).toBeNull();
+    expect(screen.getByRole("button", { name: "重新生成图片" })).toBeTruthy();
   });
 });

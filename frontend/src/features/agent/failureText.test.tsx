@@ -23,6 +23,7 @@ function conversation(): Conversation {
       approved_design_id: null,
       current_front_id: null,
       approved_front_id: null,
+      retry_image_id: null,
     },
   };
 }

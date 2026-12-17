@@ -19,6 +19,7 @@ import {
   type ReferenceTag,
   regenerateLastTurn,
   renameConversation,
+  retryImage,
   saveManualVersion,
   sendMessage,
   startAnnotatedRevision,
@@ -279,6 +280,21 @@ export function WorkspacePage() {
     } catch (error) {
       setRunning(false);
       setSendError(agentErrorText(error));
+    }
+  }
+
+  async function retry(imageId: string) {
+    if (!projectId || running) return;
+    setSendError(null);
+    try {
+      setRunning(true);
+      await retryImage(projectId, imageId);
+      await refresh();
+    } catch (error) {
+      setRunning(false);
+      setSendError(agentErrorText(error));
+      // A stale button (a newer version, an approval) goes once the page catches up.
+      void refresh().catch(() => undefined);
     }
   }
 
@@ -627,6 +643,8 @@ export function WorkspacePage() {
               onFilesChange={setPendingFiles}
               onOpenImage={setLightboxUrl}
               onRegenerate={() => void regenerate()}
+              // The eye correction saves its copy first: a run started now would refuse that save.
+              onRetryImage={correctingEyes ? undefined : (imageId) => void retry(imageId)}
               onOpenVersion={(id) => openVersion(id)}
               onSend={(text, files) => sendChat(text, files)}
               onStop={() => projectId && void cancelRun(projectId)}

@@ -11,6 +11,7 @@
 use serde_json::{Value, json};
 
 use super::store::{Conversation, Entry, event_seq, event_type};
+use super::tools::RETRY_ACTION;
 use crate::backend::chat_api::JsonObject;
 
 const EDITOR_ACTION_PREFIX: &str = "[editor action]";
@@ -98,13 +99,17 @@ pub fn prepare_regenerate(
     {
         return Err(nothing);
     }
-    let last_user_seq = conversation
+    let last_user = conversation
         .events
         .iter()
         .filter(|event| event_type(event) == "user_message")
-        .map(event_seq)
-        .max()
+        .max_by_key(|event| event_seq(event))
         .ok_or(nothing)?;
+    // A retry ran without the model, so there is no reply to run again.
+    if text_of(last_user.get("action")) == RETRY_ACTION {
+        return Err(nothing);
+    }
+    let last_user_seq = event_seq(last_user);
 
     conversation.llm_messages.truncate(user_index + 1);
     // Generated images stay: they are real versions in the project, and the
