@@ -83,7 +83,7 @@ const en: TranslationResource = {
     busy: "The assistant is working, please try again shortly.",
     savedVersion: "Saved as a new version",
     autoSymmetryNote:
-      "Automatic correction: the eyes were uneven, so they were levelled onto one line and mirrored into a symmetric pair.",
+      "Automatic correction: the eyes were uneven, so they were leveled onto one line and mirrored into a symmetric pair.",
     autoSymmetryApplied: "Fixed the uneven eyes and saved the result as a new version.",
     autoSymmetryBusy: "Fixing the uneven eyes. Approve again once it is done.",
     tools: {
@@ -106,7 +106,7 @@ const en: TranslationResource = {
   agent: {
     welcomeTitle: "Upload a character to start a head design",
     welcomeBody:
-      "Send one or more character references (ideally a front-facing one first) and say what must stay. I will first draw a character design you can fine-tune by hand and approve, then turn it into the head shell front view, and make the four-view sheet once you approve that. I can also make an eye close-up, and design notes that put the shapes and colours of each part into words.",
+      "Send one or more character references (ideally a front-facing one first) and say what must stay. I will first draw a character design you can fine-tune by hand and approve, then turn it into the head shell front view, and make the four-view sheet once you approve that. I can also make an eye close-up, and design notes that put the shapes and colors of each part into words.",
     placeholder: "Describe what you want, or tell me what to change…",
     attach: "Add reference images",
     send: "Send",
@@ -134,7 +134,7 @@ const en: TranslationResource = {
     approveDesignMessage: "This design works, go ahead with the head shell.",
     referenceMain: "Front",
     tools: {
-      analyze_references: "Analysing references",
+      analyze_references: "Analyzing references",
       generate_design: "Drawing character design",
       revise_design: "Revising character design",
       approve_design: "Approving character design",
@@ -170,7 +170,7 @@ const en: TranslationResource = {
     toolReasoning: "~{{count}} tokens reasoned",
     designNotes: {
       title: "Design notes",
-      hint: "Notes that put into words the shapes and colours the pictures alone may not get across.",
+      hint: "Notes that put into words the shapes and colors the pictures alone may not get across.",
       stale:
         "These notes are for a front view approved earlier. Ask the assistant to rewrite them for the current one.",
       copy: "Copy",
@@ -199,7 +199,7 @@ const en: TranslationResource = {
         eyes: "the eye close-up for the eyes",
       },
       listSeparator: ", ",
-      colors: "Colours are as seen on screen; please check with me how they will look in the materials.",
+      colors: "Colors are as seen on screen; please check with me how they will look in the materials.",
     },
     notices: {
       cancelled: "Stopped.",
@@ -217,7 +217,7 @@ const en: TranslationResource = {
       retry_unavailable: "This image can no longer be regenerated. Reopen the page.",
       empty_message: "The message is empty. Type something or attach an image.",
       too_many_files: "Up to 6 images per message.",
-      too_many_references: "Too many reference images (max 8 per chat).",
+      too_many_references: "Too many reference images (max 8 per project).",
       front_reference_required: "The front image keeps its tag. Set another image to Front to swap them.",
       reference_not_found: "This reference image no longer exists. Reopen the project and try again.",
       unsupported_image_type: "This image format is not supported. Choose a PNG, JPEG or WebP image.",
@@ -377,12 +377,12 @@ const en: TranslationResource = {
     autoEyeSymmetrySection: "Automatic fixes after generation",
     autoEyeSymmetryLabel: "Fix uneven eyes automatically",
     autoEyeSymmetryHint:
-      "When a design, front view or four-view the AI made has its eyes at different heights or sizes, the better-drawn eye is mirrored onto the other side and the result is saved as a new version; the original version stays. A wink and two different eye colours are left alone. On a four-view sheet only the front view is fixed. Kept on this computer.",
+      "When a design, front view or four-view the AI made has its eyes at different heights or sizes, the better-drawn eye is mirrored onto the other side and the result is saved as a new version; the original version stays. A wink and two different eye colors are left alone. On a four-view sheet only the front view is fixed. Kept on this computer.",
     palettes: {
       mikan: "Mandarin (orange)",
       sakura: "Cherry blossom (pink)",
       wakaba: "Young leaf (green)",
-      ai: "Indigo (the earlier blue)",
+      ai: "Indigo (blue)",
       sumi: "Ink (monochrome)",
       contrast: "High contrast",
     },
@@ -391,9 +391,10 @@ const en: TranslationResource = {
     agentSection: "Chat assistant LLM",
     agentHint: "Runs the conversation and decides which tools to call.",
     analysisSection: "Reference analysis LLM",
-    analysisHint: "Checks reference safety and analyses details.",
+    analysisHint: "Checks reference safety and analyzes details.",
     imageSection: "Image backend",
-    imageHint: "Generates designs, head shell front views, turnarounds, eye close-ups and local revisions.",
+    imageHint:
+      "Generates designs, head shell front views, four-view sheets and eye close-ups, and runs local generation.",
     baseUrl: "API base URL",
     model: "Model",
     modelDefault: "Leave empty for the default model",

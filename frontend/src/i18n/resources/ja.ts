@@ -116,7 +116,7 @@ const ja: TranslationResource = {
     retry: "再試行",
     retryImage: "画像を再生成",
     retryImageHint:
-      "会話はやり直さず、同じ指示と参考画像で画像を再生成します。チャット分のトークンは使わず、画像 1 枚分の生成だけを行います。このバージョンも残ります。",
+      "会話はやり直さず、同じ指示と参考画像で画像だけを再生成します。チャット分のトークンは使いません。このバージョンも残ります。",
     deleteMessage: "返信を削除",
     confirmDeleteMessage:
       "この返信を削除しますか？以降の会話では、この返信の内容は使われません。生成済みの画像は残ります。",
@@ -216,7 +216,7 @@ const ja: TranslationResource = {
       empty_message: "メッセージが空です。文字を入力するか、画像を添付してください。",
       too_many_files: "1 回のメッセージで添付できる画像は 6 枚までです。",
       too_many_references: "1 つのプロジェクトに追加できる参考画像は 8 枚までです。",
-      front_reference_required: "正面の参考画像が必要です。別の画像を「正面」にすると入れ替わります。",
+      front_reference_required: "正面の用途は外せません。別の画像を「正面」にすると入れ替わります。",
       reference_not_found: "この参考画像が見つかりません。画面を開き直してから、もう一度試してください。",
       unsupported_image_type: "使用できるのは PNG・JPEG・WebP の画像です。",
       unknown_image: "対象の画像が見つかりません。画面を開き直してから、もう一度試してください。",
