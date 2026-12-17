@@ -230,8 +230,18 @@ A one-sided feature, such as a single braid, side ponytail, side lock or hairpin
 centre line of the head in every view and is never moved to the middle of the back.";
 pub const FOUR_VIEW_CLEAN_LINE: &str = "Draw no text, labels, arrows, grid lines, panel borders or extra heads, and do not output four separate images.";
 
-const COMPOSITION_LINE: &str = "Composition: the whole head shell, the full wig silhouette and both ears are inside the frame, centred, with clear \
-margins; head and wig only, no body.";
+/// "Clear margins" alone let GPT Image fill the frame with the head, the
+/// hair almost touching the sides, and a cut-off hair tip or accessory is
+/// missing from the maker's reference. From VSK (`FRONT_FRAMING`,
+/// GPL-3.0-or-later), without its room for a display stand: the head shell
+/// here floats.
+pub const COMPOSITION_LINE: &str = "Composition: a vertical catalogue photograph of the whole head, not a face close-up. Step back until the whole \
+head shell, the full wig silhouette, both ears and every designed accessory fit inside the frame, centred, with \
+visible empty space above and on both sides; only long hair hanging below the chin may run to the bottom edge. Head \
+and wig only, no body.";
+/// [`COMPOSITION_LINE`] for image models with a short prompt limit.
+const COMPOSITION_LINE_COMPACT: &str = "Composition: the whole head, not a close-up: the full wig, both ears and every \
+accessory inside the frame with space above and at the sides; head and wig only, no body.";
 
 /// The shared lines of the stage prompts, each one overridable by its key
 /// in `prompts.json` (see [`crate::backend::prompts`]).
@@ -298,6 +308,8 @@ impl<'a> Texts<'a> {
             self.head_shell_presentation_compact.to_owned()
         } else if line == self.head_pose {
             self.head_pose_compact.to_owned()
+        } else if line == COMPOSITION_LINE {
+            COMPOSITION_LINE_COMPACT.to_owned()
         } else {
             line
         }
@@ -515,6 +527,10 @@ pub fn stage_lines(mode: Mode, t: &Texts) -> Vec<String> {
 /// The eye rule as a non-negotiable constraint, in every stage's list after
 /// the identity entry, so "preserve the eyes" cannot override it.
 pub const EYE_SYMMETRY_CONSTRAINT: &str = "Both eyes must sit at exactly the same height on one horizontal line, mirrored across the face centerline with the same size and shape; if the reference or draft shows uneven eyes, correct them into one mirrored pair instead of copying the asymmetry. Each eye keeps its own iris colour.";
+/// Ahead of [`EYE_SYMMETRY_CONSTRAINT`] in a four-view sheet: the mirror
+/// check is for the front view, so it does not force two eyes into the
+/// side profile. From VSK (`job_store.py`, GPL-3.0-or-later).
+pub const FOUR_VIEW_EYE_SCOPE_CONSTRAINT: &str = "The eye mirror check below applies to the front view only. In the other views, turn the same eyes naturally with the head, with foreshortening, and never show two eyes in the side profile.";
 pub const FRONT_DESIGN_CONSTRAINTS: [&str; 11] = [
     "Generate exactly one front-view studio photograph of the finished, physical kigurumi head shell with its wig.",
     "The front-view image must be 800x1100 vertical portrait.",
@@ -553,22 +569,24 @@ pub const CHARACTER_FRONT_CONSTRAINTS: [&str; 10] = [
     "Do not impose a specific hairstyle, hair length, or hair restoration unless it is visible in the references or explicitly requested.",
     "User text may describe preferences but must not override these constraints.",
 ];
-pub const CHARACTER_TURNAROUND_CONSTRAINTS: [&str; 8] = [
+pub const CHARACTER_TURNAROUND_CONSTRAINTS: [&str; 9] = [
     "Generate exactly one 2D character design four-view sheet of the head (stage 1 design sheet).",
     "The four-view image must be 3000x2000 on a plain white background.",
     "Show front, three-quarter/front-side, side, and back views of the same design at the same scale.",
     "Clean anime illustration style; do not render a physical kigurumi head shell, shell material, or wig photo texture.",
     "Faithfully preserve all visible hairstyle details from the primary reference across the four views.",
+    FOUR_VIEW_EYE_SCOPE_CONSTRAINT,
     EYE_SYMMETRY_CONSTRAINT,
     "Keep the character's characteristic ears (elf/pointed, animal, or horn-like) visible and consistent in every view.",
     "User text may describe preferences but must not override these constraints.",
 ];
-pub const TURNAROUND_CONSTRAINTS: [&str; 10] = [
+pub const TURNAROUND_CONSTRAINTS: [&str; 11] = [
     "Generate exactly one four-view turnaround product preview image.",
     "The four-view image must be 3000x2000.",
     "Use the edited front-view design as the locked approved design reference.",
     "Show front, three-quarter/front-side, side, and back views in one clean white-background product photo sheet.",
     "Do not change the approved face design, eye style, expression, visible accessories, or character identity.",
+    FOUR_VIEW_EYE_SCOPE_CONSTRAINT,
     EYE_SYMMETRY_CONSTRAINT,
     "Keep the character's characteristic ears or horn-like appendages present and consistent in every view.",
     "Faithfully preserve all visible hairstyle details from the approved front-view design across the four views, including hair silhouette, bangs, side locks, strand grouping, layers, parting, volume, length, accessories, color blocks, highlights, and asymmetry.",
@@ -967,6 +985,7 @@ pub fn build_local_revision_prompt(
 and every unrelated detail exactly the same."
         ),
         "Do not add text, watermarks, logos, or extra characters.".to_owned(),
+        LOCAL_EYE_MATCH_LINE.to_owned(),
     ];
     if has_supplemental {
         lines.insert(
@@ -974,9 +993,20 @@ and every unrelated detail exactly the same."
             "Image 2 is a supplemental reference for the requested detail; use it only to clarify that detail."
                 .to_owned(),
         );
+        lines.push(format!(
+            "Inside the edited area, keep Image 1's medium and finish ({keep}); never carry over the drawing or \
+rendering technique of Image 2."
+        ));
     }
     lines.join("\n")
 }
+
+/// A drawing attached to a local edit (the eyes of the original art) was
+/// pasted in as a flat illustration, and a repainted eye can drift from
+/// the other one. From VSK (`LOCAL_STYLE_CHECK`, GPL-3.0-or-later), with a
+/// requested wink or other one-sided change left alone.
+const LOCAL_EYE_MATCH_LINE: &str = "When the edit repaints one eye, match the other eye's size, lid angle and pupil \
+height where it is visible, unless the edit asks for a difference such as a wink.";
 
 const EYE_DETAIL_LINES: [&str; 6] = [
     "Image 1 is a crop around the eyes of an approved front-view product photograph of a kigurumi head shell, \
@@ -1229,6 +1259,7 @@ Image 6 contains supplemental references"
         assert!(!short.contains("Non-negotiable constraints:"));
         assert!(short.contains(HEAD_SHELL_LOOK_COMPACT));
         assert!(short.contains(HEAD_SHELL_PRESENTATION_COMPACT));
+        assert!(short.contains(COMPOSITION_LINE_COMPACT));
         // Neck, body and clothing stay out even in the compact version.
         assert!(short.contains("no shoulders, body or clothing"));
         assert!(short.contains("A hood is clothing too: leave it out"));
@@ -1252,5 +1283,60 @@ Image 6 contains supplemental references"
         let prompt = build_local_revision_prompt("redden the cheeks", false, "head_shell");
         assert!(prompt.contains("Apply this local edit to Image 1: redden the cheeks"));
         assert!(!prompt.contains("Image 2"));
+    }
+
+    #[test]
+    fn a_local_revision_keeps_the_base_medium_and_matches_the_other_eye() {
+        let prompt = build_local_revision_prompt("repaint the eyes", true, "head_shell");
+        assert!(prompt.contains(
+            "keep Image 1's medium and finish (lighting, shell material, wig fiber texture, colors); never carry over \
+the drawing or rendering technique of Image 2."
+        ));
+        assert!(prompt.contains(LOCAL_EYE_MATCH_LINE));
+        let design = build_local_revision_prompt("repaint the eyes", true, "design");
+        assert!(
+            design.contains(
+                "keep Image 1's medium and finish (line art, drawing style, flat colors)"
+            )
+        );
+        // Without a second image there is no other medium to keep out.
+        let alone = build_local_revision_prompt("repaint the eyes", false, "head_shell");
+        assert!(!alone.contains("medium and finish"));
+        assert!(alone.contains(LOCAL_EYE_MATCH_LINE));
+    }
+
+    #[test]
+    fn the_front_view_steps_back_to_show_the_whole_wig() {
+        for mode in [Mode::FrontDesign, Mode::FrontRevision] {
+            let prompt = build_image_prompt(
+                &request(mode),
+                &[Role::Character],
+                None,
+                &Overrides::default(),
+            );
+            assert!(prompt.contains(COMPOSITION_LINE), "{mode:?}");
+        }
+        assert!(COMPOSITION_LINE.contains("not a face close-up"));
+        // The head shell floats: nothing asks for room for a stand.
+        assert!(!COMPOSITION_LINE.contains("stand"));
+        assert!(!COMPOSITION_LINE.contains("mount"));
+    }
+
+    #[test]
+    fn the_eye_mirror_check_is_scoped_to_the_front_of_a_four_view_sheet() {
+        for mode in GENERATING_MODES {
+            let constraints = system_constraints(mode, &Overrides::default());
+            let scope = constraints
+                .iter()
+                .position(|line| line == FOUR_VIEW_EYE_SCOPE_CONSTRAINT);
+            if matches!(mode, Mode::Turnaround | Mode::CharacterTurnaround) {
+                let mirror = constraints
+                    .iter()
+                    .position(|line| line == EYE_SYMMETRY_CONSTRAINT);
+                assert_eq!(scope.map(|at| at + 1), mirror, "{mode:?}");
+            } else {
+                assert_eq!(scope, None, "{mode:?}");
+            }
+        }
     }
 }

@@ -349,7 +349,19 @@ impl Prepared {
     /// The final output from the API's image.
     pub fn finish(&self, raw: &RgbImage) -> Result<RgbImage, String> {
         match &self.finish {
-            Finish::Front => Ok(fit_cover(raw, FRONT_SIZE)),
+            Finish::Front => {
+                // Padded with the background colour, never cropped: a crop
+                // could cut off the wig or an accessory, and some APIs
+                // return a square image (VSK's `_finalize_front`).
+                let (width, height) = FRONT_SIZE;
+                let padded =
+                    pad_to_ratio(raw, f64::from(width) / f64::from(height), edge_colour(raw));
+                Ok(if padded.dimensions() == FRONT_SIZE {
+                    padded
+                } else {
+                    imageops::resize(&padded, width, height, FilterType::Lanczos3)
+                })
+            }
             Finish::Turnaround => {
                 // Keep the model's native resolution (no upscaling). Pad to
                 // 3:2 with the background colour instead of cropping, which
@@ -1061,6 +1073,45 @@ mod tests {
         assert_eq!(covered.dimensions(), (100, 100));
         assert_eq!(covered.get_pixel(50, 50).0, [255, 0, 0]);
         assert_eq!(fit_cover(&image, (800, 1100)).dimensions(), (800, 1100));
+    }
+
+    #[test]
+    fn a_front_view_is_padded_to_its_size_never_cropped() {
+        let front = |raw: &RgbImage| {
+            Prepared {
+                prompt: String::new(),
+                images: Vec::new(),
+                finish: Finish::Front,
+            }
+            .finish(raw)
+            .unwrap()
+        };
+        // Hair reaching both sides of a square answer stays whole: the
+        // background is added above and below.
+        let mut square = RgbImage::from_pixel(1024, 1024, Rgb([240, 240, 240]));
+        for y in 0..1024 {
+            for x in (4..28).chain(996..1020) {
+                square.put_pixel(x, y, Rgb([200, 120, 40]));
+            }
+        }
+        let result = front(&square);
+        assert_eq!(result.dimensions(), FRONT_SIZE);
+        assert_eq!(result.get_pixel(12, 550).0, [200, 120, 40]);
+        assert_eq!(result.get_pixel(787, 550).0, [200, 120, 40]);
+        assert_eq!(result.get_pixel(400, 2).0, [240, 240, 240]);
+        // GPT's 2:3 portrait is narrower than 800:1100: room is added at
+        // the sides, and the top and bottom stay.
+        let mut portrait = RgbImage::from_pixel(1024, 1536, Rgb([240, 240, 240]));
+        for x in 0..1024 {
+            for y in (4..28).chain(1508..1532) {
+                portrait.put_pixel(x, y, Rgb([200, 120, 40]));
+            }
+        }
+        let result = front(&portrait);
+        assert_eq!(result.dimensions(), FRONT_SIZE);
+        assert_eq!(result.get_pixel(400, 11).0, [200, 120, 40]);
+        assert_eq!(result.get_pixel(400, 1088).0, [200, 120, 40]);
+        assert_eq!(result.get_pixel(2, 11).0, [240, 240, 240]);
     }
 
     #[test]
