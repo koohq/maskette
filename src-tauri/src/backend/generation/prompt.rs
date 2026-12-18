@@ -409,14 +409,35 @@ different hairstyle.",
     .into()
 }
 
+/// One drawing style for every character design, whatever the references'
+/// medium (VSK's `DESIGN_STYLE`).
+const DESIGN_STYLE: &str = "2D style: redraw every character as a clean anime production model sheet. Use crisp, \
+smooth dark contours, finer interior lines, solid local colours, one restrained hard-edged cel shadow tone and small \
+clean highlights. Keep the character's cheek blush: a soft pink tint across the cheeks is the one soft gradient \
+allowed. Hair reads as deliberate layered locks. Keep the same line-weight hierarchy, shading and neutral white \
+background across all views and revisions. No painterly texture, sketch strokes, other gradients, photographic \
+lighting or rendered volume. Do not turn it into a realistic, 3D, doll, figure or cosplay image, and do not moe-ify \
+the face.";
+
+/// The last section of a character design prompt (VSK's `finish_check`).
+fn design_finish_check() -> String {
+    format!(
+        "Final consistency check: character references and locked details define identity only, never the rendering \
+technique. {DESIGN_STYLE} Check the front view before output: compare both eye boxes reflected across the face axis \
+and correct unequal width, height, spacing, tilt or pupil position. For angled views rotate the same construction \
+with natural foreshortening, never force two visible eyes in profile."
+    )
+}
+
 fn character_sheet_common<'a>(t: &Texts<'a>) -> [&'a str; 8] {
     [
         "This is stage 1 of the kigurumi workflow: a clean 2D character design sheet of the head. It is NOT the physical \
 head shell yet; the user will edit and approve this design, and the head shell will be generated from it later.",
-        "The user's reference images are the source of truth. Reproduce the character faithfully: head and face \
+        "The user's reference images define identity only. Reconstruct the character faithfully: head and face \
 proportions, eye shape, iris colour and highlights, eyebrows, expression and temperament, hair colour and length, \
-every distinctive hair structure, ear shape, size, placement and colour, and the drawing style of the source. \
-Do not invent features that are not in the references and do not average the character into a generic face.",
+every distinctive hair structure, ear shape, size, placement and colour. Discard the source artist's brushwork, line \
+quality, lighting, shading, perspective distortion and rendering medium. Do not invent features that are not in the \
+references and do not average the character into a generic face.",
         t.hair_fidelity,
         t.no_imposed_hairstyle,
         "Remove everything that would interfere with building a head shell: background, body, clothing, props, hands, \
@@ -424,9 +445,7 @@ text, effects, and anything covering the head such as hoods, hats, veils or mask
 those items hide so that it is consistent with the visible hair; infer hidden hair structure conservatively. Keep \
 only the small accessories that belong to the character identity (hairpins, ribbons, earrings, small ornaments), \
 placed where they sit on the head.",
-        "Medium: keep the source rendering. For illustrated sources draw a flat 2D illustration with clean lines. Do not \
-turn it into a realistic, 3D, doll, figure or cosplay image, do not moe-ify the face, and do not add 3D depth or \
-realistic shading.",
+        DESIGN_STYLE,
         "Background: plain pure white with even lighting, no shadow, no frame, no labels.",
         "Do not render a physical product: no kigurumi shell, foam, seams, wig fibres, studio photograph or realistic human skin.",
     ]
@@ -461,7 +480,7 @@ fn character_revision_prompt(t: &Texts) -> Vec<String> {
         "You are revising one front-view 2D character design of the character's head.".to_owned(),
         String::new(),
         "The primary attached image is the current design draft and is authoritative, including any manual edits. Keep it \
-as close as possible: same character, face, eyes, expression, hairstyle, colors, framing, and drawing style. Apply \
+as close as possible: same character, face, eyes, expression, hairstyle, colors and framing. Apply \
 only the changes the user asks for or that the annotations drawn on the draft point out, then remove those \
 annotation marks."
             .to_owned(),
@@ -865,6 +884,13 @@ pub fn build_image_prompt(
         ),
     ];
 
+    let finish = match mode {
+        Mode::CharacterFront | Mode::CharacterRevision | Mode::CharacterTurnaround => {
+            design_finish_check()
+        }
+        _ => String::new(),
+    };
+
     let assemble = |lines: &[String], constraint_text: &str, detail: &str, described: &str| {
         let stage_text = lines.join("\n");
         let sections = [
@@ -875,6 +901,7 @@ pub fn build_image_prompt(
             format!("{descriptions_heading}{described}"),
             user_sections[0].clone(),
             user_sections[1].clone(),
+            finish.clone(),
         ];
         sections
             .into_iter()
@@ -1076,6 +1103,41 @@ mod tests {
         );
         assert!(!design.contains("pale skin paint"));
         assert!(design.contains("stage 1 of the kigurumi workflow"));
+    }
+
+    #[test]
+    fn every_character_design_is_redrawn_in_one_style_and_ends_with_the_check() {
+        for mode in [
+            Mode::CharacterFront,
+            Mode::CharacterRevision,
+            Mode::CharacterTurnaround,
+        ] {
+            let prompt = build_image_prompt(
+                &request(mode),
+                &[Role::Character],
+                None,
+                &Overrides::default(),
+            );
+            assert!(prompt.contains("define identity only"), "{mode:?}");
+            assert!(prompt.contains(DESIGN_STYLE), "{mode:?}");
+            assert!(
+                prompt.contains("Keep the character's cheek blush"),
+                "{mode:?}"
+            );
+            assert!(!prompt.contains("keep the source rendering"), "{mode:?}");
+            assert!(!prompt.contains("drawing style of the source"), "{mode:?}");
+            assert!(prompt.ends_with(&design_finish_check()), "{mode:?}");
+        }
+        for mode in [Mode::FrontDesign, Mode::FrontRevision, Mode::Turnaround] {
+            let prompt = build_image_prompt(
+                &request(mode),
+                &[Role::ApprovedFront],
+                None,
+                &Overrides::default(),
+            );
+            assert!(!prompt.contains("Final consistency check"), "{mode:?}");
+            assert!(!prompt.contains(DESIGN_STYLE), "{mode:?}");
+        }
     }
 
     #[test]
