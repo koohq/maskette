@@ -1,0 +1,96 @@
+name: Bundle (macOS, Linux)
+
+# Builds the macOS and Linux installers to try them out: an ad-hoc signed .dmg
+# for Apple Silicon, and an AppImage and a .deb for x64 Linux. They are kept
+# as this run's artifacts and attached to no release; the Windows installer is
+# built and released locally. Run it from the Actions tab.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    name: Bundle (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS arm64
+            os: macos-latest
+            artifact: maskette-macos-arm64
+          # The oldest Ubuntu GitHub hosts, so the AppImage and the .deb also
+          # run where glibc is older. Move up when it is retired.
+          - name: Linux x64
+            os: ubuntu-22.04
+            artifact: maskette-linux-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # WebKitGTK and friends for Tauri on Linux, D-Bus for the Secret
+      # Service backend of `keyring`, and the tools the AppImage step uses.
+      - name: Install system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libwebkit2gtk-4.1-dev libxdo-dev \
+            libssl-dev librsvg2-dev libdbus-1-dev file patchelf xdg-utils
+
+      # Node and Rust come from mise.toml; pnpm then switches itself to the
+      # `packageManager` version in package.json.
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: node pnpm rust
+
+      - name: Locate the pnpm store
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+
+      - run: pnpm install --frozen-lockfile
+
+      # Without the update files: they need the release signing key, which
+      # stays on the maintainer's PC. The installers land in release/.
+      - name: Build the installers
+        run: pnpm bundle:local
+        env:
+          # Run linuxdeploy's AppImage without FUSE.
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+
+      - name: Show what was built
+        run: |
+          ls -l release
+          if [ "$RUNNER_OS" = Linux ]; then dpkg-deb --info release/*.deb; fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: release/
+          if-no-files-found: error
+
+      # After the upload, so a failure here still leaves the files to look at.
+      - name: Check the ad-hoc signature
+        if: runner.os == 'macOS'
+        run: |
+          app=src-tauri/target/release/bundle/macos/Maskette.app
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign --display --verbose=2 "$app" 2>&1 | grep -E '^(Identifier|Format|CodeDirectory|Signature|TeamIdentifier)='
