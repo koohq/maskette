@@ -95,6 +95,9 @@ describe("eye symmetry plan", () => {
     expect(plan?.patchHalfWidth).toBeLessThanOrEqual(0.08 * eyeSymmetryThresholds.patchShareOfSpacing);
     expect(plan?.master).toBe("left");
     expect(plan?.masterCenter).toEqual({ x: 0.42, y: 0.4 });
+    // What the version note reports: the right eye sat lower, and the pair was centred.
+    expect(plan?.lowerEye).toBe("right");
+    expect(plan?.centreOffset).toBeNull();
   });
 
   it("makes the patch tall enough to cover a large difference in height", () => {
@@ -157,6 +160,9 @@ describe("eye symmetry plan", () => {
 
     expect(plan?.spacingDelta).toBeCloseTo(1 / 6, 3);
     expect(plan?.axisX).toBeCloseTo(0.5, 4);
+    // The pair sat left of the face centreline, at one height.
+    expect(plan?.centreOffset).toBeCloseTo(-0.02, 4);
+    expect(plan?.lowerEye).toBeNull();
   });
 
   it("keeps a centred pair in place across the face while levelling it", () => {
@@ -302,6 +308,8 @@ describe("eye symmetry rendering", () => {
     heightDelta: 0.06,
     spacingDelta: 0.02,
     sizeRatio: 0,
+    lowerEye: "right",
+    centreOffset: null,
   };
   const source = { height: 1100, width: 800 } as unknown as CanvasImageSource;
 

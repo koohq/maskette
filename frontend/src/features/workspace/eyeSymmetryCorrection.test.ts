@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import i18n from "../../i18n";
 import { detectAnimeLandmarks } from "../editor/deformation/animeLandmarkDetector";
+import type { EyeSymmetryPlan } from "../editor/deformation/eyeSymmetry";
 import { createDefaultLandmarks, type ManualLandmarks } from "../editor/deformation/landmarks";
-import { correctEyeSymmetry, supportsEyeSymmetryCorrection } from "./eyeSymmetryCorrection";
+import { correctEyeSymmetry, eyeSymmetryNote, supportsEyeSymmetryCorrection } from "./eyeSymmetryCorrection";
 
 vi.mock("../editor/deformation/animeLandmarkDetector", () => ({
   detectAnimeLandmarks: vi.fn(),
@@ -166,5 +168,52 @@ describe("eye symmetry correction", () => {
     await expect(
       correctEyeSymmetry({ imageUrl: "/source.png", role: "front", signal: controller.signal }),
     ).rejects.toThrow();
+  });
+});
+
+describe("eye symmetry note", () => {
+  const size = { height: imageHeight, width: imageWidth };
+  const basePlan: EyeSymmetryPlan = {
+    axisX: 0.5,
+    centreOffset: null,
+    eyeY: 0.43,
+    halfSpacing: 0.08,
+    heightDelta: 0,
+    lowerEye: null,
+    master: "left",
+    masterCenter: { x: 0.42, y: 0.4 },
+    patchHalfHeight: 0.06,
+    patchHalfWidth: 0.07,
+    sizeRatio: 0,
+    spacingDelta: 0,
+  };
+  const ja = i18n.getFixedT("ja");
+  const en = i18n.getFixedT("en");
+
+  it("says which eye sat lower, by how many pixels, and which eye replaced which", () => {
+    const plan = { ...basePlan, heightDelta: 0.0109, lowerEye: "right" as const };
+
+    expect(eyeSymmetryNote(ja, { ...size, plan })).toBe(
+      "自動補正：向かって右の目が左の目より 12 px 低い位置にありました。左の目を左右反転して右の目の位置に重ね、両目の高さをそろえました。",
+    );
+    expect(eyeSymmetryNote(en, { ...size, plan })).toBe(
+      "Automatic correction: the eye on the right sat 12 px lower than the one on the left. The eye on the left was mirrored over the one on the right, so both eyes are now level.",
+    );
+  });
+
+  it("says how far the pair sat from the middle of the face", () => {
+    const plan = { ...basePlan, centreOffset: -0.0225, master: "right" as const };
+
+    expect(eyeSymmetryNote(ja, { ...size, plan })).toBe(
+      "自動補正：両目が顔の中心から向かって左へ 18 px 寄っていました。右の目を左右反転して左の目の位置に重ね、両目を右へ 18 px 動かして顔の中心に合わせました。",
+    );
+  });
+
+  it("gives both reasons when the pair was uneven and off-centre", () => {
+    const plan = { ...basePlan, centreOffset: 0.0113, heightDelta: 0.0091, lowerEye: "left" as const };
+
+    expect(eyeSymmetryNote(ja, { ...size, plan })).toBe(
+      "自動補正：向かって左の目が右の目より 10 px 低く、両目も顔の中心から右へ 9 px 寄っていました。左の目を左右反転して右の目の位置に重ね、両目の高さをそろえ、左へ 9 px 動かして顔の中心に合わせました。",
+    );
   });
 });

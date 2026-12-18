@@ -79,7 +79,14 @@ const zhCN = {
     toggleTheme: "切换主题",
     busy: "助手正在处理，请稍后再试。",
     savedVersion: "已保存为新版本",
-    autoSymmetryNote: "自动修正：左右眼原本不平，已对齐到同一水平线并镜像成对称的一对。",
+    autoSymmetryNote: {
+      height:
+        "自动修正：画面{{lower}}的眼睛比{{higher}}的低 {{px}} px。已把{{master}}的眼睛镜像后覆盖到{{target}}眼睛的位置，使两只眼睛高度一致。",
+      centre:
+        "自动修正：两只眼睛整体向{{side}}偏离脸部中线 {{offset}} px。已把{{master}}的眼睛镜像后覆盖到{{target}}眼睛的位置，并把两只眼睛向{{back}}移动 {{offset}} px，对齐到脸部中线。",
+      both: "自动修正：画面{{lower}}的眼睛比{{higher}}的低 {{px}} px，两只眼睛还整体向{{side}}偏离脸部中线 {{offset}} px。已把{{master}}的眼睛镜像后覆盖到{{target}}眼睛的位置，使两只眼睛高度一致，并向{{back}}移动 {{offset}} px，对齐到脸部中线。",
+    },
+    eyeSide: { left: "左侧", right: "右侧" },
     autoSymmetryApplied: "已修正左右眼不对称，保存为新版本。",
     autoSymmetryBusy: "正在修正左右眼，完成后请再确认一次。",
     tools: {

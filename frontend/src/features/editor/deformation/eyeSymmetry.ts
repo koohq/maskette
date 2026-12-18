@@ -31,6 +31,13 @@ export type EyeSymmetryPlan = {
   heightDelta: number;
   spacingDelta: number;
   sizeRatio: number;
+  /** The eye that sat lower, when the heights differed past the threshold; null when they did not. */
+  lowerEye: EyeSymmetrySide | null;
+  /**
+   * How far the pair's midpoint sat from the face centreline (positive: to the right), when the pair was off-centre;
+   * null when it was not.
+   */
+  centreOffset: number | null;
 };
 
 /**
@@ -131,8 +138,9 @@ export function analyzeEyeSymmetry(
   const spacingDelta = Math.abs(Math.abs(faceAxisX - leftEye.x) - Math.abs(rightEye.x - faceAxisX)) / eyeDistance;
   const sizeRatio = eyeRegionSizeRatio(landmarks);
 
+  const uneven = heightDelta > eyeSymmetryThresholds.heightDelta;
   const offCentre = spacingDelta > eyeSymmetryThresholds.spacingDelta;
-  if (!(heightDelta > eyeSymmetryThresholds.heightDelta || offCentre)) return null;
+  if (!(uneven || offCentre)) return null;
   const axisX = offCentre ? faceAxisX : eyeCenterX;
 
   const master = pickMasterEye(landmarks, confidence);
@@ -165,6 +173,9 @@ export function analyzeEyeSymmetry(
     heightDelta: round(heightDelta),
     spacingDelta: round(spacingDelta),
     sizeRatio: round(sizeRatio),
+    // Image y grows downward: the larger y is the lower eye.
+    lowerEye: uneven ? (leftEye.y > rightEye.y ? "left" : "right") : null,
+    centreOffset: offCentre ? round(eyeCenterX - faceAxisX) : null,
   };
 }
 

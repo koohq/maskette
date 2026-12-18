@@ -2,6 +2,7 @@
 // when the pair is uneven. Ported from VSK (`eyeSymmetryCorrection.ts`, GPL-3.0-or-later), with the two-colour guard
 // added (the on/off setting is in `autoFixPreferences.ts`).
 
+import type { TFunction } from "i18next";
 import { isTurnaroundRole } from "../agent/agentApi";
 import { detectAnimeLandmarks } from "../editor/deformation/animeLandmarkDetector";
 import { eyeLandmarkConfidences, eyeOpenness } from "../editor/deformation/animeLandmarkMapping";
@@ -10,6 +11,7 @@ import {
   createSizedCanvas,
   type EyeSymmetryCanvasFactory,
   type EyeSymmetryPlan,
+  type EyeSymmetrySide,
   irisColour,
   irisColoursDiffer,
   renderEyeSymmetry,
@@ -82,6 +84,37 @@ export async function correctEyeSymmetry(options: {
   if (signal?.aborted || blob.size > maxCorrectedBytes) return null;
 
   return { blob, height, plan, width };
+}
+
+/**
+ * The note saved with a corrected version: what was uneven and by how many pixels, then which eye replaced which and
+ * what that fixed. Sides are as the viewer sees the picture (the plan's left is the image's left).
+ */
+export function eyeSymmetryNote(t: TFunction, correction: Pick<EyeSymmetryCorrection, "height" | "plan" | "width">) {
+  const { height, plan, width } = correction;
+  const side = (value: EyeSymmetrySide) => t(`workspace.eyeSide.${value}`);
+  const opposite = (value: EyeSymmetrySide): EyeSymmetrySide => (value === "left" ? "right" : "left");
+  const pixels = (share: number, size: number) => Math.max(1, Math.round(Math.abs(share) * size));
+  // A plan always has one of the two reasons; without a centre offset, the height is the reason.
+  const lower = plan.lowerEye ?? opposite(plan.master);
+  const offset = plan.centreOffset;
+  const params = {
+    higher: side(opposite(lower)),
+    lower: side(lower),
+    master: side(plan.master),
+    px: pixels(plan.heightDelta, height),
+    target: side(opposite(plan.master)),
+    // Correcting an off-centre pair moves both eyes back by the offset.
+    ...(offset === null
+      ? {}
+      : {
+          back: side(offset > 0 ? "left" : "right"),
+          offset: pixels(offset, width),
+          side: side(offset > 0 ? "right" : "left"),
+        }),
+  };
+  const reason = offset === null ? "height" : plan.lowerEye ? "both" : "centre";
+  return t(`workspace.autoSymmetryNote.${reason}`, params);
 }
 
 /** Samples the centre of each eye and compares their iris colours. */

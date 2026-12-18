@@ -121,7 +121,9 @@ describe("WorkspacePage automatic eye symmetry", () => {
     conversation.state.images = [version("design-1", "design", "agent")];
     conversation.state.current_design_id = "design-1";
     const corrected = new Blob(["corrected"], { type: "image/png" });
-    correctEyeSymmetry.mockResolvedValue({ blob: corrected, height: 1100, plan: {}, width: 800 });
+    // The right eye sat 0.03 of the image height (33 px) lower; the left one was mirrored.
+    const plan = { centreOffset: null, heightDelta: 0.03, lowerEye: "right", master: "left" };
+    correctEyeSymmetry.mockResolvedValue({ blob: corrected, height: 1100, plan, width: 800 });
     saveManualVersion.mockImplementation(async () => {
       conversation.state.images = [...conversation.state.images, version("front-2", "front", "auto_symmetry")];
       return conversation;
@@ -143,7 +145,7 @@ describe("WorkspacePage automatic eye symmetry", () => {
     expect(saveManualVersion).toHaveBeenCalledWith("p1", {
       baseImageId: "front-1",
       image: corrected,
-      note: i18n.t("workspace.autoSymmetryNote"),
+      note: "自動補正：向かって右の目が左の目より 33 px 低い位置にありました。左の目を左右反転して右の目の位置に重ね、両目の高さをそろえました。",
       recipe: {},
       source: "auto_symmetry",
     });

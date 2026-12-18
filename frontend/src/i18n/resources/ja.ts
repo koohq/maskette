@@ -81,8 +81,14 @@ const ja: TranslationResource = {
     toggleTheme: "テーマ切り替え",
     busy: "アシスタントが作業中です。終わってから、もう一度試してください。",
     savedVersion: "新しいバージョンとして保存しました",
-    autoSymmetryNote:
-      "自動補正：左右の目の位置がそろっていなかったので、片方の目を左右反転して、左右対称にそろえました。",
+    autoSymmetryNote: {
+      height:
+        "自動補正：向かって{{lower}}の目が{{higher}}の目より {{px}} px 低い位置にありました。{{master}}の目を左右反転して{{target}}の目の位置に重ね、両目の高さをそろえました。",
+      centre:
+        "自動補正：両目が顔の中心から向かって{{side}}へ {{offset}} px 寄っていました。{{master}}の目を左右反転して{{target}}の目の位置に重ね、両目を{{back}}へ {{offset}} px 動かして顔の中心に合わせました。",
+      both: "自動補正：向かって{{lower}}の目が{{higher}}の目より {{px}} px 低く、両目も顔の中心から{{side}}へ {{offset}} px 寄っていました。{{master}}の目を左右反転して{{target}}の目の位置に重ね、両目の高さをそろえ、{{back}}へ {{offset}} px 動かして顔の中心に合わせました。",
+    },
+    eyeSide: { left: "左", right: "右" },
     autoSymmetryApplied: "左右の目のずれを直し、新しいバージョンとして保存しました。",
     autoSymmetryBusy: "左右の目のずれを直しています。終わってから、もう一度確定してください。",
     tools: {

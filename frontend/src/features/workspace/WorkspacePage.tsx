@@ -53,7 +53,7 @@ import {
 } from "./agentWidth";
 import { readAutoEyeSymmetry } from "./autoFixPreferences";
 import { ExplorerPanel } from "./ExplorerPanel";
-import { correctEyeSymmetry, supportsEyeSymmetryCorrection } from "./eyeSymmetryCorrection";
+import { correctEyeSymmetry, eyeSymmetryNote, supportsEyeSymmetryCorrection } from "./eyeSymmetryCorrection";
 import { HomeLink } from "./HomeLink";
 import { ThemeToggle } from "./ThemeToggle";
 import { useEditorDrafts } from "./useEditorDrafts";
@@ -202,7 +202,7 @@ export function WorkspacePage() {
         const updated = await saveManualVersion(projectId, {
           baseImageId: candidate.id,
           image: correction.blob,
-          note: t("workspace.autoSymmetryNote"),
+          note: eyeSymmetryNote(t, correction),
           recipe: {},
           source: "auto_symmetry",
         });

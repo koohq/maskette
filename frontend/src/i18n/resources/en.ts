@@ -82,8 +82,14 @@ const en: TranslationResource = {
     toggleTheme: "Toggle theme",
     busy: "The assistant is working, please try again shortly.",
     savedVersion: "Saved as a new version",
-    autoSymmetryNote:
-      "Automatic correction: the eyes were uneven, so they were leveled onto one line and mirrored into a symmetric pair.",
+    autoSymmetryNote: {
+      height:
+        "Automatic correction: the eye on the {{lower}} sat {{px}} px lower than the one on the {{higher}}. The eye on the {{master}} was mirrored over the one on the {{target}}, so both eyes are now level.",
+      centre:
+        "Automatic correction: both eyes sat {{offset}} px to the {{side}} of the middle of the face. The eye on the {{master}} was mirrored over the one on the {{target}}, and both eyes were moved {{offset}} px to the {{back}} to centre them on the face.",
+      both: "Automatic correction: the eye on the {{lower}} sat {{px}} px lower than the one on the {{higher}}, and both eyes sat {{offset}} px to the {{side}} of the middle of the face. The eye on the {{master}} was mirrored over the one on the {{target}}, and both eyes were levelled and moved {{offset}} px to the {{back}} to centre them on the face.",
+    },
+    eyeSide: { left: "left", right: "right" },
     autoSymmetryApplied: "Fixed the uneven eyes and saved the result as a new version.",
     autoSymmetryBusy: "Fixing the uneven eyes. Approve again once it is done.",
     tools: {
