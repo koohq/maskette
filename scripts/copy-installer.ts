@@ -1,5 +1,7 @@
-// Copy the installer that `tauri build` just made into ./release/, so it is easy to find, and write the
-// `latest.json` that installed copies read to find updates.
+// Copy the installers that `tauri build` just made into ./release/, so they are easy to find, and write the
+// `latest.json` that installed copies read to find updates. The installers are this system's
+// (scripts/release/installers.ts): the NSIS setup.exe on Windows, the .dmg on macOS, the AppImage and the .deb
+// on Linux. latest.json is written for the Windows installer only: updates are not offered on the others yet.
 // Cargo may put its build output outside the repository (a shared `target-dir` in the user's Cargo config),
 // so ask Cargo where that is instead of assuming src-tauri/target.
 //
@@ -20,6 +22,7 @@ import {
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { type BuiltFile, INSTALLER_KINDS, newestOfKind } from "./release/installers.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = join(root, "src-tauri", "Cargo.toml");
@@ -32,31 +35,35 @@ const metadata = JSON.parse(
   }),
 ) as { target_directory: string };
 
-const nsisDir = join(metadata.target_directory, "release", "bundle", "nsis");
-let installers: string[];
-try {
-  installers = readdirSync(nsisDir).filter((name) => name.endsWith("-setup.exe"));
-} catch {
-  installers = [];
-}
-if (installers.length === 0) {
-  console.error(`No installer (*-setup.exe) found in ${nsisDir}. Run \`pnpm bundle\` first.`);
+const kinds = INSTALLER_KINDS[process.platform];
+if (!kinds) {
+  console.error(`Maskette has no installer for this system (${process.platform}).`);
   process.exit(1);
 }
 
-// Older versions can still sit next to the new one; take the one built last.
-const newest = installers
-  .map((name) => ({ name, time: statSync(join(nsisDir, name)).mtimeMs }))
-  .sort((a, b) => b.time - a.time)[0];
-if (!newest) process.exit(1);
-
 const outDir = join(root, "release");
-mkdirSync(outDir, { recursive: true });
-const target = join(outDir, newest.name);
-copyFileSync(join(nsisDir, newest.name), target);
-// Keep the build's time: `pnpm release:publish` compares it with the last commit to the app.
-utimesSync(target, new Date(), new Date(newest.time));
-console.log(`Installer copied to ${shown(target)}`);
+const copied: { folder: string; file: BuiltFile; target: string }[] = [];
+for (const kind of kinds) {
+  const folder = join(metadata.target_directory, "release", "bundle", kind.folder);
+  let files: BuiltFile[];
+  try {
+    files = readdirSync(folder).map((name) => ({ name, time: statSync(join(folder, name)).mtimeMs }));
+  } catch {
+    files = [];
+  }
+  const newest = newestOfKind(files, kind);
+  if (!newest) {
+    console.error(`No installer (*${kind.suffix}) found in ${folder}. Run \`pnpm bundle\` first.`);
+    process.exit(1);
+  }
+  mkdirSync(outDir, { recursive: true });
+  const target = join(outDir, newest.name);
+  copyFileSync(join(folder, newest.name), target);
+  // Keep the build's time: `pnpm release:publish` compares it with the last commit to the app.
+  utimesSync(target, new Date(), new Date(newest.time));
+  console.log(`Installer copied to ${shown(target)}`);
+  copied.push({ folder, file: newest, target });
+}
 
 // The third-party notices that went into this build: scripts/third-party-notices.ts writes them into frontend/public/,
 // and the screen's build carries them into frontend/dist/. The release attaches them.
@@ -72,6 +79,13 @@ if (existsSync(builtNotices)) {
     "This build has no third-party notices (frontend/dist/third-party-notices.txt); `pnpm bundle` writes them.",
   );
 }
+
+const windows = process.platform === "win32" ? copied[0] : undefined;
+if (!windows) {
+  console.log("latest.json is written for the Windows installer only; updates are not offered on this system yet.");
+  process.exit(0);
+}
+const { folder: nsisDir, file: newest, target } = windows;
 
 // The signature `tauri build` writes next to the installer when the signing key is set
 // (TAURI_SIGNING_PRIVATE_KEY). One older than the installer belongs to an earlier build of the same version.
