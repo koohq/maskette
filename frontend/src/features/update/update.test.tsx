@@ -5,10 +5,13 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import i18n from "../../i18n";
 import { UpdateBanner } from "./UpdateBanner";
 import { UpdateSection } from "./UpdateSection";
-import { CHECK_ON_LAUNCH_STORAGE_KEY, resetDismissedUpdate } from "./updates";
+import { CHECK_ON_LAUNCH_STORAGE_KEY, RELEASES_URL, resetDismissedUpdate } from "./updates";
 
 const RELEASE = { version: "0.9.0", notes: "目の拡大図を直しました。", published_at: 1_790_000_000 };
-const IDLE = { supported: true, current_version: "0.1.0", install: { phase: "idle" } };
+const IDLE = { supported: true, can_install: true, current_version: "0.1.0", install: { phase: "idle" } };
+/** macOS and Linux: the check finds new versions, and the user downloads them. */
+const MANUAL = { ...IDLE, can_install: false };
+const MANUAL_TEXT = `macOS 版と Linux 版は自動では更新できないため、配布ページから新しいバージョンをダウンロードしてインストールしてください：${RELEASES_URL}`;
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -100,6 +103,18 @@ describe("updates", () => {
       expect(within(dialog).getByRole("button", { name: "更新する" })).toBeDisabled();
     });
 
+    it("sends macOS and Linux users to the release page instead of installing", async () => {
+      const calls = stubBackend({ status: () => json(MANUAL) });
+      renderWithClient(<UpdateBanner />);
+
+      expect(await screen.findByText("新しいバージョン 0.9.0 があります。")).toBeInTheDocument();
+      expect(await screen.findByText(MANUAL_TEXT)).toBeInTheDocument();
+      expect(RELEASES_URL).toBe("https://github.com/koohq/maskette/releases/latest");
+      expect(screen.queryByRole("button", { name: "更新する" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "閉じる" })).toBeInTheDocument();
+      expect(calls.some(({ call }) => call === "POST /api/update/install")).toBe(false);
+    });
+
     it("stays closed for the rest of the launch once dismissed", async () => {
       stubBackend();
       const first = renderWithClient(<UpdateBanner />);
@@ -156,6 +171,16 @@ describe("updates", () => {
       expect(calls.some(({ call }) => call === "POST /api/update/check")).toBe(false);
       fireEvent.click(screen.getByRole("button", { name: "今すぐ確認" }));
       expect(await screen.findByText("最新のバージョンです。")).toBeInTheDocument();
+    });
+
+    it("on macOS and Linux, points to the release page for a new version", async () => {
+      window.localStorage.setItem(CHECK_ON_LAUNCH_STORAGE_KEY, "0");
+      stubBackend({ status: () => json(MANUAL) });
+      renderWithClient(<UpdateSection />);
+
+      fireEvent.click(await screen.findByRole("button", { name: "今すぐ確認" }));
+      expect(await screen.findByText(MANUAL_TEXT)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "更新する" })).not.toBeInTheDocument();
     });
 
     it("says why a check failed, in the screen's language", async () => {

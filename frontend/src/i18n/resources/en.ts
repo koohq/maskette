@@ -327,6 +327,8 @@ const en: TranslationResource = {
     installing: "Starting the installer. Maskette will close and open again when it is done.",
     failed:
       "The update did not finish. Try again, or download the new version's setup.exe from the releases page and run it.",
+    manual:
+      "The macOS and Linux versions cannot update themselves. Download the new version from the releases page and install it: {{url}}",
   },
   about: {
     section: "About Maskette",

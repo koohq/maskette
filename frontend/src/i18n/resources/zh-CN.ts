@@ -309,6 +309,7 @@ const zhCN = {
     downloadingNoTotal: "正在下载…",
     installing: "正在启动安装程序。Maskette 将关闭，完成后自动重新打开。",
     failed: "更新未能完成。请重试，或从发布页面下载新版本的 setup.exe 并运行。",
+    manual: "macOS 版和 Linux 版无法自动更新。请从发布页面下载新版本并安装：{{url}}",
   },
   about: {
     section: "关于本应用",

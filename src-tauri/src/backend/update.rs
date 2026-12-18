@@ -6,8 +6,13 @@
 //! replace the installed app with a release, so the routes say updates are
 //! not supported and the screen shows nothing.
 //!
-//! - `GET /api/update`: whether updates are supported, the running version
-//!   and how an install is going. No network.
+//! Only Windows installs a new version itself. On macOS and Linux the check
+//! still finds it, and the screen sends the user to the release page to
+//! download it (`can_install` is false).
+//!
+//! - `GET /api/update`: whether updates are supported, whether this system
+//!   can install them, the running version and how an install is going.
+//!   No network.
 //! - `POST /api/update/check`: asks the release server for a newer version.
 //! - `POST /api/update/install`: downloads the version the last check found
 //!   and runs its installer. On Windows the app exits as the installer
@@ -44,6 +49,9 @@ pub type InstallFuture<'a> = Pin<Box<dyn Future<Output = Result<(), String>> + S
 pub type Progress = Box<dyn FnMut(u64, Option<u64>) + Send>;
 
 pub trait Updater: Send + Sync {
+    /// Whether `install` can work on this system. When it cannot, `check`
+    /// still finds new versions, for the user to download.
+    fn can_install(&self) -> bool;
     /// Asks the release server; `Ok(None)` when this is the newest version.
     fn check(&self) -> CheckFuture<'_>;
     /// Downloads `version`, which the last check must have found, checks
@@ -97,6 +105,12 @@ impl Updates {
     fn install_state(&self) -> InstallState {
         self.install.lock().expect("install state").clone()
     }
+
+    fn can_install(&self) -> bool {
+        self.updater
+            .as_ref()
+            .is_some_and(|updater| updater.can_install())
+    }
 }
 
 pub fn routes() -> Router<SharedState> {
@@ -109,6 +123,7 @@ pub fn routes() -> Router<SharedState> {
 #[derive(Serialize)]
 struct Status {
     supported: bool,
+    can_install: bool,
     current_version: String,
     install: InstallState,
 }
@@ -116,6 +131,7 @@ struct Status {
 fn status_of(updates: &Updates) -> Status {
     Status {
         supported: updates.updater.is_some(),
+        can_install: updates.can_install(),
         current_version: updates.current_version.clone(),
         install: updates.install_state(),
     }
@@ -161,7 +177,12 @@ async fn install(
     body: Result<Json<InstallRequest>, axum::extract::rejection::JsonRejection>,
 ) -> Result<(StatusCode, Json<Status>), ApiError> {
     let Json(request) = body?;
-    let Some(updater) = state.updates.updater.clone() else {
+    let Some(updater) = state
+        .updates
+        .updater
+        .clone()
+        .filter(|updater| updater.can_install())
+    else {
         return Err(ApiError::bad_request("update_unsupported"));
     };
     {
@@ -218,13 +239,29 @@ mod tests {
     use crate::backend::tests::{TestBackend, authed, json_body};
 
     /// Offers `offer`, and on install reports two chunks of a 10-byte
-    /// download, then answers with `install`.
+    /// download, then answers with `install`. Installs unless `manual`
+    /// (macOS and Linux). By default it offers `release()` and installs it.
     struct FakeUpdater {
         offer: Result<Option<Release>, String>,
         install: Result<(), String>,
+        manual: bool,
+    }
+
+    impl Default for FakeUpdater {
+        fn default() -> Self {
+            Self {
+                offer: Ok(Some(release())),
+                install: Ok(()),
+                manual: false,
+            }
+        }
     }
 
     impl Updater for FakeUpdater {
+        fn can_install(&self) -> bool {
+            !self.manual
+        }
+
         fn check(&self) -> CheckFuture<'_> {
             let offer = self.offer.clone();
             Box::pin(async move { offer })
@@ -296,6 +333,7 @@ mod tests {
         let (status, body) = call(&backend, Method::GET, "/api/update", None).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["supported"], false);
+        assert_eq!(body["can_install"], false);
         // The app's version (tauri.conf.json's), not Cargo's.
         assert_eq!(body["current_version"], "1.2.3");
         assert_eq!(body["install"], json!({ "phase": "idle" }));
@@ -313,10 +351,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_check_reports_the_newer_version() {
-        let backend = backend(Some(FakeUpdater {
-            offer: Ok(Some(release())),
-            install: Ok(()),
-        }));
+        let backend = backend(Some(FakeUpdater::default()));
         let (status, body) = call(&backend, Method::POST, "/api/update/check", None).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["supported"], true);
@@ -324,13 +359,37 @@ mod tests {
             body["update"],
             json!({ "version": "0.9.0", "notes": "Notes", "published_at": 1_790_000_000 })
         );
+        let (_, status) = call(&backend, Method::GET, "/api/update", None).await;
+        assert_eq!(status["can_install"], true);
+    }
+
+    #[tokio::test]
+    async fn macos_and_linux_find_new_versions_but_do_not_install_them() {
+        let backend = backend(Some(FakeUpdater {
+            manual: true,
+            ..FakeUpdater::default()
+        }));
+        let (status, body) = call(&backend, Method::GET, "/api/update", None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["supported"], true);
+        assert_eq!(body["can_install"], false);
+
+        let (status, body) = call(&backend, Method::POST, "/api/update/check", None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["update"]["version"], "0.9.0");
+
+        let install = Some(json!({ "version": "0.9.0" }));
+        let (status, body) = call(&backend, Method::POST, "/api/update/install", install).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(body["detail"], "update_unsupported");
+        assert_eq!(settled_install(&backend).await, json!({ "phase": "idle" }));
     }
 
     #[tokio::test]
     async fn a_failed_check_is_a_coded_error() {
         let backend = backend(Some(FakeUpdater {
             offer: Err("404 Not Found".into()),
-            install: Ok(()),
+            ..FakeUpdater::default()
         }));
         let (status, body) = call(&backend, Method::POST, "/api/update/check", None).await;
         assert_eq!(status, StatusCode::BAD_GATEWAY);
@@ -339,10 +398,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_install_downloads_then_starts_the_installer() {
-        let backend = backend(Some(FakeUpdater {
-            offer: Ok(Some(release())),
-            install: Ok(()),
-        }));
+        let backend = backend(Some(FakeUpdater::default()));
         let install = Some(json!({ "version": "0.9.0" }));
         let (status, body) = call(&backend, Method::POST, "/api/update/install", install).await;
         assert_eq!(status, StatusCode::ACCEPTED);
@@ -356,8 +412,8 @@ mod tests {
     #[tokio::test]
     async fn a_failed_install_keeps_the_reason_and_can_be_tried_again() {
         let backend = backend(Some(FakeUpdater {
-            offer: Ok(Some(release())),
             install: Err("signature did not match".into()),
+            ..FakeUpdater::default()
         }));
         let install = json!({ "version": "0.9.0" });
         let (status, _) = call(
@@ -378,10 +434,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_second_install_waits_for_the_first() {
-        let backend = backend(Some(FakeUpdater {
-            offer: Ok(Some(release())),
-            install: Ok(()),
-        }));
+        let backend = backend(Some(FakeUpdater::default()));
         *backend.state.updates.install.lock().unwrap() = super::InstallState::Downloading {
             downloaded: 1,
             total: None,

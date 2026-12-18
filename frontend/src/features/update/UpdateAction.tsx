@@ -6,11 +6,12 @@ import { ConfirmDialog } from "../../ui/IdeDialog";
 import { listConversations } from "../agent/agentApi";
 import { apiErrorText } from "../agent/apiErrorText";
 import { installUpdate, type Release } from "./updateApi";
-import { UPDATE_STATUS_KEY, useUpdateStatus } from "./updates";
+import { RELEASES_URL, UPDATE_STATUS_KEY, useUpdateStatus } from "./updates";
 
 /**
  * The "Update" button for `release`, the dialog that confirms it (with the release notes), and how the install goes
- * afterwards. Once the installer starts, the app closes; the installer opens it again when it is done.
+ * afterwards. Once the installer starts, the app closes; the installer opens it again when it is done. Where the app
+ * cannot install it (macOS and Linux), the way to the release page instead, as text to copy like the source's URL.
  */
 export function UpdateAction({ release }: { release: Release }) {
   const { t, i18n } = useTranslation();
@@ -27,6 +28,9 @@ export function UpdateAction({ release }: { release: Release }) {
     setConfirming(false);
   }
 
+  if (status.data?.can_install === false) {
+    return <span className="select-text break-words text-xs">{t("update.manual", { url: RELEASES_URL })}</span>;
+  }
   if (install?.phase === "downloading") {
     const percent = install.total ? Math.min(100, Math.floor((install.downloaded / install.total) * 100)) : null;
     return (

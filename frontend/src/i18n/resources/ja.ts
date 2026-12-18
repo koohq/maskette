@@ -330,6 +330,8 @@ const ja: TranslationResource = {
     installing: "インストールを始めます。Maskette は一旦閉じて、終わると自動で再起動します。",
     failed:
       "更新できませんでした。もう一度試すか、配布ページから新しいバージョンの setup.exe をダウンロードして実行してください。",
+    manual:
+      "macOS 版と Linux 版は自動では更新できないため、配布ページから新しいバージョンをダウンロードしてインストールしてください：{{url}}",
   },
   about: {
     section: "Maskette について",

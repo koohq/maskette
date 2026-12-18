@@ -2,9 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { inDesktopWindow } from "../../api/backend";
 import { readStored, writeStored } from "../../app/storage";
+import { SOURCE_URL } from "../about/notices";
 import { checkForUpdate, getUpdateStatus } from "./updateApi";
 
 export const CHECK_ON_LAUNCH_STORAGE_KEY = "maskette.updateCheckOnLaunch.v1";
+
+/** Where macOS and Linux users download a new version: the newest release's page. */
+export const RELEASES_URL = `${SOURCE_URL}/releases/latest`;
 
 /** Whether the app looks for a new version at startup. On unless the user turned it off in the settings. */
 export function readCheckOnLaunch(): boolean {

@@ -3,7 +3,8 @@ import { apiFetch } from "../../api/backend";
 
 /**
  * Updates to Maskette itself (`src-tauri/src/backend/update.rs`). Only release builds in the window support them;
- * the dev backend answers `supported: false`, and a plain browser never asks.
+ * the dev backend answers `supported: false`, and a plain browser never asks. Only Windows installs them itself
+ * (`can_install`); on macOS and Linux the user downloads the new version from the release page.
  */
 
 const installSchema = z.discriminatedUnion("phase", [
@@ -15,6 +16,7 @@ const installSchema = z.discriminatedUnion("phase", [
 
 const statusSchema = z.object({
   supported: z.boolean(),
+  can_install: z.boolean(),
   current_version: z.string(),
   install: installSchema,
 });
