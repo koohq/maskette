@@ -379,7 +379,7 @@ const en: TranslationResource = {
     autoEyeSymmetrySection: "Automatic fixes after generation",
     autoEyeSymmetryLabel: "Fix uneven eyes automatically",
     autoEyeSymmetryHint:
-      "When a design, front view or four-view the AI made has its eyes at different heights or sizes, the better-drawn eye is mirrored onto the other side and the result is saved as a new version; the original version stays. A wink and two different eye colors are left alone. On a four-view sheet only the front view is fixed. Kept on this computer.",
+      "When a design, front view or four-view the AI made has its eyes at different heights or off the middle of the face, the better-drawn eye is mirrored onto the other side and the result is saved as a new version; the original version stays. A wink and two different eye colors are left alone. On a four-view sheet only the front view is fixed. Kept on this computer.",
     palettes: {
       mikan: "Mandarin (orange)",
       sakura: "Cherry blossom (pink)",

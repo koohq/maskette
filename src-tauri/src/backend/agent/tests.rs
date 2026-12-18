@@ -1700,7 +1700,7 @@ async fn an_eye_correction_is_its_own_version_and_the_assistant_hears_of_it() {
         .unwrap()
         .to_owned();
     assert!(said.starts_with("[app action]"), "{said}");
-    assert!(said.contains("mirror-symmetric"), "{said}");
+    assert!(said.contains("mirror-symmetric version"), "{said}");
 
     // The screen may only claim its own two sources.
     let claimed = setup

@@ -81,7 +81,7 @@ describe("eye symmetry plan", () => {
     expect(analyzeEyeSymmetry(landmarks)).toBeNull();
   });
 
-  it("levels the pair on their shared mean height, mirrored on the face centreline", () => {
+  it("levels the pair on their shared mean height, mirrored across its own midpoint", () => {
     const plan = analyzeEyeSymmetry(
       symmetricLandmarks({ leftEye: { x: 0.42, y: 0.4 }, rightEye: { x: 0.58, y: 0.46 } }),
     );
@@ -139,7 +139,7 @@ describe("eye symmetry plan", () => {
     const plan = analyzeEyeSymmetry(
       symmetricLandmarks({
         leftEye: { x: 0.42, y: 0.42 },
-        rightEye: { x: 0.58, y: 0.42 },
+        rightEye: { x: 0.58, y: 0.46 },
         eyeRegions: { left: eyeRegion(0.03, 0.03), right: eyeRegion(0.08, 0.08) },
       }),
       { left: 0.5, right: 0.52 },
@@ -157,6 +157,25 @@ describe("eye symmetry plan", () => {
 
     expect(plan?.spacingDelta).toBeCloseTo(1 / 6, 3);
     expect(plan?.axisX).toBeCloseTo(0.5, 4);
+  });
+
+  it("keeps a centred pair in place across the face while levelling it", () => {
+    // The jaw points sit under the hair and put the face centreline a little beside the eyes.
+    const plan = analyzeEyeSymmetry(
+      symmetricLandmarks({
+        jawLeft: { x: 0.343, y: 0.505 },
+        jawRight: { x: 0.7095, y: 0.4867 },
+        leftEye: { x: 0.42, y: 0.4 },
+        rightEye: { x: 0.6, y: 0.44 },
+      }),
+    );
+
+    expect(plan).not.toBeNull();
+    expect(plan?.spacingDelta).toBeLessThan(eyeSymmetryThresholds.spacingDelta);
+    expect(plan?.axisX).toBeCloseTo(0.51, 4);
+    // Each corrected eye lands where the detected one was across the face; only its height changes.
+    expect((plan?.axisX ?? 0) - (plan?.halfSpacing ?? 0)).toBeCloseTo(0.42, 4);
+    expect((plan?.axisX ?? 0) + (plan?.halfSpacing ?? 0)).toBeCloseTo(0.6, 4);
   });
 
   it("falls back to the eye midpoint when the landmarks disagree about the face axis", () => {
@@ -189,7 +208,7 @@ describe("eye symmetry plan", () => {
     expect(analyzeEyeSymmetry(landmarks, undefined, { left: 0.79, right: 0.72 })).not.toBeNull();
   });
 
-  it("still corrects two open eyes of different sizes", () => {
+  it("leaves a level, centred pair alone however different the eye regions read", () => {
     const landmarks = symmetricLandmarks({
       leftEye: { x: 0.42, y: 0.42 },
       rightEye: { x: 0.58, y: 0.42 },
@@ -197,7 +216,33 @@ describe("eye symmetry plan", () => {
     });
 
     expect(isOneEyeClosed({ left: 0.75, right: 0.69 })).toBe(false);
-    expect(analyzeEyeSymmetry(landmarks, undefined, { left: 0.75, right: 0.69 })?.master).toBe("left");
+    expect(analyzeEyeSymmetry(landmarks, undefined, { left: 0.75, right: 0.69 })).toBeNull();
+  });
+
+  it("leaves alone the level pairs of two generated faces whose regions read about 20% apart", () => {
+    // Measured on two 800x1100 generated images whose eyes look level and the same size: the regions follow wherever
+    // the contour points land (on the front view, a strand of hair covers one eye's outer corner).
+    const frontView = symmetricLandmarks({
+      chin: { x: 0.5082, y: 0.5881 },
+      jawLeft: { x: 0.343, y: 0.5055 },
+      jawRight: { x: 0.7095, y: 0.4867 },
+      mouthCenter: { x: 0.5095, y: 0.5252 },
+      leftEye: { x: 0.3894, y: 0.4191 },
+      rightEye: { x: 0.6295, y: 0.4172 },
+      eyeRegions: { left: eyeRegion(0.0843, 0.0378), right: eyeRegion(0.0737, 0.0351) },
+    });
+    const design = symmetricLandmarks({
+      chin: { x: 0.5024, y: 0.7781 },
+      jawLeft: { x: 0.3377, y: 0.7033 },
+      jawRight: { x: 0.7274, y: 0.6891 },
+      mouthCenter: { x: 0.5056, y: 0.7022 },
+      leftEye: { x: 0.3793, y: 0.58 },
+      rightEye: { x: 0.6573, y: 0.58 },
+      eyeRegions: { left: eyeRegion(0.0612, 0.0512), right: eyeRegion(0.0821, 0.0478) },
+    });
+
+    expect(analyzeEyeSymmetry(frontView, { left: 0.96, right: 0.97 }, { left: 0.58, right: 0.62 })).toBeNull();
+    expect(analyzeEyeSymmetry(design, { left: 0.81, right: 0.92 }, { left: 1.18, right: 0.76 })).toBeNull();
   });
 
   it("does not take a missing contour for a closed eye", () => {

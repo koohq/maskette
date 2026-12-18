@@ -1114,7 +1114,7 @@ async fn save_manual_version(
     .map_err(|error| ApiError::internal(format!("version_not_saved: {error}")))?;
     let mut content = if source == "auto_symmetry" {
         format!(
-            "[app action] the app found uneven eyes in {} and saved a corrected, mirror-symmetric              version as {}",
+            "[app action] the app found uneven eyes in {} and saved a corrected, mirror-symmetric version as {}",
             base.id, version.id
         )
     } else {

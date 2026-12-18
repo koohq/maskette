@@ -12,7 +12,10 @@ export type EyeSymmetrySide = "left" | "right";
  * All values are image-normalized, so one plan describes the correction for any resolution of the same artwork.
  */
 export type EyeSymmetryPlan = {
-  /** Face centreline the corrected pair is mirrored across. */
+  /**
+   * Line the corrected pair is mirrored across: the eyes' own midpoint, or the face centreline when the pair sits off
+   * that centreline.
+   */
   axisX: number;
   /** Shared height both eye centres are moved to. */
   eyeY: number;
@@ -36,13 +39,16 @@ export type EyeSymmetryPlan = {
  * `heightDelta` is a fraction of the image height: on the 800x1100 front canvas it is about 7 px, roughly a tenth of an
  * eye's height, which is where an offset starts to read as a mistake instead of a style choice. The thresholds sit
  * above landmark-detection noise, so an already symmetric pair never produces a correction.
+ *
+ * A difference in size alone is no reason to correct: the eye regions follow wherever the six contour points land, so
+ * two eyes a person sees as the same size can read 20% apart (a strand of hair over one eye's corner is enough). On two
+ * generated faces with level, equally sized eyes they read 0.21 and 0.22, and mirroring one eye then copied hair, a hair
+ * ornament and the catch lights onto the other side. The size still decides which eye is mirrored.
  */
 export const eyeSymmetryThresholds = {
   heightDelta: 0.006,
   /** Off-centre pair, relative to the distance between the eyes. */
   spacingDelta: 0.15,
-  /** Relative difference between the two detected eye regions. */
-  sizeRatio: 0.2,
   /**
    * An eye less than this share as open as the other (contour height over width) is closed: a wink or a one-sided
    * expression the design means, which a mirrored copy of the open eye would erase. Measured on a generated front view,
@@ -100,10 +106,14 @@ export function isOneEyeClosed(openness: EyeOpenness): boolean {
 
 /**
  * Reads one detected eye pair and returns the correction that makes it mirror-symmetric, or null when the pair is
- * already level, centred and equally sized within tolerance, or when one eye is closed on purpose.
+ * already level and centred within tolerance, or when one eye is closed on purpose.
  *
  * The master eye is the one a human would trust more: the more confidently detected one, or, without a clear
  * difference in confidence, the larger region - the other eye is usually the foreshortened or partly hidden one.
+ *
+ * A pair that is only uneven in height is mirrored across its own midpoint, so the eyes keep their place across the
+ * face. The face centreline is the axis only when the pair sits off it: on a generated front view the jaw points,
+ * hidden under the hair, put that centreline 4 px beside the eyes, and both eyes moved over with it.
  */
 export function analyzeEyeSymmetry(
   landmarks: ManualLandmarks,
@@ -117,15 +127,13 @@ export function analyzeEyeSymmetry(
 
   const heightDelta = Math.abs(leftEye.y - rightEye.y);
   const eyeCenterX = (leftEye.x + rightEye.x) / 2;
-  const axisX = faceCenterline(landmarks, eyeCenterX);
-  const spacingDelta = Math.abs(Math.abs(axisX - leftEye.x) - Math.abs(rightEye.x - axisX)) / eyeDistance;
+  const faceAxisX = faceCenterline(landmarks, eyeCenterX);
+  const spacingDelta = Math.abs(Math.abs(faceAxisX - leftEye.x) - Math.abs(rightEye.x - faceAxisX)) / eyeDistance;
   const sizeRatio = eyeRegionSizeRatio(landmarks);
 
-  const needsCorrection =
-    heightDelta > eyeSymmetryThresholds.heightDelta ||
-    spacingDelta > eyeSymmetryThresholds.spacingDelta ||
-    sizeRatio > eyeSymmetryThresholds.sizeRatio;
-  if (!needsCorrection) return null;
+  const offCentre = spacingDelta > eyeSymmetryThresholds.spacingDelta;
+  if (!(heightDelta > eyeSymmetryThresholds.heightDelta || offCentre)) return null;
+  const axisX = offCentre ? faceAxisX : eyeCenterX;
 
   const master = pickMasterEye(landmarks, confidence);
   const masterCenter = master === "left" ? leftEye : rightEye;
