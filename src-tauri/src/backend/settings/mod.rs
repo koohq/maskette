@@ -76,7 +76,7 @@ fn key_out(value: &str) -> KeyOut {
 }
 
 fn on_path(program: &str) -> bool {
-    which::which(program).is_ok()
+    crate::backend::cli::search_path::find(program).is_some()
 }
 
 pub fn describe(store: &SettingsStore) -> SettingsOut {

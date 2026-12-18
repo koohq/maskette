@@ -100,6 +100,7 @@ impl Backend {
         listener.set_nonblocking(true)?;
         let port = listener.local_addr()?.port();
         let token = Token::generate()?;
+        cli::search_path::prepare();
 
         // Fixture backends are for development only.
         let settings =

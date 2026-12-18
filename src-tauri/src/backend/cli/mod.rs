@@ -14,6 +14,7 @@
 
 pub mod claude;
 pub mod codex;
+pub mod search_path;
 
 #[cfg(test)]
 mod tests;
@@ -36,7 +37,7 @@ const DETAIL_CHARS: usize = 300;
 /// One run of a CLI.
 #[derive(Debug, Clone)]
 pub struct Invocation {
-    /// A program name to look up on `PATH`, or a path.
+    /// A program name to look up on [`search_path`], or a path.
     pub program: String,
     pub args: Vec<OsString>,
     /// Written to the CLI's standard input, which is then closed.
@@ -63,7 +64,8 @@ impl Output {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RunError {
-    /// The program is not installed (not on `PATH`, or the path is missing).
+    /// The program is not installed (not on the search path, or the path is
+    /// missing).
     NotFound,
     /// It could not be started or talked to.
     Start(String),
@@ -88,8 +90,12 @@ impl Runner for ProcessRunner {
 }
 
 async fn run_process(invocation: Invocation) -> Result<Output, RunError> {
-    let program = which::which(&invocation.program).map_err(|_| RunError::NotFound)?;
+    let program = search_path::find(&invocation.program).ok_or(RunError::NotFound)?;
     let mut command = tokio::process::Command::new(program);
+    // The CLIs find their own helpers (Codex's `node`) on the same PATH.
+    if let Some(path) = search_path::search_path() {
+        command.env("PATH", path);
+    }
     command
         .args(&invocation.args)
         .current_dir(&invocation.cwd)
