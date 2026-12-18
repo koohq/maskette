@@ -245,7 +245,7 @@ function initRuntime() {
   if (!Module["noFSInit"] && !FS.initialized) FS.init();
   TTY.init();
   // End ATINITS hooks
-  wasmExports["ud"]();
+  wasmExports["td"]();
   // Begin ATPOSTCTORS hooks
   FS.ignorePermissions = false;
 }
@@ -5030,16 +5030,6 @@ var _emscripten_resize_heap = requestedSize => {
   return false;
 };
 
-var _emscripten_return_address = level => {
-  var callstack = jsStackTrace().split("\n");
-  if (callstack[0] == "Error") {
-    callstack.shift();
-  }
-  // skip this function and the caller to get caller's return address
-  var caller = callstack[level + 3];
-  return convertFrameToPC(caller);
-};
-
 var _emscripten_stack_unwind_buffer = (addr, buffer, count) => {
   var stack;
   if (UNWIND_CACHE.last_addr == addr) {
@@ -7409,10 +7399,6 @@ var _emscripten_glTexImage2D = (target, level, internalFormat, width, height, bo
 
 var _glTexImage2D = _emscripten_glTexImage2D;
 
-var _emscripten_glTexParameterf = (x0, x1, x2) => GLctx.texParameterf(x0, x1, x2);
-
-var _glTexParameterf = _emscripten_glTexParameterf;
-
 var _emscripten_glTexParameterfv = (target, pname, params) => {
   var param = HEAPF32[((params) >> 2)];
   GLctx.texParameterf(target, pname, param);
@@ -8220,6 +8206,15 @@ var _wgpuTextureGetFormat = texturePtr => {
   return WebGPU.TextureFormat.indexOf(texture.format);
 };
 
+var _wgpuTextureGetUsage = function(texturePtr) {
+  var ret = (() => {
+    var texture = WebGPU.getJsObject(texturePtr);
+    return texture.usage;
+  })();
+  return (setTempRet0((tempDouble = ret, (+(Math.abs(tempDouble))) >= 1 ? (tempDouble > 0 ? (+(Math.floor((tempDouble) / 4294967296))) >>> 0 : (~~((+(Math.ceil((tempDouble - +(((~~(tempDouble))) >>> 0)) / 4294967296))))) >>> 0) : 0)), 
+  ret >>> 0);
+};
+
 var getCFunc = ident => {
   var func = Module["_" + ident];
   // closure exported function
@@ -8369,12 +8364,12 @@ Module["FS_createLazyFile"] = FS_createLazyFile;
 // End JS library exports
 // end include: postlibrary.js
 var ASM_CONSTS = {
-  1747444: $0 => {
+  1533399: $0 => {
     const canvas = Emval.toValue($0);
     const context = canvas.getContext("webgpu");
     return WebGPU.importJsTexture(context.getCurrentTexture());
   },
-  1747587: ($0, $1, $2, $3, $4) => {
+  1533542: ($0, $1, $2, $3, $4) => {
     const drawable = Emval.toValue($0);
     const device = WebGPU.getJsObject($1);
     const texture = WebGPU.getJsObject($2);
@@ -8386,7 +8381,7 @@ var ASM_CONSTS = {
       texture
     }, [ width, height ]);
   },
-  1747846: ($0, $1, $2, $3) => {
+  1533801: ($0, $1, $2, $3) => {
     const sourceExtTex = Emval.toValue($0);
     const device = WebGPU.getJsObject($1);
     const sampler = WebGPU.getJsObject($2);
@@ -8403,29 +8398,29 @@ var ASM_CONSTS = {
     });
     return WebGPU.importJsBindGroup(bindGroup);
   },
-  1748216: ($0, $1) => {
+  1534171: ($0, $1) => {
     const input = Emval.toValue($0);
     const output = Emval.toValue($1);
     const ctx = output.getContext("2d");
     ctx.drawImage(input, 0, 0, output.width, output.height);
   },
-  1748381: ($0, $1) => {
+  1534336: ($0, $1) => {
     const inputArray = Emval.toValue($0);
     const output = Emval.toValue($1);
     const ctx = output.getContext("2d");
     const image_data = new ImageData(inputArray, output.width, output.height);
     ctx.putImageData(image_data, 0, 0);
   },
-  1748605: ($0, $1) => {
+  1534560: ($0, $1) => {
     const input = Emval.toValue($0);
     const outputArray = Emval.toValue($1);
     const ctx = input.getContext("2d");
     const data = ctx.getImageData(0, 0, input.width, input.height);
     outputArray.set(data.data);
   },
-  1748809: () => (typeof HTMLCanvasElement !== "undefined"),
-  1748864: () => !!Module["preinitializedWebGPUDevice"],
-  1748915: () => {
+  1534764: () => (typeof HTMLCanvasElement !== "undefined"),
+  1534819: () => !!Module["preinitializedWebGPUDevice"],
+  1534870: () => {
     specialHTMLTargets["#canvas"] = Module.canvas;
   }
 };
@@ -8685,123 +8680,123 @@ function JsWrapErrorListenerInternal(code, message) {
 }
 
 // Imports from the Wasm binary.
-var _free, _malloc, _interactive_segmenter_create, _interactive_segmenter_set_image, _interactive_segmenter_segment, _interactive_segmenter_close, _wgpuDeviceAddRef, _addBoundTextureAsImageToStream, _attachImageListener, _attachImageVectorListener, _mediapipeLoggerGetEncodedApiKey, _registerModelResourcesGraphService, _bindTextureToStream, _addBoundTextureToStream, _addDoubleToInputStream, _addFloatToInputStream, _addBoolToInputStream, _addIntToInputStream, _addUintToInputStream, _addStringToInputStream, _addRawDataSpanToInputStream, _allocateBoolVector, _allocateFloatVector, _allocateDoubleVector, _allocateIntVector, _allocateUintVector, _allocateStringVector, _addBoolVectorEntry, _addFloatVectorEntry, _addDoubleVectorEntry, _addIntVectorEntry, _addUintVectorEntry, _addStringVectorEntry, _addBoolVectorToInputStream, _addFloatVectorToInputStream, _addDoubleVectorToInputStream, _addIntVectorToInputStream, _addUintVectorToInputStream, _addStringVectorToInputStream, _addFlatHashMapToInputStream, _addProtoToInputStream, _addEmptyPacketToInputStream, _addBoolToInputSidePacket, _addDoubleToInputSidePacket, _addFloatToInputSidePacket, _addIntToInputSidePacket, _addUintToInputSidePacket, _addStringToInputSidePacket, _addRawDataSpanToInputSidePacket, _addProtoToInputSidePacket, _addBoolVectorToInputSidePacket, _addDoubleVectorToInputSidePacket, _addFloatVectorToInputSidePacket, _addIntVectorToInputSidePacket, _addUintVectorToInputSidePacket, _addStringVectorToInputSidePacket, _attachBoolListener, _attachBoolVectorListener, _attachDoubleListener, _attachDoubleVectorListener, _attachFloatListener, _attachFloatVectorListener, _attachIntListener, _attachIntVectorListener, _attachUintListener, _attachUintVectorListener, _attachStringListener, _attachStringVectorListener, _attachProtoListener, _attachProtoVectorListener, _getGraphConfig, ___getTypeName, _emwgpuCreateBindGroup, _emwgpuCreateBindGroupLayout, _emwgpuCreateCommandBuffer, _emwgpuCreateCommandEncoder, _emwgpuCreateComputePassEncoder, _emwgpuCreateComputePipeline, _emwgpuCreateExternalTexture, _emwgpuCreatePipelineLayout, _emwgpuCreateQuerySet, _emwgpuCreateRenderBundle, _emwgpuCreateRenderBundleEncoder, _emwgpuCreateRenderPassEncoder, _emwgpuCreateRenderPipeline, _emwgpuCreateSampler, _emwgpuCreateSurface, _emwgpuCreateTexture, _emwgpuCreateTextureView, _emwgpuCreateAdapter, _emwgpuImportBuffer, _emwgpuCreateDevice, _emwgpuCreateQueue, _emwgpuCreateShaderModule, _emwgpuOnCreateComputePipelineCompleted, _emwgpuOnCreateRenderPipelineCompleted, _clearSubgraphs, _pushBinarySubgraph, _pushTextSubgraph, _changeBinaryGraph, _changeTextGraph, _processGl, _process, _bindTextureToCanvas, _requestShaderRefreshOnGraphChange, _waitUntilIdle, _closeGraph, _setAutoRenderToScreen, _emscripten_builtin_memalign, _memalign, __emscripten_tempret_set, __emscripten_stack_restore, __emscripten_stack_alloc, _emscripten_stack_get_current, dynCall_ji, dynCall_jii, dynCall_iiiijij, dynCall_vij, dynCall_viiji, dynCall_viji, dynCall_iij, dynCall_iiiijj, dynCall_viijj, dynCall_viiijjj, dynCall_iiiji, dynCall_jjj, dynCall_jiii, dynCall_viijii, dynCall_vijjj, dynCall_vj, dynCall_viij, dynCall_jiji, dynCall_iiiiij, dynCall_iiiiijj, dynCall_iiiiiijj, memory, _kVersionStampBuildChangelistStr, _kVersionStampCitcSnapshotStr, _kVersionStampCitcWorkspaceIdStr, _kVersionStampSourceUriStr, _kVersionStampBuildClientStr, _kVersionStampBuildClientMintStatusStr, _kVersionStampBuildCompilerStr, _kVersionStampBuildDateTimePstStr, _kVersionStampBuildDepotPathStr, _kVersionStampBuildIdStr, _kVersionStampBuildInfoStr, _kVersionStampBuildLabelStr, _kVersionStampBuildTargetStr, _kVersionStampBuildTimestampStr, _kVersionStampBuildToolStr, _kVersionStampG3BuildTargetStr, _kVersionStampVerifiableStr, _kVersionStampBuildFdoTypeStr, _kVersionStampBuildBaselineChangelistStr, _kVersionStampBuildLtoTypeStr, _kVersionStampBuildPropellerTypeStr, _kVersionStampBuildPghoTypeStr, _kVersionStampBuildFdoProfileChangelistStr, _kVersionStampBuildMemprofProfileChangelistStr, _kVersionStampBuildUsernameStr, _kVersionStampBuildHostnameStr, _kVersionStampBuildDirectoryStr, _kVersionStampBuildChangelistInt, _kVersionStampCitcSnapshotInt, _kVersionStampBuildClientMintStatusInt, _kVersionStampBuildTimestampInt, _kVersionStampVerifiableInt, _kVersionStampBuildCoverageEnabledInt, _kVersionStampBuildBaselineChangelistInt, _kVersionStampPrecookedTimestampStr, _kVersionStampPrecookedClientInfoStr, __indirect_function_table, _kVersionStampBuildHasHardeningAbsl, _kVersionStampBuildHasHardeningCfi, _kVersionStampBuildHasHardeningCfiRecover, _kVersionStampBuildHasHardeningLibcxx, _kVersionStampBuildHasHardeningLibcxxBoundedIterators, _kVersionStampBuildHasHardeningPie, _kVersionStampBuildHasHardeningSafeStack, _kVersionStampBuildHasHardeningSanitizeArrayBounds, _kVersionStampBuildHasHardeningStackAutoInit, _kVersionStampBuildHasHardeningStackProtectors, _kVersionStampBuildHasHardeningUcl, _kVersionStampBuildHasHardeningHeapAutoInit, _kVersionStampBuildHasHardeningProtobuf, _kVersionStampBuildHasHardeningScudoAlloc, _kVersionStampBuildHasHardeningWx, _kVersionStampBuildHasHardeningWxPropagate, wasmMemory, wasmTable;
+var _free, _malloc, _interactive_segmenter_create, _interactive_segmenter_set_image, _interactive_segmenter_segment, _interactive_segmenter_close, _wgpuDeviceAddRef, _addBoundTextureAsImageToStream, _attachImageListener, _attachImageVectorListener, _mediapipeLoggerGetEncodedApiKey, _registerModelResourcesGraphService, _bindTextureToStream, _addBoundTextureToStream, _addDoubleToInputStream, _addFloatToInputStream, _addBoolToInputStream, _addIntToInputStream, _addUintToInputStream, _addStringToInputStream, _addRawDataSpanToInputStream, _allocateBoolVector, _allocateFloatVector, _allocateDoubleVector, _allocateIntVector, _allocateUintVector, _allocateStringVector, _addBoolVectorEntry, _addFloatVectorEntry, _addDoubleVectorEntry, _addIntVectorEntry, _addUintVectorEntry, _addStringVectorEntry, _addBoolVectorToInputStream, _addFloatVectorToInputStream, _addDoubleVectorToInputStream, _addIntVectorToInputStream, _addUintVectorToInputStream, _addStringVectorToInputStream, _addFlatHashMapToInputStream, _addProtoToInputStream, _addEmptyPacketToInputStream, _addBoolToInputSidePacket, _addDoubleToInputSidePacket, _addFloatToInputSidePacket, _addIntToInputSidePacket, _addUintToInputSidePacket, _addStringToInputSidePacket, _addRawDataSpanToInputSidePacket, _addProtoToInputSidePacket, _addBoolVectorToInputSidePacket, _addDoubleVectorToInputSidePacket, _addFloatVectorToInputSidePacket, _addIntVectorToInputSidePacket, _addUintVectorToInputSidePacket, _addStringVectorToInputSidePacket, _attachBoolListener, _attachBoolVectorListener, _attachDoubleListener, _attachDoubleVectorListener, _attachFloatListener, _attachFloatVectorListener, _attachIntListener, _attachIntVectorListener, _attachUintListener, _attachUintVectorListener, _attachStringListener, _attachStringVectorListener, _attachProtoListener, _attachProtoVectorListener, _getGraphConfig, ___getTypeName, _emwgpuCreateBindGroup, _emwgpuCreateBindGroupLayout, _emwgpuCreateCommandBuffer, _emwgpuCreateCommandEncoder, _emwgpuCreateComputePassEncoder, _emwgpuCreateComputePipeline, _emwgpuCreateExternalTexture, _emwgpuCreatePipelineLayout, _emwgpuCreateQuerySet, _emwgpuCreateRenderBundle, _emwgpuCreateRenderBundleEncoder, _emwgpuCreateRenderPassEncoder, _emwgpuCreateRenderPipeline, _emwgpuCreateSampler, _emwgpuCreateSurface, _emwgpuCreateTexture, _emwgpuCreateTextureView, _emwgpuCreateAdapter, _emwgpuImportBuffer, _emwgpuCreateDevice, _emwgpuCreateQueue, _emwgpuCreateShaderModule, _emwgpuOnCreateComputePipelineCompleted, _emwgpuOnCreateRenderPipelineCompleted, _clearSubgraphs, _pushBinarySubgraph, _pushTextSubgraph, _changeBinaryGraph, _changeTextGraph, _processGl, _process, _bindTextureToCanvas, _requestShaderRefreshOnGraphChange, _waitUntilIdle, _closeGraph, _setAutoRenderToScreen, _emscripten_builtin_memalign, _memalign, __emscripten_tempret_set, __emscripten_stack_restore, __emscripten_stack_alloc, _emscripten_stack_get_current, dynCall_ji, dynCall_jii, dynCall_iiiijij, dynCall_vij, dynCall_viiji, dynCall_viji, dynCall_iij, dynCall_iiiijj, dynCall_viijj, dynCall_viiijjj, dynCall_iiiji, dynCall_jjj, dynCall_jiii, dynCall_viijii, dynCall_vijjj, dynCall_vj, dynCall_viij, dynCall_jiji, dynCall_iiiiij, dynCall_iiiiijj, dynCall_iiiiiijj, memory, _kVersionStampBuildChangelistStr, _kVersionStampCitcSnapshotStr, _kVersionStampCitcWorkspaceIdStr, _kVersionStampSourceUriStr, _kVersionStampBuildClientStr, _kVersionStampBuildClientMintStatusStr, _kVersionStampBuildCompilerStr, _kVersionStampBuildDateTimePstStr, _kVersionStampBuildDepotPathStr, _kVersionStampBuildIdStr, _kVersionStampBuildInfoStr, _kVersionStampBuildLabelStr, _kVersionStampBuildTargetStr, _kVersionStampBuildTimestampStr, _kVersionStampBuildToolStr, _kVersionStampG3BuildTargetStr, _kVersionStampVerifiableStr, _kVersionStampBuildFdoTypeStr, _kVersionStampBuildBaselineChangelistStr, _kVersionStampBuildLtoTypeStr, _kVersionStampBuildPropellerTypeStr, _kVersionStampBuildPghoTypeStr, _kVersionStampBuildFdoProfileChangelistStr, _kVersionStampBuildMemprofProfileChangelistStr, _kVersionStampBuildUsernameStr, _kVersionStampBuildHostnameStr, _kVersionStampBuildDirectoryStr, _kVersionStampBuildChangelistInt, _kVersionStampCitcSnapshotInt, _kVersionStampBuildClientMintStatusInt, _kVersionStampBuildTimestampInt, _kVersionStampVerifiableInt, _kVersionStampBuildCoverageEnabledInt, _kVersionStampBuildBaselineChangelistInt, _kVersionStampPrecookedTimestampStr, _kVersionStampPrecookedClientInfoStr, __indirect_function_table, _kVersionStampBuildHasHardeningAbsl, _kVersionStampBuildHasHardeningCfi, _kVersionStampBuildHasHardeningCfiRecover, _kVersionStampBuildHasHardeningLibcxx, _kVersionStampBuildHasHardeningLibcxxBoundedIterators, _kVersionStampBuildHasHardeningPie, _kVersionStampBuildHasHardeningSafeStack, _kVersionStampBuildHasHardeningSanitizeArrayBounds, _kVersionStampBuildHasHardeningStackAutoInit, _kVersionStampBuildHasHardeningStackProtectors, _kVersionStampBuildHasHardeningHeapAutoInit, _kVersionStampBuildHasHardeningProtobuf, _kVersionStampBuildHasHardeningScudoAlloc, _kVersionStampBuildHasHardeningWx, _kVersionStampBuildHasHardeningWxPropagate, wasmMemory, wasmTable;
 
 function assignWasmExports(wasmExports) {
-  _free = Module["_free"] = wasmExports["ee"];
-  _malloc = Module["_malloc"] = wasmExports["fe"];
-  _interactive_segmenter_create = Module["_interactive_segmenter_create"] = wasmExports["ge"];
-  _interactive_segmenter_set_image = Module["_interactive_segmenter_set_image"] = wasmExports["he"];
-  _interactive_segmenter_segment = Module["_interactive_segmenter_segment"] = wasmExports["ie"];
-  _interactive_segmenter_close = Module["_interactive_segmenter_close"] = wasmExports["je"];
-  _wgpuDeviceAddRef = wasmExports["ke"];
-  _addBoundTextureAsImageToStream = Module["_addBoundTextureAsImageToStream"] = wasmExports["le"];
-  _attachImageListener = Module["_attachImageListener"] = wasmExports["me"];
-  _attachImageVectorListener = Module["_attachImageVectorListener"] = wasmExports["ne"];
-  _mediapipeLoggerGetEncodedApiKey = Module["_mediapipeLoggerGetEncodedApiKey"] = wasmExports["oe"];
-  _registerModelResourcesGraphService = Module["_registerModelResourcesGraphService"] = wasmExports["pe"];
-  _bindTextureToStream = Module["_bindTextureToStream"] = wasmExports["qe"];
-  _addBoundTextureToStream = Module["_addBoundTextureToStream"] = wasmExports["re"];
-  _addDoubleToInputStream = Module["_addDoubleToInputStream"] = wasmExports["se"];
-  _addFloatToInputStream = Module["_addFloatToInputStream"] = wasmExports["te"];
-  _addBoolToInputStream = Module["_addBoolToInputStream"] = wasmExports["ue"];
-  _addIntToInputStream = Module["_addIntToInputStream"] = wasmExports["ve"];
-  _addUintToInputStream = Module["_addUintToInputStream"] = wasmExports["we"];
-  _addStringToInputStream = Module["_addStringToInputStream"] = wasmExports["xe"];
-  _addRawDataSpanToInputStream = Module["_addRawDataSpanToInputStream"] = wasmExports["ye"];
-  _allocateBoolVector = Module["_allocateBoolVector"] = wasmExports["ze"];
-  _allocateFloatVector = Module["_allocateFloatVector"] = wasmExports["Ae"];
-  _allocateDoubleVector = Module["_allocateDoubleVector"] = wasmExports["Be"];
-  _allocateIntVector = Module["_allocateIntVector"] = wasmExports["Ce"];
-  _allocateUintVector = Module["_allocateUintVector"] = wasmExports["De"];
-  _allocateStringVector = Module["_allocateStringVector"] = wasmExports["Ee"];
-  _addBoolVectorEntry = Module["_addBoolVectorEntry"] = wasmExports["Fe"];
-  _addFloatVectorEntry = Module["_addFloatVectorEntry"] = wasmExports["Ge"];
-  _addDoubleVectorEntry = Module["_addDoubleVectorEntry"] = wasmExports["He"];
-  _addIntVectorEntry = Module["_addIntVectorEntry"] = wasmExports["Ie"];
-  _addUintVectorEntry = Module["_addUintVectorEntry"] = wasmExports["Je"];
-  _addStringVectorEntry = Module["_addStringVectorEntry"] = wasmExports["Ke"];
-  _addBoolVectorToInputStream = Module["_addBoolVectorToInputStream"] = wasmExports["Le"];
-  _addFloatVectorToInputStream = Module["_addFloatVectorToInputStream"] = wasmExports["Me"];
-  _addDoubleVectorToInputStream = Module["_addDoubleVectorToInputStream"] = wasmExports["Ne"];
-  _addIntVectorToInputStream = Module["_addIntVectorToInputStream"] = wasmExports["Oe"];
-  _addUintVectorToInputStream = Module["_addUintVectorToInputStream"] = wasmExports["Pe"];
-  _addStringVectorToInputStream = Module["_addStringVectorToInputStream"] = wasmExports["Qe"];
-  _addFlatHashMapToInputStream = Module["_addFlatHashMapToInputStream"] = wasmExports["Re"];
-  _addProtoToInputStream = Module["_addProtoToInputStream"] = wasmExports["Se"];
-  _addEmptyPacketToInputStream = Module["_addEmptyPacketToInputStream"] = wasmExports["Te"];
-  _addBoolToInputSidePacket = Module["_addBoolToInputSidePacket"] = wasmExports["Ue"];
-  _addDoubleToInputSidePacket = Module["_addDoubleToInputSidePacket"] = wasmExports["Ve"];
-  _addFloatToInputSidePacket = Module["_addFloatToInputSidePacket"] = wasmExports["We"];
-  _addIntToInputSidePacket = Module["_addIntToInputSidePacket"] = wasmExports["Xe"];
-  _addUintToInputSidePacket = Module["_addUintToInputSidePacket"] = wasmExports["Ye"];
-  _addStringToInputSidePacket = Module["_addStringToInputSidePacket"] = wasmExports["Ze"];
-  _addRawDataSpanToInputSidePacket = Module["_addRawDataSpanToInputSidePacket"] = wasmExports["_e"];
-  _addProtoToInputSidePacket = Module["_addProtoToInputSidePacket"] = wasmExports["$e"];
-  _addBoolVectorToInputSidePacket = Module["_addBoolVectorToInputSidePacket"] = wasmExports["af"];
-  _addDoubleVectorToInputSidePacket = Module["_addDoubleVectorToInputSidePacket"] = wasmExports["bf"];
-  _addFloatVectorToInputSidePacket = Module["_addFloatVectorToInputSidePacket"] = wasmExports["cf"];
-  _addIntVectorToInputSidePacket = Module["_addIntVectorToInputSidePacket"] = wasmExports["df"];
-  _addUintVectorToInputSidePacket = Module["_addUintVectorToInputSidePacket"] = wasmExports["ef"];
-  _addStringVectorToInputSidePacket = Module["_addStringVectorToInputSidePacket"] = wasmExports["ff"];
-  _attachBoolListener = Module["_attachBoolListener"] = wasmExports["gf"];
-  _attachBoolVectorListener = Module["_attachBoolVectorListener"] = wasmExports["hf"];
-  _attachDoubleListener = Module["_attachDoubleListener"] = wasmExports["jf"];
-  _attachDoubleVectorListener = Module["_attachDoubleVectorListener"] = wasmExports["kf"];
-  _attachFloatListener = Module["_attachFloatListener"] = wasmExports["lf"];
-  _attachFloatVectorListener = Module["_attachFloatVectorListener"] = wasmExports["mf"];
-  _attachIntListener = Module["_attachIntListener"] = wasmExports["nf"];
-  _attachIntVectorListener = Module["_attachIntVectorListener"] = wasmExports["of"];
-  _attachUintListener = Module["_attachUintListener"] = wasmExports["pf"];
-  _attachUintVectorListener = Module["_attachUintVectorListener"] = wasmExports["qf"];
-  _attachStringListener = Module["_attachStringListener"] = wasmExports["rf"];
-  _attachStringVectorListener = Module["_attachStringVectorListener"] = wasmExports["sf"];
-  _attachProtoListener = Module["_attachProtoListener"] = wasmExports["tf"];
-  _attachProtoVectorListener = Module["_attachProtoVectorListener"] = wasmExports["uf"];
-  _getGraphConfig = Module["_getGraphConfig"] = wasmExports["vf"];
-  ___getTypeName = wasmExports["wf"];
-  _emwgpuCreateBindGroup = wasmExports["xf"];
-  _emwgpuCreateBindGroupLayout = wasmExports["yf"];
-  _emwgpuCreateCommandBuffer = wasmExports["zf"];
-  _emwgpuCreateCommandEncoder = wasmExports["Af"];
-  _emwgpuCreateComputePassEncoder = wasmExports["Bf"];
-  _emwgpuCreateComputePipeline = wasmExports["Cf"];
-  _emwgpuCreateExternalTexture = wasmExports["Df"];
-  _emwgpuCreatePipelineLayout = wasmExports["Ef"];
-  _emwgpuCreateQuerySet = wasmExports["Ff"];
-  _emwgpuCreateRenderBundle = wasmExports["Gf"];
-  _emwgpuCreateRenderBundleEncoder = wasmExports["Hf"];
-  _emwgpuCreateRenderPassEncoder = wasmExports["If"];
-  _emwgpuCreateRenderPipeline = wasmExports["Jf"];
-  _emwgpuCreateSampler = wasmExports["Kf"];
-  _emwgpuCreateSurface = wasmExports["Lf"];
-  _emwgpuCreateTexture = wasmExports["Mf"];
-  _emwgpuCreateTextureView = wasmExports["Nf"];
-  _emwgpuCreateAdapter = wasmExports["Of"];
-  _emwgpuImportBuffer = wasmExports["Pf"];
-  _emwgpuCreateDevice = wasmExports["Qf"];
-  _emwgpuCreateQueue = wasmExports["Rf"];
-  _emwgpuCreateShaderModule = wasmExports["Sf"];
-  _emwgpuOnCreateComputePipelineCompleted = wasmExports["Tf"];
-  _emwgpuOnCreateRenderPipelineCompleted = wasmExports["Uf"];
-  _clearSubgraphs = Module["_clearSubgraphs"] = wasmExports["Vf"];
-  _pushBinarySubgraph = Module["_pushBinarySubgraph"] = wasmExports["Wf"];
-  _pushTextSubgraph = Module["_pushTextSubgraph"] = wasmExports["Xf"];
-  _changeBinaryGraph = Module["_changeBinaryGraph"] = wasmExports["Yf"];
-  _changeTextGraph = Module["_changeTextGraph"] = wasmExports["Zf"];
-  _processGl = Module["_processGl"] = wasmExports["_f"];
-  _process = Module["_process"] = wasmExports["$f"];
-  _bindTextureToCanvas = Module["_bindTextureToCanvas"] = wasmExports["ag"];
-  _requestShaderRefreshOnGraphChange = Module["_requestShaderRefreshOnGraphChange"] = wasmExports["bg"];
-  _waitUntilIdle = Module["_waitUntilIdle"] = wasmExports["cg"];
-  _closeGraph = Module["_closeGraph"] = wasmExports["dg"];
-  _setAutoRenderToScreen = Module["_setAutoRenderToScreen"] = wasmExports["eg"];
-  _emscripten_builtin_memalign = wasmExports["vg"];
-  _memalign = wasmExports["wg"];
-  __emscripten_tempret_set = wasmExports["xg"];
-  __emscripten_stack_restore = wasmExports["yg"];
-  __emscripten_stack_alloc = wasmExports["zg"];
-  _emscripten_stack_get_current = wasmExports["Ag"];
+  _free = Module["_free"] = wasmExports["de"];
+  _malloc = Module["_malloc"] = wasmExports["ee"];
+  _interactive_segmenter_create = Module["_interactive_segmenter_create"] = wasmExports["fe"];
+  _interactive_segmenter_set_image = Module["_interactive_segmenter_set_image"] = wasmExports["ge"];
+  _interactive_segmenter_segment = Module["_interactive_segmenter_segment"] = wasmExports["he"];
+  _interactive_segmenter_close = Module["_interactive_segmenter_close"] = wasmExports["ie"];
+  _wgpuDeviceAddRef = wasmExports["je"];
+  _addBoundTextureAsImageToStream = Module["_addBoundTextureAsImageToStream"] = wasmExports["ke"];
+  _attachImageListener = Module["_attachImageListener"] = wasmExports["le"];
+  _attachImageVectorListener = Module["_attachImageVectorListener"] = wasmExports["me"];
+  _mediapipeLoggerGetEncodedApiKey = Module["_mediapipeLoggerGetEncodedApiKey"] = wasmExports["ne"];
+  _registerModelResourcesGraphService = Module["_registerModelResourcesGraphService"] = wasmExports["oe"];
+  _bindTextureToStream = Module["_bindTextureToStream"] = wasmExports["pe"];
+  _addBoundTextureToStream = Module["_addBoundTextureToStream"] = wasmExports["qe"];
+  _addDoubleToInputStream = Module["_addDoubleToInputStream"] = wasmExports["re"];
+  _addFloatToInputStream = Module["_addFloatToInputStream"] = wasmExports["se"];
+  _addBoolToInputStream = Module["_addBoolToInputStream"] = wasmExports["te"];
+  _addIntToInputStream = Module["_addIntToInputStream"] = wasmExports["ue"];
+  _addUintToInputStream = Module["_addUintToInputStream"] = wasmExports["ve"];
+  _addStringToInputStream = Module["_addStringToInputStream"] = wasmExports["we"];
+  _addRawDataSpanToInputStream = Module["_addRawDataSpanToInputStream"] = wasmExports["xe"];
+  _allocateBoolVector = Module["_allocateBoolVector"] = wasmExports["ye"];
+  _allocateFloatVector = Module["_allocateFloatVector"] = wasmExports["ze"];
+  _allocateDoubleVector = Module["_allocateDoubleVector"] = wasmExports["Ae"];
+  _allocateIntVector = Module["_allocateIntVector"] = wasmExports["Be"];
+  _allocateUintVector = Module["_allocateUintVector"] = wasmExports["Ce"];
+  _allocateStringVector = Module["_allocateStringVector"] = wasmExports["De"];
+  _addBoolVectorEntry = Module["_addBoolVectorEntry"] = wasmExports["Ee"];
+  _addFloatVectorEntry = Module["_addFloatVectorEntry"] = wasmExports["Fe"];
+  _addDoubleVectorEntry = Module["_addDoubleVectorEntry"] = wasmExports["Ge"];
+  _addIntVectorEntry = Module["_addIntVectorEntry"] = wasmExports["He"];
+  _addUintVectorEntry = Module["_addUintVectorEntry"] = wasmExports["Ie"];
+  _addStringVectorEntry = Module["_addStringVectorEntry"] = wasmExports["Je"];
+  _addBoolVectorToInputStream = Module["_addBoolVectorToInputStream"] = wasmExports["Ke"];
+  _addFloatVectorToInputStream = Module["_addFloatVectorToInputStream"] = wasmExports["Le"];
+  _addDoubleVectorToInputStream = Module["_addDoubleVectorToInputStream"] = wasmExports["Me"];
+  _addIntVectorToInputStream = Module["_addIntVectorToInputStream"] = wasmExports["Ne"];
+  _addUintVectorToInputStream = Module["_addUintVectorToInputStream"] = wasmExports["Oe"];
+  _addStringVectorToInputStream = Module["_addStringVectorToInputStream"] = wasmExports["Pe"];
+  _addFlatHashMapToInputStream = Module["_addFlatHashMapToInputStream"] = wasmExports["Qe"];
+  _addProtoToInputStream = Module["_addProtoToInputStream"] = wasmExports["Re"];
+  _addEmptyPacketToInputStream = Module["_addEmptyPacketToInputStream"] = wasmExports["Se"];
+  _addBoolToInputSidePacket = Module["_addBoolToInputSidePacket"] = wasmExports["Te"];
+  _addDoubleToInputSidePacket = Module["_addDoubleToInputSidePacket"] = wasmExports["Ue"];
+  _addFloatToInputSidePacket = Module["_addFloatToInputSidePacket"] = wasmExports["Ve"];
+  _addIntToInputSidePacket = Module["_addIntToInputSidePacket"] = wasmExports["We"];
+  _addUintToInputSidePacket = Module["_addUintToInputSidePacket"] = wasmExports["Xe"];
+  _addStringToInputSidePacket = Module["_addStringToInputSidePacket"] = wasmExports["Ye"];
+  _addRawDataSpanToInputSidePacket = Module["_addRawDataSpanToInputSidePacket"] = wasmExports["Ze"];
+  _addProtoToInputSidePacket = Module["_addProtoToInputSidePacket"] = wasmExports["_e"];
+  _addBoolVectorToInputSidePacket = Module["_addBoolVectorToInputSidePacket"] = wasmExports["$e"];
+  _addDoubleVectorToInputSidePacket = Module["_addDoubleVectorToInputSidePacket"] = wasmExports["af"];
+  _addFloatVectorToInputSidePacket = Module["_addFloatVectorToInputSidePacket"] = wasmExports["bf"];
+  _addIntVectorToInputSidePacket = Module["_addIntVectorToInputSidePacket"] = wasmExports["cf"];
+  _addUintVectorToInputSidePacket = Module["_addUintVectorToInputSidePacket"] = wasmExports["df"];
+  _addStringVectorToInputSidePacket = Module["_addStringVectorToInputSidePacket"] = wasmExports["ef"];
+  _attachBoolListener = Module["_attachBoolListener"] = wasmExports["ff"];
+  _attachBoolVectorListener = Module["_attachBoolVectorListener"] = wasmExports["gf"];
+  _attachDoubleListener = Module["_attachDoubleListener"] = wasmExports["hf"];
+  _attachDoubleVectorListener = Module["_attachDoubleVectorListener"] = wasmExports["jf"];
+  _attachFloatListener = Module["_attachFloatListener"] = wasmExports["kf"];
+  _attachFloatVectorListener = Module["_attachFloatVectorListener"] = wasmExports["lf"];
+  _attachIntListener = Module["_attachIntListener"] = wasmExports["mf"];
+  _attachIntVectorListener = Module["_attachIntVectorListener"] = wasmExports["nf"];
+  _attachUintListener = Module["_attachUintListener"] = wasmExports["of"];
+  _attachUintVectorListener = Module["_attachUintVectorListener"] = wasmExports["pf"];
+  _attachStringListener = Module["_attachStringListener"] = wasmExports["qf"];
+  _attachStringVectorListener = Module["_attachStringVectorListener"] = wasmExports["rf"];
+  _attachProtoListener = Module["_attachProtoListener"] = wasmExports["sf"];
+  _attachProtoVectorListener = Module["_attachProtoVectorListener"] = wasmExports["tf"];
+  _getGraphConfig = Module["_getGraphConfig"] = wasmExports["uf"];
+  ___getTypeName = wasmExports["vf"];
+  _emwgpuCreateBindGroup = wasmExports["wf"];
+  _emwgpuCreateBindGroupLayout = wasmExports["xf"];
+  _emwgpuCreateCommandBuffer = wasmExports["yf"];
+  _emwgpuCreateCommandEncoder = wasmExports["zf"];
+  _emwgpuCreateComputePassEncoder = wasmExports["Af"];
+  _emwgpuCreateComputePipeline = wasmExports["Bf"];
+  _emwgpuCreateExternalTexture = wasmExports["Cf"];
+  _emwgpuCreatePipelineLayout = wasmExports["Df"];
+  _emwgpuCreateQuerySet = wasmExports["Ef"];
+  _emwgpuCreateRenderBundle = wasmExports["Ff"];
+  _emwgpuCreateRenderBundleEncoder = wasmExports["Gf"];
+  _emwgpuCreateRenderPassEncoder = wasmExports["Hf"];
+  _emwgpuCreateRenderPipeline = wasmExports["If"];
+  _emwgpuCreateSampler = wasmExports["Jf"];
+  _emwgpuCreateSurface = wasmExports["Kf"];
+  _emwgpuCreateTexture = wasmExports["Lf"];
+  _emwgpuCreateTextureView = wasmExports["Mf"];
+  _emwgpuCreateAdapter = wasmExports["Nf"];
+  _emwgpuImportBuffer = wasmExports["Of"];
+  _emwgpuCreateDevice = wasmExports["Pf"];
+  _emwgpuCreateQueue = wasmExports["Qf"];
+  _emwgpuCreateShaderModule = wasmExports["Rf"];
+  _emwgpuOnCreateComputePipelineCompleted = wasmExports["Sf"];
+  _emwgpuOnCreateRenderPipelineCompleted = wasmExports["Tf"];
+  _clearSubgraphs = Module["_clearSubgraphs"] = wasmExports["Uf"];
+  _pushBinarySubgraph = Module["_pushBinarySubgraph"] = wasmExports["Vf"];
+  _pushTextSubgraph = Module["_pushTextSubgraph"] = wasmExports["Wf"];
+  _changeBinaryGraph = Module["_changeBinaryGraph"] = wasmExports["Xf"];
+  _changeTextGraph = Module["_changeTextGraph"] = wasmExports["Yf"];
+  _processGl = Module["_processGl"] = wasmExports["Zf"];
+  _process = Module["_process"] = wasmExports["_f"];
+  _bindTextureToCanvas = Module["_bindTextureToCanvas"] = wasmExports["$f"];
+  _requestShaderRefreshOnGraphChange = Module["_requestShaderRefreshOnGraphChange"] = wasmExports["ag"];
+  _waitUntilIdle = Module["_waitUntilIdle"] = wasmExports["bg"];
+  _closeGraph = Module["_closeGraph"] = wasmExports["cg"];
+  _setAutoRenderToScreen = Module["_setAutoRenderToScreen"] = wasmExports["dg"];
+  _emscripten_builtin_memalign = wasmExports["tg"];
+  _memalign = wasmExports["ug"];
+  __emscripten_tempret_set = wasmExports["vg"];
+  __emscripten_stack_restore = wasmExports["wg"];
+  __emscripten_stack_alloc = wasmExports["xg"];
+  _emscripten_stack_get_current = wasmExports["yg"];
   dynCall_ji = wasmExports["dynCall_ji"];
   dynCall_jii = wasmExports["dynCall_jii"];
   dynCall_iiiijij = wasmExports["dynCall_iiiijij"];
@@ -8823,298 +8818,296 @@ function assignWasmExports(wasmExports) {
   dynCall_iiiiij = wasmExports["dynCall_iiiiij"];
   dynCall_iiiiijj = wasmExports["dynCall_iiiiijj"];
   dynCall_iiiiiijj = wasmExports["dynCall_iiiiiijj"];
-  memory = wasmMemory = wasmExports["td"];
-  _kVersionStampBuildChangelistStr = Module["_kVersionStampBuildChangelistStr"] = wasmExports["vd"].value;
-  _kVersionStampCitcSnapshotStr = Module["_kVersionStampCitcSnapshotStr"] = wasmExports["wd"].value;
-  _kVersionStampCitcWorkspaceIdStr = Module["_kVersionStampCitcWorkspaceIdStr"] = wasmExports["xd"].value;
-  _kVersionStampSourceUriStr = Module["_kVersionStampSourceUriStr"] = wasmExports["yd"].value;
-  _kVersionStampBuildClientStr = Module["_kVersionStampBuildClientStr"] = wasmExports["zd"].value;
-  _kVersionStampBuildClientMintStatusStr = Module["_kVersionStampBuildClientMintStatusStr"] = wasmExports["Ad"].value;
-  _kVersionStampBuildCompilerStr = Module["_kVersionStampBuildCompilerStr"] = wasmExports["Bd"].value;
-  _kVersionStampBuildDateTimePstStr = Module["_kVersionStampBuildDateTimePstStr"] = wasmExports["Cd"].value;
-  _kVersionStampBuildDepotPathStr = Module["_kVersionStampBuildDepotPathStr"] = wasmExports["Dd"].value;
-  _kVersionStampBuildIdStr = Module["_kVersionStampBuildIdStr"] = wasmExports["Ed"].value;
-  _kVersionStampBuildInfoStr = Module["_kVersionStampBuildInfoStr"] = wasmExports["Fd"].value;
-  _kVersionStampBuildLabelStr = Module["_kVersionStampBuildLabelStr"] = wasmExports["Gd"].value;
-  _kVersionStampBuildTargetStr = Module["_kVersionStampBuildTargetStr"] = wasmExports["Hd"].value;
-  _kVersionStampBuildTimestampStr = Module["_kVersionStampBuildTimestampStr"] = wasmExports["Id"].value;
-  _kVersionStampBuildToolStr = Module["_kVersionStampBuildToolStr"] = wasmExports["Jd"].value;
-  _kVersionStampG3BuildTargetStr = Module["_kVersionStampG3BuildTargetStr"] = wasmExports["Kd"].value;
-  _kVersionStampVerifiableStr = Module["_kVersionStampVerifiableStr"] = wasmExports["Ld"].value;
-  _kVersionStampBuildFdoTypeStr = Module["_kVersionStampBuildFdoTypeStr"] = wasmExports["Md"].value;
-  _kVersionStampBuildBaselineChangelistStr = Module["_kVersionStampBuildBaselineChangelistStr"] = wasmExports["Nd"].value;
-  _kVersionStampBuildLtoTypeStr = Module["_kVersionStampBuildLtoTypeStr"] = wasmExports["Od"].value;
-  _kVersionStampBuildPropellerTypeStr = Module["_kVersionStampBuildPropellerTypeStr"] = wasmExports["Pd"].value;
-  _kVersionStampBuildPghoTypeStr = Module["_kVersionStampBuildPghoTypeStr"] = wasmExports["Qd"].value;
-  _kVersionStampBuildFdoProfileChangelistStr = Module["_kVersionStampBuildFdoProfileChangelistStr"] = wasmExports["Rd"].value;
-  _kVersionStampBuildMemprofProfileChangelistStr = Module["_kVersionStampBuildMemprofProfileChangelistStr"] = wasmExports["Sd"].value;
-  _kVersionStampBuildUsernameStr = Module["_kVersionStampBuildUsernameStr"] = wasmExports["Td"].value;
-  _kVersionStampBuildHostnameStr = Module["_kVersionStampBuildHostnameStr"] = wasmExports["Ud"].value;
-  _kVersionStampBuildDirectoryStr = Module["_kVersionStampBuildDirectoryStr"] = wasmExports["Vd"].value;
-  _kVersionStampBuildChangelistInt = Module["_kVersionStampBuildChangelistInt"] = wasmExports["Wd"].value;
-  _kVersionStampCitcSnapshotInt = Module["_kVersionStampCitcSnapshotInt"] = wasmExports["Xd"].value;
-  _kVersionStampBuildClientMintStatusInt = Module["_kVersionStampBuildClientMintStatusInt"] = wasmExports["Yd"].value;
-  _kVersionStampBuildTimestampInt = Module["_kVersionStampBuildTimestampInt"] = wasmExports["Zd"].value;
-  _kVersionStampVerifiableInt = Module["_kVersionStampVerifiableInt"] = wasmExports["_d"].value;
-  _kVersionStampBuildCoverageEnabledInt = Module["_kVersionStampBuildCoverageEnabledInt"] = wasmExports["$d"].value;
-  _kVersionStampBuildBaselineChangelistInt = Module["_kVersionStampBuildBaselineChangelistInt"] = wasmExports["ae"].value;
-  _kVersionStampPrecookedTimestampStr = Module["_kVersionStampPrecookedTimestampStr"] = wasmExports["be"].value;
-  _kVersionStampPrecookedClientInfoStr = Module["_kVersionStampPrecookedClientInfoStr"] = wasmExports["ce"].value;
-  __indirect_function_table = wasmTable = wasmExports["de"];
-  _kVersionStampBuildHasHardeningAbsl = Module["_kVersionStampBuildHasHardeningAbsl"] = wasmExports["fg"].value;
-  _kVersionStampBuildHasHardeningCfi = Module["_kVersionStampBuildHasHardeningCfi"] = wasmExports["gg"].value;
-  _kVersionStampBuildHasHardeningCfiRecover = Module["_kVersionStampBuildHasHardeningCfiRecover"] = wasmExports["hg"].value;
-  _kVersionStampBuildHasHardeningLibcxx = Module["_kVersionStampBuildHasHardeningLibcxx"] = wasmExports["ig"].value;
-  _kVersionStampBuildHasHardeningLibcxxBoundedIterators = Module["_kVersionStampBuildHasHardeningLibcxxBoundedIterators"] = wasmExports["jg"].value;
-  _kVersionStampBuildHasHardeningPie = Module["_kVersionStampBuildHasHardeningPie"] = wasmExports["kg"].value;
-  _kVersionStampBuildHasHardeningSafeStack = Module["_kVersionStampBuildHasHardeningSafeStack"] = wasmExports["lg"].value;
-  _kVersionStampBuildHasHardeningSanitizeArrayBounds = Module["_kVersionStampBuildHasHardeningSanitizeArrayBounds"] = wasmExports["mg"].value;
-  _kVersionStampBuildHasHardeningStackAutoInit = Module["_kVersionStampBuildHasHardeningStackAutoInit"] = wasmExports["ng"].value;
-  _kVersionStampBuildHasHardeningStackProtectors = Module["_kVersionStampBuildHasHardeningStackProtectors"] = wasmExports["og"].value;
-  _kVersionStampBuildHasHardeningUcl = Module["_kVersionStampBuildHasHardeningUcl"] = wasmExports["pg"].value;
-  _kVersionStampBuildHasHardeningHeapAutoInit = Module["_kVersionStampBuildHasHardeningHeapAutoInit"] = wasmExports["qg"].value;
-  _kVersionStampBuildHasHardeningProtobuf = Module["_kVersionStampBuildHasHardeningProtobuf"] = wasmExports["rg"].value;
-  _kVersionStampBuildHasHardeningScudoAlloc = Module["_kVersionStampBuildHasHardeningScudoAlloc"] = wasmExports["sg"].value;
-  _kVersionStampBuildHasHardeningWx = Module["_kVersionStampBuildHasHardeningWx"] = wasmExports["tg"].value;
-  _kVersionStampBuildHasHardeningWxPropagate = Module["_kVersionStampBuildHasHardeningWxPropagate"] = wasmExports["ug"].value;
+  memory = wasmMemory = wasmExports["sd"];
+  _kVersionStampBuildChangelistStr = Module["_kVersionStampBuildChangelistStr"] = wasmExports["ud"].value;
+  _kVersionStampCitcSnapshotStr = Module["_kVersionStampCitcSnapshotStr"] = wasmExports["vd"].value;
+  _kVersionStampCitcWorkspaceIdStr = Module["_kVersionStampCitcWorkspaceIdStr"] = wasmExports["wd"].value;
+  _kVersionStampSourceUriStr = Module["_kVersionStampSourceUriStr"] = wasmExports["xd"].value;
+  _kVersionStampBuildClientStr = Module["_kVersionStampBuildClientStr"] = wasmExports["yd"].value;
+  _kVersionStampBuildClientMintStatusStr = Module["_kVersionStampBuildClientMintStatusStr"] = wasmExports["zd"].value;
+  _kVersionStampBuildCompilerStr = Module["_kVersionStampBuildCompilerStr"] = wasmExports["Ad"].value;
+  _kVersionStampBuildDateTimePstStr = Module["_kVersionStampBuildDateTimePstStr"] = wasmExports["Bd"].value;
+  _kVersionStampBuildDepotPathStr = Module["_kVersionStampBuildDepotPathStr"] = wasmExports["Cd"].value;
+  _kVersionStampBuildIdStr = Module["_kVersionStampBuildIdStr"] = wasmExports["Dd"].value;
+  _kVersionStampBuildInfoStr = Module["_kVersionStampBuildInfoStr"] = wasmExports["Ed"].value;
+  _kVersionStampBuildLabelStr = Module["_kVersionStampBuildLabelStr"] = wasmExports["Fd"].value;
+  _kVersionStampBuildTargetStr = Module["_kVersionStampBuildTargetStr"] = wasmExports["Gd"].value;
+  _kVersionStampBuildTimestampStr = Module["_kVersionStampBuildTimestampStr"] = wasmExports["Hd"].value;
+  _kVersionStampBuildToolStr = Module["_kVersionStampBuildToolStr"] = wasmExports["Id"].value;
+  _kVersionStampG3BuildTargetStr = Module["_kVersionStampG3BuildTargetStr"] = wasmExports["Jd"].value;
+  _kVersionStampVerifiableStr = Module["_kVersionStampVerifiableStr"] = wasmExports["Kd"].value;
+  _kVersionStampBuildFdoTypeStr = Module["_kVersionStampBuildFdoTypeStr"] = wasmExports["Ld"].value;
+  _kVersionStampBuildBaselineChangelistStr = Module["_kVersionStampBuildBaselineChangelistStr"] = wasmExports["Md"].value;
+  _kVersionStampBuildLtoTypeStr = Module["_kVersionStampBuildLtoTypeStr"] = wasmExports["Nd"].value;
+  _kVersionStampBuildPropellerTypeStr = Module["_kVersionStampBuildPropellerTypeStr"] = wasmExports["Od"].value;
+  _kVersionStampBuildPghoTypeStr = Module["_kVersionStampBuildPghoTypeStr"] = wasmExports["Pd"].value;
+  _kVersionStampBuildFdoProfileChangelistStr = Module["_kVersionStampBuildFdoProfileChangelistStr"] = wasmExports["Qd"].value;
+  _kVersionStampBuildMemprofProfileChangelistStr = Module["_kVersionStampBuildMemprofProfileChangelistStr"] = wasmExports["Rd"].value;
+  _kVersionStampBuildUsernameStr = Module["_kVersionStampBuildUsernameStr"] = wasmExports["Sd"].value;
+  _kVersionStampBuildHostnameStr = Module["_kVersionStampBuildHostnameStr"] = wasmExports["Td"].value;
+  _kVersionStampBuildDirectoryStr = Module["_kVersionStampBuildDirectoryStr"] = wasmExports["Ud"].value;
+  _kVersionStampBuildChangelistInt = Module["_kVersionStampBuildChangelistInt"] = wasmExports["Vd"].value;
+  _kVersionStampCitcSnapshotInt = Module["_kVersionStampCitcSnapshotInt"] = wasmExports["Wd"].value;
+  _kVersionStampBuildClientMintStatusInt = Module["_kVersionStampBuildClientMintStatusInt"] = wasmExports["Xd"].value;
+  _kVersionStampBuildTimestampInt = Module["_kVersionStampBuildTimestampInt"] = wasmExports["Yd"].value;
+  _kVersionStampVerifiableInt = Module["_kVersionStampVerifiableInt"] = wasmExports["Zd"].value;
+  _kVersionStampBuildCoverageEnabledInt = Module["_kVersionStampBuildCoverageEnabledInt"] = wasmExports["_d"].value;
+  _kVersionStampBuildBaselineChangelistInt = Module["_kVersionStampBuildBaselineChangelistInt"] = wasmExports["$d"].value;
+  _kVersionStampPrecookedTimestampStr = Module["_kVersionStampPrecookedTimestampStr"] = wasmExports["ae"].value;
+  _kVersionStampPrecookedClientInfoStr = Module["_kVersionStampPrecookedClientInfoStr"] = wasmExports["be"].value;
+  __indirect_function_table = wasmTable = wasmExports["ce"];
+  _kVersionStampBuildHasHardeningAbsl = Module["_kVersionStampBuildHasHardeningAbsl"] = wasmExports["eg"].value;
+  _kVersionStampBuildHasHardeningCfi = Module["_kVersionStampBuildHasHardeningCfi"] = wasmExports["fg"].value;
+  _kVersionStampBuildHasHardeningCfiRecover = Module["_kVersionStampBuildHasHardeningCfiRecover"] = wasmExports["gg"].value;
+  _kVersionStampBuildHasHardeningLibcxx = Module["_kVersionStampBuildHasHardeningLibcxx"] = wasmExports["hg"].value;
+  _kVersionStampBuildHasHardeningLibcxxBoundedIterators = Module["_kVersionStampBuildHasHardeningLibcxxBoundedIterators"] = wasmExports["ig"].value;
+  _kVersionStampBuildHasHardeningPie = Module["_kVersionStampBuildHasHardeningPie"] = wasmExports["jg"].value;
+  _kVersionStampBuildHasHardeningSafeStack = Module["_kVersionStampBuildHasHardeningSafeStack"] = wasmExports["kg"].value;
+  _kVersionStampBuildHasHardeningSanitizeArrayBounds = Module["_kVersionStampBuildHasHardeningSanitizeArrayBounds"] = wasmExports["lg"].value;
+  _kVersionStampBuildHasHardeningStackAutoInit = Module["_kVersionStampBuildHasHardeningStackAutoInit"] = wasmExports["mg"].value;
+  _kVersionStampBuildHasHardeningStackProtectors = Module["_kVersionStampBuildHasHardeningStackProtectors"] = wasmExports["ng"].value;
+  _kVersionStampBuildHasHardeningHeapAutoInit = Module["_kVersionStampBuildHasHardeningHeapAutoInit"] = wasmExports["og"].value;
+  _kVersionStampBuildHasHardeningProtobuf = Module["_kVersionStampBuildHasHardeningProtobuf"] = wasmExports["pg"].value;
+  _kVersionStampBuildHasHardeningScudoAlloc = Module["_kVersionStampBuildHasHardeningScudoAlloc"] = wasmExports["qg"].value;
+  _kVersionStampBuildHasHardeningWx = Module["_kVersionStampBuildHasHardeningWx"] = wasmExports["rg"].value;
+  _kVersionStampBuildHasHardeningWxPropagate = Module["_kVersionStampBuildHasHardeningWxPropagate"] = wasmExports["sg"].value;
 }
 
 var wasmImports = {
-  /** @export */ sd: BeginGlQueryTiming,
-  /** @export */ rd: EndGlQueryTiming,
-  /** @export */ qd: GetAdapterArchitecture,
-  /** @export */ pd: GetAdapterDescription,
-  /** @export */ od: GetAdapterDeviceName,
-  /** @export */ nd: GetAdapterVendor,
-  /** @export */ md: JsOnEmptyPacketListener,
-  /** @export */ ld: JsOnFloat32ArrayImageListener,
-  /** @export */ kd: JsOnFloat32ArrayImageVectorListener,
-  /** @export */ ob: JsOnSimpleListenerBinaryArray,
-  /** @export */ jd: JsOnSimpleListenerBool,
-  /** @export */ id: JsOnSimpleListenerDouble,
-  /** @export */ hd: JsOnSimpleListenerFloat,
-  /** @export */ gd: JsOnSimpleListenerInt,
-  /** @export */ fd: JsOnSimpleListenerString,
-  /** @export */ ed: JsOnSimpleListenerUint,
-  /** @export */ dd: JsOnUint8ArrayImageListener,
-  /** @export */ cd: JsOnUint8ArrayImageVectorListener,
-  /** @export */ S: JsOnVectorFinishedListener,
-  /** @export */ bd: JsOnVectorListenerBool,
-  /** @export */ ad: JsOnVectorListenerDouble,
-  /** @export */ $c: JsOnVectorListenerFloat,
-  /** @export */ _c: JsOnVectorListenerInt,
-  /** @export */ Zc: JsOnVectorListenerProto,
-  /** @export */ Yc: JsOnVectorListenerString,
-  /** @export */ Xc: JsOnVectorListenerUint,
-  /** @export */ Wc: JsOnWebGLTextureListener,
-  /** @export */ Vc: JsOnWebGLTextureVectorListener,
-  /** @export */ Uc: JsWrapErrorListenerInternal,
-  /** @export */ nb: JsWrapImageConverter,
-  /** @export */ Tc: JsWrapLoggingHelpers,
+  /** @export */ rd: BeginGlQueryTiming,
+  /** @export */ qd: EndGlQueryTiming,
+  /** @export */ pd: GetAdapterArchitecture,
+  /** @export */ od: GetAdapterDescription,
+  /** @export */ nd: GetAdapterDeviceName,
+  /** @export */ md: GetAdapterVendor,
+  /** @export */ ld: JsOnEmptyPacketListener,
+  /** @export */ kd: JsOnFloat32ArrayImageListener,
+  /** @export */ jd: JsOnFloat32ArrayImageVectorListener,
+  /** @export */ lb: JsOnSimpleListenerBinaryArray,
+  /** @export */ id: JsOnSimpleListenerBool,
+  /** @export */ hd: JsOnSimpleListenerDouble,
+  /** @export */ gd: JsOnSimpleListenerFloat,
+  /** @export */ fd: JsOnSimpleListenerInt,
+  /** @export */ ed: JsOnSimpleListenerString,
+  /** @export */ dd: JsOnSimpleListenerUint,
+  /** @export */ cd: JsOnUint8ArrayImageListener,
+  /** @export */ bd: JsOnUint8ArrayImageVectorListener,
+  /** @export */ Q: JsOnVectorFinishedListener,
+  /** @export */ ad: JsOnVectorListenerBool,
+  /** @export */ $c: JsOnVectorListenerDouble,
+  /** @export */ _c: JsOnVectorListenerFloat,
+  /** @export */ Zc: JsOnVectorListenerInt,
+  /** @export */ Yc: JsOnVectorListenerProto,
+  /** @export */ Xc: JsOnVectorListenerString,
+  /** @export */ Wc: JsOnVectorListenerUint,
+  /** @export */ Vc: JsOnWebGLTextureListener,
+  /** @export */ Uc: JsOnWebGLTextureVectorListener,
+  /** @export */ Tc: JsWrapErrorListenerInternal,
+  /** @export */ kb: JsWrapImageConverter,
+  /** @export */ Sc: JsWrapLoggingHelpers,
   /** @export */ v: JsWrapSimpleListeners,
-  /** @export */ mb: UseBottomLeftGpuOrigin,
-  /** @export */ xb: __asyncjs__mediapipe_map_buffer_jspi,
+  /** @export */ jb: UseBottomLeftGpuOrigin,
+  /** @export */ ub: __asyncjs__mediapipe_map_buffer_jspi,
   /** @export */ n: ___cxa_throw,
-  /** @export */ Sc: ___syscall_dup,
-  /** @export */ Rc: ___syscall_faccessat,
+  /** @export */ Rc: ___syscall_dup,
+  /** @export */ Qc: ___syscall_faccessat,
   /** @export */ F: ___syscall_fcntl64,
-  /** @export */ Qc: ___syscall_fstat64,
-  /** @export */ Nb: ___syscall_ftruncate64,
-  /** @export */ Pc: ___syscall_getcwd,
-  /** @export */ Oc: ___syscall_getdents64,
-  /** @export */ Nc: ___syscall_getuid32,
-  /** @export */ Mc: ___syscall_ioctl,
-  /** @export */ Lc: ___syscall_lstat64,
-  /** @export */ Kc: ___syscall_mkdirat,
-  /** @export */ Jc: ___syscall_newfstatat,
-  /** @export */ Ra: ___syscall_openat,
-  /** @export */ Ic: ___syscall_readlinkat,
-  /** @export */ Hc: ___syscall_rmdir,
-  /** @export */ Gc: ___syscall_stat64,
-  /** @export */ lb: ___syscall_unlinkat,
-  /** @export */ Fc: ___syscall_utimensat,
-  /** @export */ Ac: __abort_js,
-  /** @export */ Jb: __embind_register_bigint,
-  /** @export */ zc: __embind_register_bool,
-  /** @export */ yc: __embind_register_emval,
-  /** @export */ jb: __embind_register_float,
-  /** @export */ J: __embind_register_integer,
-  /** @export */ r: __embind_register_memory_view,
-  /** @export */ xc: __embind_register_std_string,
-  /** @export */ Pa: __embind_register_std_wstring,
-  /** @export */ wc: __embind_register_void,
+  /** @export */ Pc: ___syscall_fstat64,
+  /** @export */ Lb: ___syscall_ftruncate64,
+  /** @export */ Oc: ___syscall_getcwd,
+  /** @export */ Nc: ___syscall_getdents64,
+  /** @export */ Mc: ___syscall_getuid32,
+  /** @export */ Lc: ___syscall_ioctl,
+  /** @export */ Kc: ___syscall_lstat64,
+  /** @export */ Jc: ___syscall_mkdirat,
+  /** @export */ Ic: ___syscall_newfstatat,
+  /** @export */ Pa: ___syscall_openat,
+  /** @export */ Hc: ___syscall_readlinkat,
+  /** @export */ Gc: ___syscall_rmdir,
+  /** @export */ Fc: ___syscall_stat64,
+  /** @export */ ib: ___syscall_unlinkat,
+  /** @export */ Ec: ___syscall_utimensat,
+  /** @export */ zc: __abort_js,
+  /** @export */ Hb: __embind_register_bigint,
+  /** @export */ yc: __embind_register_bool,
+  /** @export */ xc: __embind_register_emval,
+  /** @export */ gb: __embind_register_float,
+  /** @export */ H: __embind_register_integer,
+  /** @export */ q: __embind_register_memory_view,
+  /** @export */ wc: __embind_register_std_string,
+  /** @export */ Na: __embind_register_std_wstring,
+  /** @export */ vc: __embind_register_void,
   /** @export */ ba: __emval_create_invoker,
-  /** @export */ q: __emval_decref,
-  /** @export */ Oa: __emval_get_global,
-  /** @export */ ib: __emval_get_property,
+  /** @export */ p: __emval_decref,
+  /** @export */ Ma: __emval_get_global,
+  /** @export */ fb: __emval_get_property,
   /** @export */ ka: __emval_incref,
-  /** @export */ Na: __emval_instanceof,
+  /** @export */ La: __emval_instanceof,
   /** @export */ aa: __emval_invoke,
-  /** @export */ ua: __emval_new_cstring,
+  /** @export */ sa: __emval_new_cstring,
   /** @export */ $: __emval_run_destructors,
-  /** @export */ hb: __emval_set_property,
-  /** @export */ vc: __emval_typeof,
-  /** @export */ Ib: __gmtime_js,
-  /** @export */ Hb: __localtime_js,
-  /** @export */ Gb: __mktime_js,
-  /** @export */ Fb: __mmap_js,
-  /** @export */ Eb: __munmap_js,
-  /** @export */ uc: __tzset_js,
-  /** @export */ Mb: _clock_time_get,
-  /** @export */ tc: custom_emscripten_dbgn,
+  /** @export */ eb: __emval_set_property,
+  /** @export */ uc: __emval_typeof,
+  /** @export */ Gb: __gmtime_js,
+  /** @export */ Fb: __localtime_js,
+  /** @export */ Eb: __mktime_js,
+  /** @export */ Db: __mmap_js,
+  /** @export */ Cb: __munmap_js,
+  /** @export */ tc: __tzset_js,
+  /** @export */ Kb: _clock_time_get,
+  /** @export */ sc: custom_emscripten_dbgn,
   /** @export */ _: _emscripten_asm_const_int,
-  /** @export */ gb: _emscripten_asm_const_ptr,
-  /** @export */ Ma: _emscripten_errn,
-  /** @export */ sc: _emscripten_get_heap_max,
-  /** @export */ y: _emscripten_get_now,
-  /** @export */ R: _emscripten_has_asyncify,
-  /** @export */ rc: _emscripten_outn,
-  /** @export */ qc: _emscripten_pc_get_function,
-  /** @export */ pc: _emscripten_resize_heap,
-  /** @export */ fb: _emscripten_return_address,
-  /** @export */ eb: _emscripten_stack_snapshot,
-  /** @export */ oc: _emscripten_stack_unwind_buffer,
-  /** @export */ nc: _emscripten_webgl_create_context,
-  /** @export */ mc: _emscripten_webgl_destroy_context,
-  /** @export */ lc: _emscripten_webgl_get_context_attributes,
+  /** @export */ db: _emscripten_asm_const_ptr,
+  /** @export */ Ka: _emscripten_errn,
+  /** @export */ rc: _emscripten_get_heap_max,
+  /** @export */ x: _emscripten_get_now,
+  /** @export */ P: _emscripten_has_asyncify,
+  /** @export */ qc: _emscripten_outn,
+  /** @export */ pc: _emscripten_pc_get_function,
+  /** @export */ oc: _emscripten_resize_heap,
+  /** @export */ cb: _emscripten_stack_snapshot,
+  /** @export */ nc: _emscripten_stack_unwind_buffer,
+  /** @export */ mc: _emscripten_webgl_create_context,
+  /** @export */ lc: _emscripten_webgl_destroy_context,
+  /** @export */ kc: _emscripten_webgl_get_context_attributes,
   /** @export */ ja: _emscripten_webgl_get_current_context,
-  /** @export */ kc: _emscripten_webgl_make_context_current,
-  /** @export */ Q: _emscripten_webgpu_get_device,
-  /** @export */ jc: _emwgpuBufferDestroy,
-  /** @export */ ic: _emwgpuBufferGetMappedRange,
-  /** @export */ hc: _emwgpuBufferUnmap,
+  /** @export */ jc: _emscripten_webgl_make_context_current,
+  /** @export */ O: _emscripten_webgpu_get_device,
+  /** @export */ ic: _emwgpuBufferDestroy,
+  /** @export */ hc: _emwgpuBufferGetMappedRange,
+  /** @export */ gc: _emwgpuBufferUnmap,
   /** @export */ u: _emwgpuDelete,
-  /** @export */ gc: _emwgpuDeviceCreateBuffer,
-  /** @export */ Db: _emwgpuDeviceCreateComputePipelineAsync,
-  /** @export */ Cb: _emwgpuDeviceCreateRenderPipelineAsync,
-  /** @export */ fc: _emwgpuDeviceCreateShaderModule,
-  /** @export */ ec: _emwgpuDeviceDestroy,
-  /** @export */ dc: _emwgpuWaitAny,
-  /** @export */ Ec: _environ_get,
-  /** @export */ Dc: _environ_sizes_get,
-  /** @export */ cc: _exit,
+  /** @export */ fc: _emwgpuDeviceCreateBuffer,
+  /** @export */ Bb: _emwgpuDeviceCreateComputePipelineAsync,
+  /** @export */ Ab: _emwgpuDeviceCreateRenderPipelineAsync,
+  /** @export */ ec: _emwgpuDeviceCreateShaderModule,
+  /** @export */ dc: _emwgpuDeviceDestroy,
+  /** @export */ cc: _emwgpuWaitAny,
+  /** @export */ Dc: _environ_get,
+  /** @export */ Cc: _environ_sizes_get,
+  /** @export */ bc: _exit,
   /** @export */ la: _fd_close,
-  /** @export */ Lb: _fd_pread,
-  /** @export */ kb: _fd_read,
-  /** @export */ Kb: _fd_seek,
-  /** @export */ Qa: _fd_write,
+  /** @export */ Jb: _fd_pread,
+  /** @export */ hb: _fd_read,
+  /** @export */ Ib: _fd_seek,
+  /** @export */ Oa: _fd_write,
   /** @export */ b: _glActiveTexture,
-  /** @export */ ta: _glAttachShader,
-  /** @export */ bc: _glBindAttribLocation,
+  /** @export */ ra: _glAttachShader,
+  /** @export */ ac: _glBindAttribLocation,
   /** @export */ c: _glBindBuffer,
-  /** @export */ db: _glBindBufferBase,
+  /** @export */ bb: _glBindBufferBase,
   /** @export */ t: _glBindFramebuffer,
   /** @export */ a: _glBindTexture,
   /** @export */ m: _glBindVertexArray,
-  /** @export */ cb: _glBlendEquation,
-  /** @export */ ac: _glBlendFunc,
+  /** @export */ ab: _glBlendEquation,
+  /** @export */ $b: _glBlendFunc,
   /** @export */ k: _glBufferData,
-  /** @export */ P: _glClear,
-  /** @export */ O: _glClearColor,
-  /** @export */ ea: _glClientWaitSync,
+  /** @export */ N: _glClear,
+  /** @export */ M: _glClearColor,
+  /** @export */ da: _glClientWaitSync,
   /** @export */ ia: _glColorMask,
-  /** @export */ bb: _glCompileShader,
-  /** @export */ ab: _glCreateProgram,
-  /** @export */ La: _glCreateShader,
-  /** @export */ p: _glDeleteBuffers,
-  /** @export */ U: _glDeleteFramebuffers,
+  /** @export */ $a: _glCompileShader,
+  /** @export */ _a: _glCreateProgram,
+  /** @export */ Ja: _glCreateShader,
+  /** @export */ r: _glDeleteBuffers,
+  /** @export */ T: _glDeleteFramebuffers,
   /** @export */ h: _glDeleteProgram,
   /** @export */ ha: _glDeleteShader,
-  /** @export */ sa: _glDeleteSync,
+  /** @export */ qa: _glDeleteSync,
   /** @export */ E: _glDeleteTextures,
-  /** @export */ A: _glDeleteVertexArrays,
-  /** @export */ $a: _glDetachShader,
-  /** @export */ D: _glDisable,
+  /** @export */ C: _glDeleteVertexArrays,
+  /** @export */ Za: _glDetachShader,
+  /** @export */ B: _glDisable,
   /** @export */ o: _glDisableVertexAttribArray,
   /** @export */ i: _glDrawArrays,
   /** @export */ ga: _glDrawBuffers,
-  /** @export */ $b: _glEnable,
+  /** @export */ _b: _glEnable,
   /** @export */ l: _glEnableVertexAttribArray,
-  /** @export */ _a: _glFenceSync,
-  /** @export */ ra: _glFinish,
-  /** @export */ x: _glFlush,
-  /** @export */ C: _glFramebufferTexture2D,
-  /** @export */ Za: _glFramebufferTextureLayer,
+  /** @export */ Ya: _glFenceSync,
+  /** @export */ pa: _glFinish,
+  /** @export */ z: _glFlush,
+  /** @export */ A: _glFramebufferTexture2D,
+  /** @export */ Xa: _glFramebufferTextureLayer,
   /** @export */ s: _glGenBuffers,
   /** @export */ Z: _glGenFramebuffers,
-  /** @export */ I: _glGenTextures,
-  /** @export */ B: _glGenVertexArrays,
-  /** @export */ Ya: _glGetAttribLocation,
+  /** @export */ S: _glGenTextures,
+  /** @export */ D: _glGenVertexArrays,
+  /** @export */ Wa: _glGetAttribLocation,
   /** @export */ fa: _glGetError,
-  /** @export */ _b: _glGetFloatv,
+  /** @export */ Zb: _glGetFloatv,
   /** @export */ w: _glGetIntegerv,
-  /** @export */ Zb: _glGetProgramiv,
-  /** @export */ Yb: _glGetShaderInfoLog,
-  /** @export */ Xb: _glGetShaderiv,
-  /** @export */ H: _glGetString,
-  /** @export */ Wb: _glGetUniformBlockIndex,
+  /** @export */ Yb: _glGetProgramiv,
+  /** @export */ Xb: _glGetShaderInfoLog,
+  /** @export */ Wb: _glGetShaderiv,
+  /** @export */ G: _glGetString,
+  /** @export */ Vb: _glGetUniformBlockIndex,
   /** @export */ d: _glGetUniformLocation,
-  /** @export */ Vb: _glLineWidth,
-  /** @export */ Xa: _glLinkProgram,
-  /** @export */ qa: _glPixelStorei,
-  /** @export */ pa: _glReadPixels,
-  /** @export */ Ka: _glShaderSource,
-  /** @export */ G: _glTexImage2D,
-  /** @export */ oa: _glTexParameterf,
-  /** @export */ Wa: _glTexParameterfv,
+  /** @export */ Ub: _glLineWidth,
+  /** @export */ Va: _glLinkProgram,
+  /** @export */ oa: _glPixelStorei,
+  /** @export */ Ia: _glReadPixels,
+  /** @export */ Ha: _glShaderSource,
+  /** @export */ R: _glTexImage2D,
+  /** @export */ Ua: _glTexParameterfv,
   /** @export */ f: _glTexParameteri,
   /** @export */ na: _glTexStorage2D,
-  /** @export */ Ub: _glTexStorage3D,
-  /** @export */ T: _glTexSubImage2D,
-  /** @export */ Tb: _glTexSubImage3D,
-  /** @export */ N: _glUniform1f,
+  /** @export */ Tb: _glTexStorage3D,
+  /** @export */ ea: _glTexSubImage2D,
+  /** @export */ Sb: _glTexSubImage3D,
+  /** @export */ L: _glUniform1f,
   /** @export */ ma: _glUniform1fv,
   /** @export */ e: _glUniform1i,
   /** @export */ Y: _glUniform2f,
-  /** @export */ Sb: _glUniform2fv,
-  /** @export */ Ja: _glUniform3f,
-  /** @export */ Va: _glUniform4f,
+  /** @export */ Rb: _glUniform2fv,
+  /** @export */ Qb: _glUniform3f,
+  /** @export */ Ta: _glUniform4f,
   /** @export */ X: _glUniform4fv,
-  /** @export */ Rb: _glUniform4iv,
-  /** @export */ Qb: _glUniformBlockBinding,
-  /** @export */ Pb: _glUniformMatrix2fv,
-  /** @export */ Ob: _glUniformMatrix3fv,
-  /** @export */ Ia: _glUniformMatrix4fv,
+  /** @export */ Pb: _glUniform4iv,
+  /** @export */ Ob: _glUniformBlockBinding,
+  /** @export */ Nb: _glUniformMatrix2fv,
+  /** @export */ Mb: _glUniformMatrix3fv,
+  /** @export */ Ga: _glUniformMatrix4fv,
   /** @export */ g: _glUseProgram,
   /** @export */ j: _glVertexAttribPointer,
   /** @export */ W: _glViewport,
-  /** @export */ Ha: hardware_concurrency,
-  /** @export */ Ab: mediapipe_create_utility_canvas2d,
-  /** @export */ zb: _mediapipe_find_canvas_event_target,
-  /** @export */ yb: mediapipe_import_external_texture,
-  /** @export */ wb: _mediapipe_webgl_tex_image_drawable,
-  /** @export */ Cc: _proc_exit,
-  /** @export */ Bc: _random_get,
-  /** @export */ Ga: _wgpuCommandEncoderBeginComputePass,
-  /** @export */ Fa: _wgpuCommandEncoderBeginRenderPass,
-  /** @export */ vb: _wgpuCommandEncoderCopyBufferToTexture,
-  /** @export */ ub: _wgpuCommandEncoderCopyTextureToBuffer,
-  /** @export */ tb: _wgpuCommandEncoderCopyTextureToTexture,
-  /** @export */ M: _wgpuCommandEncoderFinish,
-  /** @export */ Ea: _wgpuComputePassEncoderDispatchWorkgroups,
-  /** @export */ Da: _wgpuComputePassEncoderEnd,
-  /** @export */ Ca: _wgpuComputePassEncoderSetBindGroup,
-  /** @export */ Ba: _wgpuComputePassEncoderSetPipeline,
-  /** @export */ Aa: _wgpuComputePipelineGetBindGroupLayout,
-  /** @export */ da: _wgpuDeviceCreateBindGroup,
-  /** @export */ sb: _wgpuDeviceCreateBindGroupLayout,
-  /** @export */ L: _wgpuDeviceCreateCommandEncoder,
-  /** @export */ rb: _wgpuDeviceCreateComputePipeline,
-  /** @export */ qb: _wgpuDeviceCreatePipelineLayout,
-  /** @export */ Ua: _wgpuDeviceCreateRenderPipeline,
+  /** @export */ Fa: hardware_concurrency,
+  /** @export */ xb: mediapipe_create_utility_canvas2d,
+  /** @export */ wb: _mediapipe_find_canvas_event_target,
+  /** @export */ vb: mediapipe_import_external_texture,
+  /** @export */ tb: _mediapipe_webgl_tex_image_drawable,
+  /** @export */ Bc: _proc_exit,
+  /** @export */ Ac: _random_get,
+  /** @export */ Ea: _wgpuCommandEncoderBeginComputePass,
+  /** @export */ Da: _wgpuCommandEncoderBeginRenderPass,
+  /** @export */ sb: _wgpuCommandEncoderCopyBufferToTexture,
+  /** @export */ rb: _wgpuCommandEncoderCopyTextureToBuffer,
+  /** @export */ qb: _wgpuCommandEncoderCopyTextureToTexture,
+  /** @export */ K: _wgpuCommandEncoderFinish,
+  /** @export */ Ca: _wgpuComputePassEncoderDispatchWorkgroups,
+  /** @export */ Ba: _wgpuComputePassEncoderEnd,
+  /** @export */ Aa: _wgpuComputePassEncoderSetBindGroup,
+  /** @export */ za: _wgpuComputePassEncoderSetPipeline,
+  /** @export */ ya: _wgpuComputePipelineGetBindGroupLayout,
+  /** @export */ ca: _wgpuDeviceCreateBindGroup,
+  /** @export */ pb: _wgpuDeviceCreateBindGroupLayout,
+  /** @export */ J: _wgpuDeviceCreateCommandEncoder,
+  /** @export */ ob: _wgpuDeviceCreateComputePipeline,
+  /** @export */ nb: _wgpuDeviceCreatePipelineLayout,
+  /** @export */ Sa: _wgpuDeviceCreateRenderPipeline,
   /** @export */ V: _wgpuDeviceCreateSampler,
-  /** @export */ za: _wgpuDeviceCreateTexture,
-  /** @export */ K: _wgpuQueueSubmit,
-  /** @export */ Bb: _wgpuQueueWriteBuffer,
-  /** @export */ pb: _wgpuQueueWriteTexture,
-  /** @export */ ya: _wgpuRenderPassEncoderDraw,
-  /** @export */ xa: _wgpuRenderPassEncoderEnd,
-  /** @export */ wa: _wgpuRenderPassEncoderSetBindGroup,
-  /** @export */ va: _wgpuRenderPassEncoderSetPipeline,
-  /** @export */ Ta: _wgpuRenderPipelineGetBindGroupLayout,
-  /** @export */ z: _wgpuTextureCreateView,
-  /** @export */ Sa: _wgpuTextureDestroy,
-  /** @export */ ca: _wgpuTextureGetFormat
+  /** @export */ xa: _wgpuDeviceCreateTexture,
+  /** @export */ I: _wgpuQueueSubmit,
+  /** @export */ zb: _wgpuQueueWriteBuffer,
+  /** @export */ mb: _wgpuQueueWriteTexture,
+  /** @export */ wa: _wgpuRenderPassEncoderDraw,
+  /** @export */ va: _wgpuRenderPassEncoderEnd,
+  /** @export */ ua: _wgpuRenderPassEncoderSetBindGroup,
+  /** @export */ ta: _wgpuRenderPassEncoderSetPipeline,
+  /** @export */ Ra: _wgpuRenderPipelineGetBindGroupLayout,
+  /** @export */ y: _wgpuTextureCreateView,
+  /** @export */ Qa: _wgpuTextureDestroy,
+  /** @export */ U: _wgpuTextureGetFormat,
+  /** @export */ yb: _wgpuTextureGetUsage
 };
 
 // include: postamble.js
@@ -9160,3 +9153,5 @@ if (typeof exports === 'object' && typeof module === 'object') {
 } else if (typeof define === 'function' && define['amd'])
   define([], () => ModuleFactory);
 
+
+if (typeof ModuleFactory === 'function') { ModuleFactory['wasmHash'] = 'f576c8eb51efd419e700b13c5802cfb9df1d150e1ada442a73eb1194bb2683e3'; }
