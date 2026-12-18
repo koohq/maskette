@@ -92,9 +92,13 @@ impl Runner for ProcessRunner {
 async fn run_process(invocation: Invocation) -> Result<Output, RunError> {
     let program = search_path::find(&invocation.program).ok_or(RunError::NotFound)?;
     let mut command = tokio::process::Command::new(program);
-    // The CLIs find their own helpers (Codex's `node`) on the same PATH.
-    if let Some(path) = search_path::search_path() {
-        command.env("PATH", path);
+    // The CLIs find their own helpers (Codex's `node`) on the same PATH, and
+    // load none of an AppImage's libraries.
+    for (name, value) in search_path::child_env() {
+        match value {
+            Some(value) => command.env(name, value),
+            None => command.env_remove(name),
+        };
     }
     command
         .args(&invocation.args)
