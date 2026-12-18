@@ -11,14 +11,7 @@ import {
 import { Box, Button, Stack, Tab, Tabs, Text } from "../../../ui/mui";
 
 export type EditorTool =
-  | "annotation"
-  | "proportion"
-  | "face"
-  | "eyes"
-  | "brows"
-  | "mouth"
-  | "liquify"
-  | "local-generate";
+  "annotation" | "proportion" | "face" | "eyes" | "brows" | "mouth" | "liquify" | "local-generate";
 
 type EditorToolConfig = {
   key: EditorTool;

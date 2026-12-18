@@ -41,12 +41,7 @@ export type ManualLandmarks = {
 };
 
 export type BrowLandmarkKey =
-  | "leftBrowInner"
-  | "leftBrowPeak"
-  | "leftBrowOuter"
-  | "rightBrowInner"
-  | "rightBrowPeak"
-  | "rightBrowOuter";
+  "leftBrowInner" | "leftBrowPeak" | "leftBrowOuter" | "rightBrowInner" | "rightBrowPeak" | "rightBrowOuter";
 
 export type ManualLandmarkKey =
   | "leftEye"

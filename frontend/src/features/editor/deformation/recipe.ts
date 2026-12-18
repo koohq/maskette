@@ -33,13 +33,7 @@ export type EyeControlKey =
   | "eyeRegionScale";
 
 export type BrowControlKey =
-  | "browVertical"
-  | "browThickness"
-  | "browLength"
-  | "browSpacing"
-  | "browHeadSpacing"
-  | "browTilt"
-  | "browPeak";
+  "browVertical" | "browThickness" | "browLength" | "browSpacing" | "browHeadSpacing" | "browTilt" | "browPeak";
 
 export type MouthControlKey = "mouthHorizontal" | "mouthVertical" | "mouthWidth" | "mouthSize" | "mouthSmile";
 
