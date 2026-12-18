@@ -1,7 +1,8 @@
 // Copy the installers that `tauri build` just made into ./release/, so they are easy to find, and write the
 // `latest.json` that installed copies read to find updates. The installers are this system's
 // (scripts/release/installers.ts): the NSIS setup.exe on Windows, the .dmg on macOS, the .deb on Linux.
-// latest.json is written for the Windows installer only: updates are not offered on the others yet.
+// latest.json is written for the Windows installer only: updates are not offered on the others yet. A .deb is
+// checked for the GStreamer plugin the third-party notices name (scripts/notices/gst-plugin.ts).
 // Cargo may put its build output outside the repository (a shared `target-dir` in the user's Cargo config),
 // so ask Cargo where that is instead of assuming src-tauri/target.
 //
@@ -19,9 +20,10 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { GST_PLUGIN, pluginProblem, readPlugin } from "./notices/gst-plugin.ts";
 import { type BuiltFile, INSTALLER_KINDS, newestOfKind } from "./release/installers.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -77,6 +79,24 @@ if (existsSync(builtNotices)) {
 } else {
   console.warn(
     "This build has no third-party notices (frontend/dist/third-party-notices.txt); `pnpm bundle` writes them.",
+  );
+}
+
+// The notices list Tauri's GStreamer plugin, which the .deb carries, at the release scripts/notices/gst-plugin.ts names.
+// Another Tauri CLI may bring another release, and then the notices would be wrong.
+for (const { target } of copied.filter((entry) => entry.target.endsWith(".deb"))) {
+  const problem = pluginProblem(basename(target), readPlugin(target));
+  if (problem) {
+    console.error(
+      `The third-party notices do not fit ${shown(target)}: ${problem}.\n` +
+        "Find which gst-plugin-tauri release the Tauri CLI bundles (crates/tauri-bundler/src/bundle/linux/gst-plugin/" +
+        `README.md in the Tauri repository at the CLI's version), keep its Cargo.toml, Cargo.lock and license files ` +
+        `in scripts/notices/ in place of ${GST_PLUGIN.dir}/, update scripts/notices/gst-plugin.ts, and build again.`,
+    );
+    process.exit(1);
+  }
+  console.log(
+    `The GStreamer plugin in ${shown(target)} is ${GST_PLUGIN.name} ${GST_PLUGIN.version}, as the notices say.`,
   );
 }
 

@@ -17,12 +17,19 @@ list of the third-party components it builds in, from the
 of microsoft/onnxruntime. The onnxruntime-web package does not ship it, so it
 is kept here for the notices; its file name follows the version of
 onnxruntime-web.
+`scripts/notices/gst-plugin-tauri-0.0.2/` holds the `Cargo.toml`,
+`Cargo.lock` and license files of Tauri's GStreamer plugin, from the
+[gst-plugin-tauri-v0.0.2 tag](https://github.com/tauri-apps/tauri-gstreamer-plugin/tree/gst-plugin-tauri-v0.0.2)
+of tauri-apps/tauri-gstreamer-plugin (MIT OR Apache-2.0). The Tauri CLI puts
+the plugin into the Linux `.deb`; the files are kept so the notices can list
+the crates compiled into it.
 
 ## Everything in a build
 
 A build of Maskette includes far more: the Rust crates compiled into the app,
-the npm packages of the screen, the DejaVu fonts and the parts of the
-installer. `pnpm notices` (which `pnpm bundle` runs) lists every one of them
+the npm packages of the screen, the DejaVu fonts, and what the installer adds
+(the parts of NSIS in the Windows installer, Tauri's GStreamer plugin in the
+Linux `.deb`). `pnpm notices` (which `pnpm bundle` runs) lists every one of them
 with its license text. The app shows that list under Settings → About
 Maskette → Third-party licenses, and each release attaches it as
 `third-party-notices.txt`. `LICENSES/` holds the standard texts it uses for

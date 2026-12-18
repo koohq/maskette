@@ -12,13 +12,28 @@
 //   - the Rust crates compiled into maskette.exe (normal dependencies for this machine's target; proc-macros only run
 //     while compiling, so they are left out), and the Rust standard library
 //   - the npm packages the screen uses (the dependencies of frontend/package.json, followed through node_modules)
-//   - the model files, the DejaVu fonts, and the parts of the NSIS installer, written out below
+//   - the model files and the DejaVu fonts, written out below
+//   - what this system's installer carries besides the app: the parts of NSIS in the Windows setup.exe, and on Linux
+//     Tauri's GStreamer plugin, which the .deb installs (scripts/notices/gst-plugin.ts), with the crates compiled into
+//     it. The macOS .dmg holds the app alone.
 // It stops, listing them, when a component's license is not one of the accepted ones (scripts/notices/licenses.ts) or
 // no text for it is found.
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { GST_PLUGIN, lockForRelease } from "./notices/gst-plugin.ts";
 import {
   baseId,
   chooseLicenses,
@@ -191,37 +206,62 @@ const rustc = execFileSync("rustc", ["-vV"], { encoding: "utf8" });
 const host = /^host: (\S+)$/m.exec(rustc)?.[1];
 const rustVersion = /^release: (\S+)$/m.exec(rustc)?.[1];
 if (!host || !rustVersion) throw new Error(`Could not read the host and version from \`rustc -vV\`:\n${rustc}`);
+const target: string = host;
 
-const metadata = JSON.parse(
-  execFileSync(
-    "cargo",
-    [
-      "metadata",
-      "--format-version",
-      "1",
-      "--locked",
-      "--filter-platform",
-      host,
-      "--manifest-path",
-      join(root, "src-tauri", "Cargo.toml"),
-    ],
-    { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
-  ),
-) as CargoMetadata;
-
-const crates = new Map(metadata.packages.map((pkg) => [pkg.id, pkg]));
-const nodes = new Map(metadata.resolve.nodes.map((node) => [node.id, node]));
-const linked = new Set<string>();
-const pending = [metadata.resolve.root];
-while (pending.length > 0) {
-  const id = pending.pop();
-  if (id === undefined || linked.has(id)) continue;
-  linked.add(id);
-  for (const dep of nodes.get(id)?.deps ?? []) {
-    if (dep.dep_kinds.some((kind) => kind.kind === null)) pending.push(dep.pkg);
-  }
+function cargoMetadata(manifest: string): CargoMetadata {
+  return JSON.parse(
+    execFileSync(
+      "cargo",
+      ["metadata", "--format-version", "1", "--locked", "--filter-platform", target, "--manifest-path", manifest],
+      { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
+    ),
+  ) as CargoMetadata;
 }
-linked.delete(metadata.resolve.root);
+
+/** The crates compiled into the root package; proc-macros only run while compiling, so they are left out. */
+function linkedCrates(metadata: CargoMetadata): CargoPackage[] {
+  const crates = new Map(metadata.packages.map((pkg) => [pkg.id, pkg]));
+  const nodes = new Map(metadata.resolve.nodes.map((node) => [node.id, node]));
+  const linked = new Set<string>();
+  const pending = [metadata.resolve.root];
+  while (pending.length > 0) {
+    const id = pending.pop();
+    if (id === undefined || linked.has(id)) continue;
+    linked.add(id);
+    for (const dep of nodes.get(id)?.deps ?? []) {
+      if (dep.dep_kinds.some((kind) => kind.kind === null)) pending.push(dep.pkg);
+    }
+  }
+  linked.delete(metadata.resolve.root);
+  return [...linked]
+    .map((id) => crates.get(id))
+    .filter((crate) => crate !== undefined)
+    .filter((crate) => !crate.targets.some((target) => target.kind.includes("proc-macro")));
+}
+
+type CrateOptions = {
+  note?: string | undefined;
+  /** Where its license files are, when not next to its Cargo.toml. */
+  dir?: string;
+  /** Where it is published, when not on crates.io. */
+  url?: string;
+};
+
+function addCrate(crate: CargoPackage, group: Group, options: CrateOptions = {}) {
+  const dir = options.dir ?? dirname(crate.manifest_path);
+  const authors = crate.authors.map(personName).filter(Boolean);
+  addPackage({
+    name: crate.name,
+    version: crate.version,
+    group,
+    declared: crate.license,
+    dir,
+    ...(crate.license_file ? { extraFiles: [resolve(dir, crate.license_file)] } : {}),
+    holder: authors.length > 0 ? authors.join(", ") : `The ${crate.name} developers`,
+    url: options.url ?? `https://crates.io/crates/${crate.name}/${crate.version}`,
+    note: options.note,
+  });
+}
 
 /** Crate notes by name. */
 const CRATE_NOTES: Record<string, string> = {
@@ -229,23 +269,9 @@ const CRATE_NOTES: Record<string, string> = {
 };
 
 let dejavuDir: string | undefined;
-for (const id of linked) {
-  const crate = crates.get(id);
-  if (!crate || crate.targets.some((target) => target.kind.includes("proc-macro"))) continue;
-  const dir = dirname(crate.manifest_path);
-  if (crate.name === "dejavu") dejavuDir = dir;
-  const authors = crate.authors.map(personName).filter(Boolean);
-  addPackage({
-    name: crate.name,
-    version: crate.version,
-    group: "app",
-    declared: crate.license,
-    dir,
-    ...(crate.license_file ? { extraFiles: [resolve(dir, crate.license_file)] } : {}),
-    holder: authors.length > 0 ? authors.join(", ") : `The ${crate.name} developers`,
-    url: `https://crates.io/crates/${crate.name}/${crate.version}`,
-    note: CRATE_NOTES[crate.name],
-  });
+for (const crate of linkedCrates(cargoMetadata(join(root, "src-tauri", "Cargo.toml")))) {
+  if (crate.name === "dejavu") dejavuDir = dirname(crate.manifest_path);
+  addCrate(crate, "app", { note: CRATE_NOTES[crate.name] });
 }
 
 const mitStock = (holder: string) => {
@@ -431,28 +457,74 @@ if (dejavuDir === undefined) {
   }
 }
 
-// ---- The installer (made by `tauri build` with NSIS; the version is the one the Tauri CLI downloads)
+// ---- The installer: what `tauri build` puts in this system's installer besides the app
 
-addComponent(
-  {
-    name: "NSIS (Nullsoft Scriptable Install System)",
-    group: "installer",
-    license: "Zlib AND CPL-1.0",
-    url: "https://nsis.sourceforge.io/",
-    note: "The installer is compressed with its LZMA module, under CPL-1.0 with the exception at the end of the text.",
-  },
-  [readFileSync(join(root, "scripts", "notices", "nsis-COPYING.txt"), "utf8")],
-);
-addComponent(
-  {
-    name: "nsis_tauri_utils",
-    group: "installer",
-    license: "MIT",
-    url: "https://github.com/tauri-apps/nsis-tauri-utils",
-    note: "An NSIS plugin from Tauri; offered under MIT OR Apache-2.0.",
-  },
-  [mitStock("2019 - 2022 Tauri Programme within The Commons Conservancy")],
-);
+/** The Windows setup.exe is made with NSIS; the version is the one the Tauri CLI downloads. */
+function addNsis() {
+  addComponent(
+    {
+      name: "NSIS (Nullsoft Scriptable Install System)",
+      group: "installer",
+      license: "Zlib AND CPL-1.0",
+      url: "https://nsis.sourceforge.io/",
+      note: "The installer is compressed with its LZMA module, under CPL-1.0 with the exception at the end of the text.",
+    },
+    [readFileSync(join(root, "scripts", "notices", "nsis-COPYING.txt"), "utf8")],
+  );
+  addComponent(
+    {
+      name: "nsis_tauri_utils",
+      group: "installer",
+      license: "MIT",
+      url: "https://github.com/tauri-apps/nsis-tauri-utils",
+      note: "An NSIS plugin from Tauri; offered under MIT OR Apache-2.0.",
+    },
+    [mitStock("2019 - 2022 Tauri Programme within The Commons Conservancy")],
+  );
+}
+
+/**
+ * The .deb carries Tauri's GStreamer plugin (scripts/notices/gst-plugin.ts). Its crates come from its own Cargo.lock;
+ * one the app also compiles in, at the same version, is listed once, under the app.
+ */
+function addGstPlugin() {
+  const kept = join(root, "scripts", "notices", GST_PLUGIN.dir);
+  const work = mkdtempSync(join(tmpdir(), "maskette-gst-plugin-"));
+  try {
+    copyFileSync(join(kept, "Cargo.toml"), join(work, "Cargo.toml"));
+    const lock = readFileSync(join(kept, "Cargo.lock"), "utf8");
+    writeFileSync(join(work, "Cargo.lock"), lockForRelease(lock, GST_PLUGIN.name, GST_PLUGIN.version));
+    const metadata = cargoMetadata(join(work, "Cargo.toml"));
+    const plugin = metadata.packages.find((pkg) => pkg.id === metadata.resolve.root);
+    if (plugin?.name !== GST_PLUGIN.name || plugin.version !== GST_PLUGIN.version) {
+      problems.push(`${GST_PLUGIN.dir}: its Cargo.toml is not ${GST_PLUGIN.name} ${GST_PLUGIN.version}`);
+      return;
+    }
+    addCrate(plugin, "installer", {
+      note:
+        "Tauri's GStreamer plugin for audio and video over asset://, which the .deb installs next to the app " +
+        "(usr/lib/Maskette/gstreamer-1.0). The crates compiled into it follow, except those listed under " +
+        "“The app (Rust)” at the same version.",
+      dir: kept,
+      url: GST_PLUGIN.url,
+    });
+    const inApp = new Set(
+      components
+        .filter((component) => component.group === "app")
+        .map((component) => `${component.name} ${component.version}`),
+    );
+    for (const crate of linkedCrates(metadata)) {
+      if (!inApp.has(`${crate.name} ${crate.version}`)) {
+        addCrate(crate, "installer", { note: `Compiled into ${GST_PLUGIN.name}.` });
+      }
+    }
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+if (process.platform === "win32") addNsis();
+else if (process.platform === "linux") addGstPlugin();
 
 // ---- Write
 
