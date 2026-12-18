@@ -1,7 +1,7 @@
 // Copy the installers that `tauri build` just made into ./release/, so they are easy to find, and write the
 // `latest.json` that installed copies read to find updates. The installers are this system's
-// (scripts/release/installers.ts): the NSIS setup.exe on Windows, the .dmg on macOS, the AppImage and the .deb
-// on Linux. latest.json is written for the Windows installer only: updates are not offered on the others yet.
+// (scripts/release/installers.ts): the NSIS setup.exe on Windows, the .dmg on macOS, the .deb on Linux.
+// latest.json is written for the Windows installer only: updates are not offered on the others yet.
 // Cargo may put its build output outside the repository (a shared `target-dir` in the user's Cargo config),
 // so ask Cargo where that is instead of assuming src-tauri/target.
 //

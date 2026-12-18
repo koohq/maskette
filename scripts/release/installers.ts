@@ -6,10 +6,7 @@ export type InstallerKind = { folder: string; suffix: string };
 export const INSTALLER_KINDS: Partial<Record<NodeJS.Platform, InstallerKind[]>> = {
   win32: [{ folder: "nsis", suffix: "-setup.exe" }],
   darwin: [{ folder: "dmg", suffix: ".dmg" }],
-  linux: [
-    { folder: "appimage", suffix: ".AppImage" },
-    { folder: "deb", suffix: ".deb" },
-  ],
+  linux: [{ folder: "deb", suffix: ".deb" }],
 };
 
 export type BuiltFile = { name: string; time: number };

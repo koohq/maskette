@@ -10,7 +10,7 @@ test("each system has its own installers", () => {
   );
   assert.deepEqual(
     INSTALLER_KINDS.linux?.map((kind) => kind.suffix),
-    [".AppImage", ".deb"],
+    [".deb"],
   );
   assert.equal(INSTALLER_KINDS.freebsd, undefined);
 });
