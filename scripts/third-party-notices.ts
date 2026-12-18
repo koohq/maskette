@@ -218,25 +218,27 @@ function cargoMetadata(manifest: string): CargoMetadata {
   ) as CargoMetadata;
 }
 
-/** The crates compiled into the root package; proc-macros only run while compiling, so they are left out. */
+/**
+ * The crates compiled into the root package. Proc-macros only run while compiling, and so do the crates they use, so
+ * both are left out (a crate that something else compiled in also uses is still reached that way).
+ */
 function linkedCrates(metadata: CargoMetadata): CargoPackage[] {
   const crates = new Map(metadata.packages.map((pkg) => [pkg.id, pkg]));
   const nodes = new Map(metadata.resolve.nodes.map((node) => [node.id, node]));
+  const isProcMacro = (id: string) =>
+    crates.get(id)?.targets.some((target) => target.kind.includes("proc-macro")) ?? false;
   const linked = new Set<string>();
   const pending = [metadata.resolve.root];
   while (pending.length > 0) {
     const id = pending.pop();
-    if (id === undefined || linked.has(id)) continue;
+    if (id === undefined || linked.has(id) || isProcMacro(id)) continue;
     linked.add(id);
     for (const dep of nodes.get(id)?.deps ?? []) {
       if (dep.dep_kinds.some((kind) => kind.kind === null)) pending.push(dep.pkg);
     }
   }
   linked.delete(metadata.resolve.root);
-  return [...linked]
-    .map((id) => crates.get(id))
-    .filter((crate) => crate !== undefined)
-    .filter((crate) => !crate.targets.some((target) => target.kind.includes("proc-macro")));
+  return [...linked].map((id) => crates.get(id)).filter((crate) => crate !== undefined);
 }
 
 type CrateOptions = {
