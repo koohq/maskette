@@ -470,7 +470,7 @@ const ja: TranslationResource = {
     sectionJoin: "と",
     keyUndoClear: "元に戻す",
     keyStorageNote:
-      "API キーはファイルではなく OS の資格情報の保管場所（Windows の資格情報マネージャー、macOS のキーチェーン）に保存されます。画面には表示されません。キーはサービスごとに 1 つ保存し、同じサービスを使う項目で共有します。",
+      "API キーはファイルではなく OS の資格情報の保管場所（Windows の資格情報マネージャー、macOS のキーチェーン、Linux の GNOME キーリングや KWallet など）に保存されます。画面には表示されません。キーはサービスごとに 1 つ保存し、同じサービスを使う項目で共有します。",
     providers: {
       openai_compatible: "OpenAI 互換 API",
       claude_code: "Claude Code CLI",

@@ -446,7 +446,7 @@ const zhCN = {
     sectionJoin: "和",
     keyUndoClear: "撤销清除",
     keyStorageNote:
-      "Key 保存在系统的凭据存储中（Windows 凭据管理器、macOS 钥匙串），不写入文件，也不会显示在页面上。每个服务只保存一个 Key，使用同一服务的各项共用。",
+      "Key 保存在系统的凭据存储中（Windows 凭据管理器、macOS 钥匙串，或 Linux 上的 GNOME 密钥环、KWallet 等），不写入文件，也不会显示在页面上。每个服务只保存一个 Key，使用同一服务的各项共用。",
     providers: {
       openai_compatible: "OpenAI 兼容 API",
       claude_code: "Claude Code CLI",

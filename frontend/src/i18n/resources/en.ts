@@ -470,7 +470,7 @@ const en: TranslationResource = {
     sectionJoin: " and ",
     keyUndoClear: "Undo",
     keyStorageNote:
-      "API keys are kept in the credential store of your OS (Windows Credential Manager, macOS Keychain), not in a file. They are never shown on this page. One key is kept per service and shared by everything that uses the service.",
+      "API keys are kept in the credential store of your OS (Windows Credential Manager, macOS Keychain, or a Secret Service such as GNOME Keyring or KWallet on Linux), not in a file. They are never shown on this page. One key is kept per service and shared by everything that uses the service.",
     providers: {
       openai_compatible: "OpenAI-compatible API",
       claude_code: "Claude Code CLI",
