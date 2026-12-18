@@ -93,4 +93,4 @@ jobs:
         run: |
           app=src-tauri/target/release/bundle/macos/Maskette.app
           codesign --verify --deep --strict --verbose=2 "$app"
-          codesign --display --verbose=2 "$app" 2>&1 | grep -E '^(Identifier|Format|CodeDirectory|Signature|TeamIdentifier)='
+          codesign --display --verbose=2 "$app" 2>&1 | grep -E '^(Identifier=|Format=|CodeDirectory |Signature=|TeamIdentifier=)'
