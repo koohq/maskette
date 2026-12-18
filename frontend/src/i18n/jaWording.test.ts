@@ -16,7 +16,8 @@ const AVOIDED: { word: RegExp; use: string }[] = [
   { word: /サブスク/u, use: "有料プラン" },
   { word: /エディタ(?!ー)/u, use: "エディター" },
   { word: /パラメータ(?!ー)/u, use: "パラメーター" },
-  { word: /フォルダ(?!ー)/u, use: "フォルダー" },
+  // Except where README.ja.md quotes the Finder's menu item 「フォルダへ移動」 as macOS writes it.
+  { word: /フォルダ(?!ー|へ移動)/u, use: "フォルダー" },
   // Said of a thing, 使える／使えない sound like "capable／useless". 使えば (if you use) is fine.
   { word: /使え(?!ば)/u, use: "使用できます・使用できません・対応していません" },
   { word: /止めました/u, use: "停止しました" },
