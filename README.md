@@ -17,14 +17,17 @@ is kept in the project's version history.
 
 ## System requirements
 
-- Windows 10 / 11 (64-bit)
+- One of these systems:
+  - Windows 10 / 11 (64-bit)
+  - macOS on a Mac with Apple silicon
+  - Linux on x64: Ubuntu 22.04 or later, Debian 12 or later, or the like
 - One of these for the AI (see “Setting up the AI”):
   - An API key for an AI service (such as OpenRouter)
   - Codex CLI or Claude Code, signed in with a paid ChatGPT or Claude plan
 
-There is no macOS version yet.
-
 ## Installing
+
+### Windows
 
 1. Download `Maskette_<version>_x64-setup.exe` from the
    [latest release](https://github.com/koohq/maskette/releases/latest) and run it.
@@ -48,6 +51,53 @@ application data” unchecked, press “Uninstall”, and press “Close” when
 finishes. You are back in the installer, so carry on installing. Your
 projects stay as they are.
 
+### macOS
+
+1. Download `Maskette_<version>_aarch64.dmg` from the
+   [latest release](https://github.com/koohq/maskette/releases/latest) and open it.
+2. In the window that opens, drag Maskette onto the Applications folder on
+   the right.
+3. Open Maskette from the Applications folder.
+   Maskette is not notarized by Apple yet, so the first time you open it,
+   macOS shows a warning and does not open it. Open it like this:
+   - On macOS 15 or later: press “Done”, open System Settings → Privacy &
+     Security, and press “Open Anyway” near the bottom. Press “Open Anyway”
+     again in the dialog that follows, and enter your login password or use
+     Touch ID.
+   - On macOS 14 or earlier: close the warning, Control-click Maskette and
+     choose “Open”, then press “Open” again in the dialog.
+
+When a new version is out, Maskette says so above the project list when it
+starts. The macOS version cannot update itself: download the new version
+from the releases page, quit Maskette, and drag the new one onto the
+Applications folder as when installing, choosing “Replace”. If macOS shows
+the warning again, open it as you did the first time. Your projects and
+settings stay as they are.
+
+### Linux
+
+There is an AppImage and a .deb package. Use the .deb on Ubuntu, Debian
+and the like, and the AppImage on other distributions. Download either from
+the [latest release](https://github.com/koohq/maskette/releases/latest).
+
+- The AppImage (`Maskette_<version>_amd64.AppImage`): make the file
+  executable, then open it. Allow it to run as a program in the file's
+  properties in your file manager, or run
+  `chmod +x Maskette_<version>_amd64.AppImage` in a terminal.
+- The .deb (`Maskette_<version>_amd64.deb`): run
+  `sudo apt install ./Maskette_<version>_amd64.deb` in a terminal.
+
+Run the commands in the folder you downloaded the file to, with `<version>`
+as in the file's name.
+
+When a new version is out, Maskette says so above the project list when it
+starts. The Linux version cannot update itself: download the new version
+from the releases page. Open the new AppImage the same way and delete the
+old one, or install the new .deb the same way. Your projects and settings
+stay as they are.
+
+### The sample project
+
 The first time you start Maskette, the project list has one sample project.
 You can open it in the editor or export it without setting up the AI. You
 can delete it if you do not need it; a deleted sample does not come back.
@@ -61,7 +111,9 @@ to use, and enter its API key.
   the default settings, enter it as the “OpenRouter API key” under “Chat
   assistant LLM” and save; reference analysis and image generation then use
   the same key. You pay OpenRouter for what you use.
-- API keys are stored in Windows Credential Manager.
+- API keys are stored in your system's credential store (Windows
+  Credential Manager, macOS Keychain, or a Secret Service such as GNOME
+  Keyring or KWallet on Linux).
 - You can also use a CLI signed in with a paid ChatGPT or Claude plan. Codex
   CLI works for the chat, reference analysis and image generation; Claude
   Code works for the chat and reference analysis. To use only a paid ChatGPT
@@ -164,7 +216,10 @@ for them in the chat: “Write design notes.”
 
 ## Where your data is kept
 
-- Projects and images are saved in `%APPDATA%\app.maskette`.
+- Projects and images are saved in this folder:
+  - Windows: `%APPDATA%\app.maskette`
+  - macOS: `~/Library/Application Support/app.maskette`
+  - Linux: `~/.local/share/app.maskette`
 - In the project list, choose “Export .maskette” from a project's “…” menu
   to write the project to one file, and bring it into another PC with
   “Import project”. You can also import `.vkp` files exported from Visual
@@ -189,19 +244,37 @@ anyone else. It connects to the internet only for these:
 - **GitHub, for updates.** At startup (unless you turn this off under “App
   updates” in Settings) and when you press “Check now”, Maskette reads a
   small file (`latest.json`) from the latest release on GitHub. When you
-  press “Update”, it downloads the installer from there. As with any
+  press “Update” in the Windows version, it downloads the installer from
+  there. As with any
   website, GitHub receives your IP address and the like.
-- **Microsoft, when installing.** On a PC without the WebView2 runtime, the
-  installer downloads it from Microsoft.
+- **Microsoft, when installing on Windows.** On a PC without the WebView2
+  runtime, the installer downloads it from Microsoft.
 
 ## Uninstalling
+
+To delete the saved API keys too, press “Reset all to defaults” in
+Maskette's Settings before uninstalling (this also resets your other
+settings).
+
+### Windows
 
 Uninstall Maskette from Windows Settings → Apps.
 To delete your projects too, check “Delete the application data” in the
 uninstaller.
-To delete the saved API keys too, press “Reset all to defaults” in
-Maskette's Settings before uninstalling (this also resets your other
-settings).
+
+### macOS
+
+Move Maskette from the Applications folder to the Trash.
+To delete your projects too, delete the folder
+`~/Library/Application Support/app.maskette` (open it with Go → Go to
+Folder in the Finder).
+
+### Linux
+
+Delete the AppImage, or run `sudo apt remove maskette` in a terminal for
+the .deb.
+To delete your projects too, delete the folder `~/.local/share/app.maskette`
+(`.local` is hidden; Ctrl+H shows hidden folders in most file managers).
 
 ## Credits
 
@@ -257,7 +330,7 @@ Other scripts:
 | `pnpm build` | Build the frontend into `frontend/dist` |
 | `pnpm cargo:check` | `cargo check` the Tauri crate |
 | `pnpm bundle` | Write the third-party notices, build the Windows installer, NSIS `-setup.exe` (`tauri build`), sign it for the updater, and copy it to `release/` with the `latest.json` that installed copies read and the notices as text. Needs the signing key (below) |
-| `pnpm bundle:local` | Build the installer without the updater's files, so no signing key is needed. For trying a build on your own PC |
+| `pnpm bundle:local` | Build the installers for the OS you are on (the NSIS `-setup.exe` on Windows, a `.dmg` on macOS, an AppImage and a `.deb` on Linux) without the updater's files, so no signing key is needed. For trying a build on your own PC. The workflow `bundle-other-os.yml`, started by hand, runs it on macOS and Linux |
 | `pnpm release:password` | Save the password of the updater's signing key in Windows Credential Manager, for you on this PC only, after checking it against the key, so that `pnpm bundle` signs without asking. Any program that runs as you can read it back, so the key is then as safe as your Windows account. `--delete` removes it |
 | `pnpm release:copy` | Copy the latest built installer to `release/` again (Cargo may build outside the repository); `--notes <file>` puts release notes into `latest.json` |
 | `pnpm release:notes` | Draft the release notes for the version in `tauri.conf.json` into `release/notes-<version>.txt`: the `feat:` commits since the last release under "New" and the `fix:` commits under "Fixes". `--since <ref>` starts after another tag or commit; `--force` drafts over an existing file |

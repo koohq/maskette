@@ -10,14 +10,17 @@ Maskette 是一款根据角色立绘设计 Kigurumi 头壳的桌面应用。
 
 ## 运行环境
 
-- Windows 10 / 11（64 位）
+- 以下任意一种系统
+  - Windows 10 / 11（64 位）
+  - macOS（搭载 Apple 芯片的 Mac）
+  - Linux（x64 的 Ubuntu 22.04 及以上、Debian 12 及以上等）
 - 用于 AI 的以下任意一种（详见“接入 AI”）
   - AI 服务的 API Key（OpenRouter 等）
   - 已用 ChatGPT 或 Claude 付费订阅登录的 Codex CLI 或 Claude Code
 
-暂无 macOS 版。
-
 ## 安装
+
+### Windows
 
 1. 从[发布页面](https://github.com/koohq/maskette/releases/latest)下载 `Maskette_<版本>_x64-setup.exe` 并打开。
 2. 如果出现“Windows 已保护你的电脑”，请点击“更多信息”→“仍要运行”。
@@ -29,6 +32,30 @@ Maskette 是一款根据角色立绘设计 Kigurumi 头壳的桌面应用。
 
 如果无法在应用内更新，用同样的方式运行新的 `setup.exe`。提示“已安装”时，直接点“下一步”。接着会打开卸载界面：不要勾选“删除应用程序数据”，点击“卸载”，完成后点击“关闭”，就会回到安装界面继续安装。已有的项目会保留。
 
+### macOS
+
+1. 从[发布页面](https://github.com/koohq/maskette/releases/latest)下载 `Maskette_<版本>_aarch64.dmg` 并打开。
+2. 在弹出的窗口中，把 Maskette 的图标拖到右边的“Applications”文件夹。
+3. 在“应用程序”文件夹中打开 Maskette。
+   Maskette 目前还没有经过 Apple 公证，所以第一次打开时会出现警告，无法直接打开。请按以下步骤打开：
+   - macOS 15 及以上：点击“完成”，然后打开“系统设置”→“隐私与安全性”，点击下方的“仍要打开”。在随后的对话框中再次点击“仍要打开”，输入登录密码或使用触控 ID 即可启动。
+   - macOS 14 及更早版本：关闭警告后，按住 Control 键点击 Maskette，选择“打开”，并在对话框中再次点击“打开”。
+
+有新版本时，Maskette 启动后会在项目列表上方提示。macOS 版无法自动更新，请从发布页面下载新版本。先退出 Maskette，再按安装时的步骤拖到“Applications”文件夹，并选择“替换”。如果再次出现警告，按第一次打开时的方法打开即可。已有的项目和设置会保留。
+
+### Linux
+
+提供 AppImage 和 deb 两种格式。Ubuntu、Debian 等请使用 deb，其他发行版请使用 AppImage。都可以从[发布页面](https://github.com/koohq/maskette/releases/latest)下载。
+
+- AppImage（`Maskette_<版本>_amd64.AppImage`）：先允许文件作为程序运行，再打开。可以在文件管理器中打开该文件的属性进行设置，也可以在终端运行 `chmod +x Maskette_<版本>_amd64.AppImage`。
+- deb（`Maskette_<版本>_amd64.deb`）：在终端运行 `sudo apt install ./Maskette_<版本>_amd64.deb`。
+
+终端命令请在下载文件所在的文件夹中运行，`<版本>` 按下载的文件名填写。
+
+有新版本时，Maskette 启动后会在项目列表上方提示。Linux 版无法自动更新，请从发布页面下载新版本：AppImage 按同样的步骤打开新文件，再删除旧文件；deb 按同样的步骤安装新文件。已有的项目和设置会保留。
+
+### 示例项目
+
 第一次启动时，项目列表里会有一个示例项目。不接入 AI 也能用它试试编辑器和导出。不需要的话可以删除，删除后不会再出现。
 
 ## 接入 AI
@@ -36,7 +63,7 @@ Maskette 是一款根据角色立绘设计 Kigurumi 头壳的桌面应用。
 首次使用时，请打开界面右上角的齿轮图标（设置），选择要用的 AI 服务并填写 API Key。
 
 - 最简单的方式是使用 [OpenRouter](https://openrouter.ai/) 的 API Key。保持默认设置，在“对话助手 LLM”的“OpenRouter 的 API Key”中填写并保存，参考图分析和生图也会使用同一个 Key。按用量向 OpenRouter 付费。
-- API Key 保存在 Windows 凭据管理器中。
+- API Key 保存在系统的凭据存储中（Windows 凭据管理器、macOS 钥匙串，或 Linux 上的 GNOME 密钥环、KWallet 等）。
 - 也可以调用已用 ChatGPT 或 Claude 付费订阅登录的 CLI：Codex CLI 可用于对话、参考图分析和生图，Claude Code 可用于对话和参考图分析。只有 ChatGPT 付费订阅时，把设置里的“对话助手 LLM”“参考图分析 LLM”“生图后端”都选为“Codex CLI”即可，不需要 API Key。请留意各服务的使用条款，仅在自己的电脑上自己使用。
 
 ## 眼睛和立绘不一样时
@@ -83,7 +110,10 @@ AI 生成的图片，每张图里的眼睛和发型可能会略有不同。设�
 
 ## 数据位置
 
-- 项目和图片保存在 `%APPDATA%\app.maskette`。
+- 项目和图片保存在以下文件夹：
+  - Windows：`%APPDATA%\app.maskette`
+  - macOS：`~/Library/Application Support/app.maskette`
+  - Linux：`~/.local/share/app.maskette`
 - 在项目列表的“…”菜单中选择“导出 .maskette”，可以把项目导出为一个文件，在另一台电脑上导入。Visual Studio Kigurumi 导出的 `.vkp` 文件也可以导入（`.maskette` 文件无法在 Visual Studio Kigurumi 中打开）。
 
 ## 发送的数据和发送对象
@@ -91,14 +121,27 @@ AI 生成的图片，每张图里的眼睛和发型可能会略有不同。设�
 Maskette 不会向开发者或任何人发送使用统计或崩溃报告。只有以下情况会联网：
 
 - **你选择的 AI 服务**：对话、分析参考图、生成或重画图片时，Maskette 会把这一步需要的内容发送给设置里为这一步选择的服务，包括对话内容、参考图、这一步要用到的已生成图片，以及 Maskette 给 AI 的指令。OpenRouter 会把它们转交给提供模型的公司（如 Google、OpenAI），Codex CLI 和 Claude Code 则分别发送给 OpenAI 和 Anthropic。这些数据如何处理，以各服务的使用条款和隐私政策为准。API Key 只会发送给填写它的那个服务。使用 OpenRouter 时，设置页面还会从 OpenRouter 读取模型和价格列表。
-- **GitHub（检查更新）**：启动时（除非在设置的“应用更新”中关闭）和点击“立即检查”时，Maskette 会从 GitHub 上最新的 Release 读取一个小文件（`latest.json`）。点击“更新”后，会从同一处下载安装程序。和访问任何网站一样，GitHub 会收到 IP 地址等信息。
-- **微软（安装时）**：如果电脑上没有 WebView2，安装程序会从微软下载。
+- **GitHub（检查更新）**：启动时（除非在设置的“应用更新”中关闭）和点击“立即检查”时，Maskette 会从 GitHub 上最新的 Release 读取一个小文件（`latest.json`）。在 Windows 版中点击“更新”后，会从同一处下载安装程序。和访问任何网站一样，GitHub 会收到 IP 地址等信息。
+- **微软（在 Windows 上安装时）**：如果电脑上没有 WebView2，安装程序会从微软下载。
 
 ## 卸载
 
+如果也要删除已保存的 API Key，请在卸载前，在 Maskette 的“设置”中点击“全部恢复默认”（其他设置也会恢复为初始状态）。
+
+### Windows
+
 在 Windows 的“设置”→“应用”中卸载 Maskette。
 如果也要删除项目，请在卸载界面勾选“删除应用程序数据”。
-如果也要删除已保存的 API Key，请在卸载前，在 Maskette 的“设置”中点击“全部恢复默认”（其他设置也会恢复为初始状态）。
+
+### macOS
+
+把“应用程序”文件夹中的 Maskette 移到废纸篓。
+如果也要删除项目，请同时删除 `~/Library/Application Support/app.maskette` 文件夹（可以在访达中用“前往”→“前往文件夹”打开）。
+
+### Linux
+
+AppImage 直接删除文件即可；deb 请在终端运行 `sudo apt remove maskette`。
+如果也要删除项目，请同时删除 `~/.local/share/app.maskette` 文件夹（`.local` 是隐藏文件夹，在多数文件管理器中按 Ctrl+H 可以显示）。
 
 ## 许可证
 
