@@ -299,7 +299,6 @@ const en: Record<string, string> = {
   描述这块要怎么改: "Describe how to change this area",
   "提交给 AI 只重做这一块": "Submit to AI to redo only this area",
   撤销: "Undo",
-  "撤销 Ctrl+Z": "Undo Ctrl+Z",
   文字: "Text",
   暂无候选图像: "No candidate image yet",
   更换参考图: "Replace reference",
@@ -334,7 +333,6 @@ const en: Record<string, string> = {
   这张图参考什么: "What this image is for",
   "选择生成候选后，真实图像会显示在这里。": "After selecting a generated candidate, the image will appear here.",
   重做: "Redo",
-  "重做 Ctrl+Y / Ctrl+Shift+Z": "Redo Ctrl+Y / Ctrl+Shift+Z",
   颜色: "Color",
   高度: "Height",
 
@@ -773,7 +771,6 @@ const ja: Record<string, string> = {
   描述这块要怎么改: "この部分をどう変更するか記入",
   "提交给 AI 只重做这一块": "塗った範囲を再生成",
   撤销: "元に戻す",
-  "撤销 Ctrl+Z": "元に戻す Ctrl+Z",
   文字: "テキスト",
   暂无候选图像: "候補画像はまだありません",
   更换参考图: "参考画像を差し替え",
@@ -807,7 +804,6 @@ const ja: Record<string, string> = {
   这张图参考什么: "この画像を何の参考にするか",
   "选择生成候选后，真实图像会显示在这里。": "生成候補を選択すると、画像がここに表示されます。",
   重做: "やり直し",
-  "重做 Ctrl+Y / Ctrl+Shift+Z": "やり直し Ctrl+Y / Ctrl+Shift+Z",
   颜色: "色",
   高度: "高さ",
 
@@ -956,6 +952,11 @@ const ja: Record<string, string> = {
 export const literalTranslations: Record<LiteralLocale, Record<string, string>> = { en, ja };
 
 const patterns: LiteralPattern[] = [
+  {
+    // A tooltip that names a command and its keys (ui/shortcuts.ts): the keys differ by system and stay as they are.
+    match: /^(\S+)\s+((?:Ctrl\+|⌘|⇧).+)$/,
+    replace: ([, label = "", keys], locale) => `${translateExact(label, locale)} ${keys}`,
+  },
   {
     // Names of the marks on the editor canvas (AnnotationLayer); a text mark appends its text after ": ".
     match: /^(标注|箭头标注|矩形标注|文字标注)\s+(\d+)$/,

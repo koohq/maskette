@@ -1,5 +1,6 @@
 import { IconArrowBackUp, IconArrowForwardUp, IconRefresh } from "@tabler/icons-react";
 import { ActionIcon, Group, SegmentedControl, Slider, Stack, Switch, Text, Tooltip } from "../../../ui/mui";
+import { shortcutLabel } from "../../../ui/shortcuts";
 
 export type LiquifyToolMode = "warp" | "scale";
 
@@ -231,7 +232,7 @@ export function LiquifyControls({
       ) : null}
 
       <Group gap="xs" wrap="nowrap">
-        <Tooltip label="撤销 Ctrl+Z">
+        <Tooltip label={`撤销 ${shortcutLabel("undo")}`}>
           <ActionIcon
             aria-label="撤销"
             color={canUndo ? "cyan" : "gray"}
@@ -245,7 +246,7 @@ export function LiquifyControls({
             <IconArrowBackUp size={18} />
           </ActionIcon>
         </Tooltip>
-        <Tooltip label="重做 Ctrl+Y / Ctrl+Shift+Z">
+        <Tooltip label={`重做 ${shortcutLabel("redo")}`}>
           <ActionIcon
             aria-label="重做"
             color={canRedo ? "cyan" : "gray"}

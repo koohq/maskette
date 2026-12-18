@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { writeStored } from "../../app/storage";
 import { ConfirmDialog } from "../../ui/IdeDialog";
+import { shortcutLabel } from "../../ui/shortcuts";
 import {
   AgentApiError,
   type ApproveAction,
@@ -561,7 +562,7 @@ export function WorkspacePage() {
                     className="ide-button ide-button-primary"
                     disabled={!dirty || running || saving}
                     onClick={() => void saveCurrent()}
-                    title="Ctrl+S"
+                    title={shortcutLabel("save")}
                     type="button"
                   >
                     <IconDeviceFloppy size={14} />

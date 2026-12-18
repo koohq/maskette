@@ -44,6 +44,7 @@ import {
   Tooltip,
   useMediaQuery,
 } from "../../ui/mui";
+import { shortcutLabel } from "../../ui/shortcuts";
 import { AnnotationLayer } from "./components/AnnotationLayer";
 import { BrowControls } from "./components/BrowControls";
 import { EditorToolbar } from "./components/EditorToolbar";
@@ -2250,7 +2251,7 @@ export const EditorWorkspace = forwardRef<EditorWorkspaceHandle, EditorWorkspace
           </Group>
 
           <Group gap={0.75} wrap="wrap">
-            <Tooltip label="撤销 Ctrl+Z">
+            <Tooltip label={`撤销 ${shortcutLabel("undo")}`}>
               <ActionIcon
                 aria-label="撤销"
                 color={canUndoAnnotation ? "cyan" : "gray"}
@@ -2270,7 +2271,7 @@ export const EditorWorkspace = forwardRef<EditorWorkspaceHandle, EditorWorkspace
                 <IconArrowBackUp size={18} />
               </ActionIcon>
             </Tooltip>
-            <Tooltip label="重做 Ctrl+Y / Ctrl+Shift+Z">
+            <Tooltip label={`重做 ${shortcutLabel("redo")}`}>
               <ActionIcon
                 aria-label="重做"
                 color={canRedoAnnotation ? "cyan" : "gray"}
