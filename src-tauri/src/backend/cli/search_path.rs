@@ -1,4 +1,4 @@
-//! Where to look for the CLIs, and the environment they run in.
+//! Where to look for the CLIs.
 //!
 //! An app started from the macOS Finder or Dock does not get the `PATH` the
 //! user's shell builds: it has only the system folders, not Homebrew's
@@ -10,18 +10,10 @@
 //! app started from a terminal already has the shell's `PATH`, so the shell
 //! is not asked then. Windows apps inherit the user's `PATH`, so nothing
 //! changes there.
-//!
-//! An AppImage's launcher points `LD_LIBRARY_PATH`, Python, the GTK modules
-//! and the front of `PATH` into the AppImage, at libraries built for an
-//! older system. A program of the user's that loads them can fail (the
-//! shell's `printenv` did, on a newer libsystemd), so the shell and the CLIs
-//! run with those parts taken out.
 
 use std::ffi::OsStr;
 #[cfg(any(unix, test))]
 use std::ffi::OsString;
-#[cfg(any(unix, test))]
-use std::path::Path;
 use std::path::PathBuf;
 #[cfg(unix)]
 use std::sync::LazyLock;
@@ -40,56 +32,24 @@ const END: &str = "__MASKETTE_PATH_END__";
 #[cfg(unix)]
 const SHELL_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Variables to set (`Some`) or remove (`None`) for a child process.
-#[cfg(any(unix, test))]
-type EnvChanges = Vec<(OsString, Option<OsString>)>;
-
 #[cfg(unix)]
-struct ChildEnv {
-    /// Inside an AppImage, the variables its launcher pointed into it.
-    outside_appimage: EnvChanges,
-    /// The search path, when it differs from the inherited `PATH`.
-    path: Option<OsString>,
-}
-
-#[cfg(unix)]
-static CHILD_ENV: LazyLock<ChildEnv> = LazyLock::new(|| {
-    let outside_appimage = match (std::env::var_os("APPIMAGE"), std::env::var_os("APPDIR")) {
-        (Some(_), Some(appdir)) if !appdir.is_empty() => {
-            outside_dir(Path::new(&appdir), std::env::vars_os())
-        }
-        _ => Vec::new(),
-    };
-    let inherited = match outside_appimage.iter().find(|(name, _)| name == "PATH") {
-        Some((_, path)) => path.clone(),
-        None => std::env::var_os("PATH"),
-    };
+static SEARCH_PATH: LazyLock<Option<OsString>> = LazyLock::new(|| {
     // Only a process with a controlling terminal can open /dev/tty: one
     // started from a terminal, which already has the shell's PATH.
-    let login = if std::fs::File::open("/dev/tty").is_ok() {
-        None
-    } else {
-        let shell = std::env::var_os("SHELL")
-            .filter(|shell| !shell.is_empty())
-            .unwrap_or_else(|| {
-                OsString::from(if cfg!(target_os = "macos") {
-                    "/bin/zsh"
-                } else {
-                    "/bin/sh"
-                })
-            });
-        login_shell_path(&shell, &outside_appimage, SHELL_TIMEOUT)
-    };
-    let path = match login {
-        Some(login) => merge(&login, inherited.as_deref()),
-        // The inherited PATH, without the AppImage's folders.
-        None if !outside_appimage.is_empty() => inherited,
-        None => None,
-    };
-    ChildEnv {
-        outside_appimage,
-        path,
+    if std::fs::File::open("/dev/tty").is_ok() {
+        return None;
     }
+    let shell = std::env::var_os("SHELL")
+        .filter(|shell| !shell.is_empty())
+        .unwrap_or_else(|| {
+            OsString::from(if cfg!(target_os = "macos") {
+                "/bin/zsh"
+            } else {
+                "/bin/sh"
+            })
+        });
+    let login = login_shell_path(&shell, SHELL_TIMEOUT)?;
+    merge(&login, std::env::var_os("PATH").as_deref())
 });
 
 /// The `PATH` to find and run the CLIs with; `None` keeps the inherited one.
@@ -98,33 +58,11 @@ static CHILD_ENV: LazyLock<ChildEnv> = LazyLock::new(|| {
 pub fn search_path() -> Option<&'static OsStr> {
     #[cfg(unix)]
     {
-        CHILD_ENV.path.as_deref()
+        SEARCH_PATH.as_deref()
     }
     #[cfg(not(unix))]
     {
         None
-    }
-}
-
-/// What a CLI's environment changes from the app's: variables to set
-/// (`Some`) or remove (`None`), `PATH` last.
-pub fn child_env() -> Vec<(&'static OsStr, Option<&'static OsStr>)> {
-    #[cfg(unix)]
-    {
-        let env = &*CHILD_ENV;
-        env.outside_appimage
-            .iter()
-            .map(|(name, value)| (name.as_os_str(), value.as_deref()))
-            .chain(
-                env.path
-                    .as_deref()
-                    .map(|path| (OsStr::new("PATH"), Some(path))),
-            )
-            .collect()
-    }
-    #[cfg(not(unix))]
-    {
-        Vec::new()
     }
 }
 
@@ -133,7 +71,7 @@ pub fn child_env() -> Vec<(&'static OsStr, Option<&'static OsStr>)> {
 pub fn prepare() {
     #[cfg(unix)]
     std::thread::spawn(|| {
-        LazyLock::force(&CHILD_ENV);
+        LazyLock::force(&SEARCH_PATH);
     });
 }
 
@@ -147,22 +85,16 @@ pub fn find(program: &str) -> Option<PathBuf> {
 
 /// Runs the shell as a login, interactive one, so both its profile and its
 /// rc files run (nvm and the like are set up in `.zshrc` or `.bashrc`), and
-/// reads the `PATH` it ends up with. `env` changes the shell's environment
-/// from the app's. `None` when it fails, prints no `PATH` or takes longer
-/// than `timeout`.
+/// reads the `PATH` it ends up with. `None` when it fails, prints no `PATH`
+/// or takes longer than `timeout`.
 #[cfg(unix)]
-fn login_shell_path(
-    shell: &OsStr,
-    env: &[(OsString, Option<OsString>)],
-    timeout: Duration,
-) -> Option<OsString> {
+fn login_shell_path(shell: &OsStr, timeout: Duration) -> Option<OsString> {
     use std::io::Read as _;
     use std::os::unix::ffi::OsStringExt as _;
     use std::os::unix::process::CommandExt as _;
     use std::process::{Command, Stdio};
 
-    let mut command = Command::new(shell);
-    command
+    let mut child = Command::new(shell)
         .args([
             "-l",
             "-i",
@@ -174,14 +106,9 @@ fn login_shell_path(
         .process_group(0)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    for (name, value) in env {
-        match value {
-            Some(value) => command.env(name, value),
-            None => command.env_remove(name),
-        };
-    }
-    let mut child = command.spawn().ok()?;
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
     let mut stdout = child.stdout.take()?;
     let (sender, receiver) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
@@ -205,33 +132,6 @@ fn login_shell_path(
     let _ = child.kill();
     let _ = child.wait();
     path.map(OsString::from_vec)
-}
-
-/// The variables with entries inside `dir`, with those entries taken out;
-/// `None` when nothing is left. Empty entries go too.
-#[cfg(any(unix, test))]
-fn outside_dir(dir: &Path, vars: impl IntoIterator<Item = (OsString, OsString)>) -> EnvChanges {
-    let mut changes: EnvChanges = vars
-        .into_iter()
-        .filter_map(|(name, value)| {
-            let entries: Vec<PathBuf> = std::env::split_paths(&value).collect();
-            if !entries.iter().any(|entry| entry.starts_with(dir)) {
-                return None;
-            }
-            let kept: Vec<PathBuf> = entries
-                .into_iter()
-                .filter(|entry| !entry.as_os_str().is_empty() && !entry.starts_with(dir))
-                .collect();
-            let value = if kept.is_empty() {
-                None
-            } else {
-                std::env::join_paths(kept).ok()
-            };
-            Some((name, value))
-        })
-        .collect();
-    changes.sort();
-    changes
 }
 
 /// The `PATH` the shell printed between the markers, once it has.
@@ -321,42 +221,6 @@ mod tests {
         assert_eq!(merge(OsStr::new(""), None), None);
     }
 
-    #[test]
-    fn an_appimage_s_own_folders_are_taken_out() {
-        let appdir = Path::new("/tmp/.mount_maskette");
-        let vars = [
-            (
-                "LD_LIBRARY_PATH",
-                joined(&[
-                    "/tmp/.mount_maskette/usr/lib",
-                    "/tmp/.mount_maskette/usr/lib64",
-                ]),
-            ),
-            (
-                "PATH",
-                joined(&["/tmp/.mount_maskette/usr/bin", "/usr/bin", "/bin"]),
-            ),
-            (
-                "XDG_DATA_DIRS",
-                joined(&["/tmp/.mount_maskette/usr/share", "/usr/share", ""]),
-            ),
-            ("HOME", OsString::from("/home/test_user")),
-            ("GTK_THEME", OsString::from("Adwaita:light")),
-        ]
-        .map(|(name, value)| (OsString::from(name), value));
-        assert_eq!(
-            outside_dir(appdir, vars),
-            vec![
-                (OsString::from("LD_LIBRARY_PATH"), None),
-                (OsString::from("PATH"), Some(joined(&["/usr/bin", "/bin"]))),
-                (
-                    OsString::from("XDG_DATA_DIRS"),
-                    Some(joined(&["/usr/share"]))
-                ),
-            ]
-        );
-    }
-
     #[cfg(unix)]
     mod shell {
         use super::super::*;
@@ -379,35 +243,9 @@ mod tests {
                 "chatty",
                 "echo 'Welcome back!'\nPATH=/opt/maskette-test/bin:$PATH\nexport PATH\neval \"$4\"",
             );
-            let path = login_shell_path(shell.as_os_str(), &[], Duration::from_secs(10)).unwrap();
+            let path = login_shell_path(shell.as_os_str(), Duration::from_secs(10)).unwrap();
             let first = std::env::split_paths(&path).next().unwrap();
             assert_eq!(first, PathBuf::from("/opt/maskette-test/bin"));
-        }
-
-        #[test]
-        fn the_shell_runs_with_the_changed_environment() {
-            let dir = tempfile::tempdir().unwrap();
-            // Fails while HOME is set, as a shell fails on an AppImage's libraries.
-            let shell = fake_shell(
-                dir.path(),
-                "picky",
-                "[ -z \"${HOME+x}\" ] || exit 1\neval \"$4\"",
-            );
-            assert_eq!(
-                login_shell_path(shell.as_os_str(), &[], Duration::from_secs(10)),
-                None
-            );
-            let env = vec![
-                (OsString::from("HOME"), None),
-                (
-                    OsString::from("PATH"),
-                    Some(OsString::from("/opt/maskette-test/bin:/usr/bin:/bin")),
-                ),
-            ];
-            assert_eq!(
-                login_shell_path(shell.as_os_str(), &env, Duration::from_secs(10)),
-                Some(OsString::from("/opt/maskette-test/bin:/usr/bin:/bin"))
-            );
         }
 
         #[test]
@@ -419,28 +257,22 @@ mod tests {
             let broken = fake_shell(dir.path(), "broken", "exit 1");
 
             let started = std::time::Instant::now();
-            assert!(
-                login_shell_path(lingering.as_os_str(), &[], Duration::from_secs(10)).is_some()
-            );
+            assert!(login_shell_path(lingering.as_os_str(), Duration::from_secs(10)).is_some());
             assert!(started.elapsed() < Duration::from_secs(5));
 
             let started = std::time::Instant::now();
             assert_eq!(
-                login_shell_path(silent.as_os_str(), &[], Duration::from_millis(300)),
+                login_shell_path(silent.as_os_str(), Duration::from_millis(300)),
                 None
             );
             assert!(started.elapsed() < Duration::from_secs(5));
 
             assert_eq!(
-                login_shell_path(broken.as_os_str(), &[], Duration::from_secs(10)),
+                login_shell_path(broken.as_os_str(), Duration::from_secs(10)),
                 None
             );
             assert_eq!(
-                login_shell_path(
-                    OsStr::new("/no/such/shell"),
-                    &Vec::new(),
-                    Duration::from_secs(10)
-                ),
+                login_shell_path(OsStr::new("/no/such/shell"), Duration::from_secs(10)),
                 None
             );
         }
