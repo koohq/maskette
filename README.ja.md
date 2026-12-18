@@ -13,7 +13,7 @@ Maskette は、キャラクターのイラストから着ぐるみマスクの�
 - 次のいずれかの OS
   - Windows 10 / 11（64 ビット）
   - macOS（Apple シリコンを搭載した Mac）
-  - Linux（x64 の Ubuntu 22.04 以降・Debian 12 以降など）
+  - Linux（x64 の Ubuntu 22.04 以降・Debian 12 以降と、これらを基にしたディストリビューション）
 - AI を使うための次のどちらか（詳しくは「AI の設定」）
   - AI サービスの API キー（OpenRouter など）
   - ChatGPT の有料プランでログインした Codex CLI か、Claude の有料プランでログインした Claude Code
@@ -45,14 +45,11 @@ Maskette は、キャラクターのイラストから着ぐるみマスクの�
 
 ### Linux
 
-AppImage 版と deb 版があります。Ubuntu・Debian などでは deb 版を、ほかのディストリビューションでは AppImage 版を使用します。どちらも[配布ページ](https://github.com/koohq/maskette/releases/latest)からダウンロードします。
+Linux 版は deb パッケージで配布しています。Ubuntu・Debian と、これらを基にしたディストリビューションで使用できます。
 
-- AppImage 版（`Maskette_<バージョン>_amd64.AppImage`）：ファイルを実行できるようにしてから開きます。ファイルマネージャーでファイルのプロパティを開いて実行を許可するか、端末で `chmod +x Maskette_<バージョン>_amd64.AppImage` を実行します。
-- deb 版（`Maskette_<バージョン>_amd64.deb`）：端末で `sudo apt install ./Maskette_<バージョン>_amd64.deb` を実行します。
+[配布ページ](https://github.com/koohq/maskette/releases/latest)から `Maskette_<バージョン>_amd64.deb` をダウンロードし、そのフォルダーで端末から `sudo apt install ./Maskette_<バージョン>_amd64.deb` を実行します。`<バージョン>` はファイルの名前に合わせます。
 
-端末のコマンドは、ダウンロードしたフォルダーで実行します。`<バージョン>` はダウンロードしたファイルの名前に合わせます。
-
-新しいバージョンが出ると、起動したときにプロジェクト一覧の上でお知らせします。Linux 版は自動では更新できないため、配布ページから新しいバージョンをダウンロードします。AppImage 版は新しいファイルを同じ手順で開き、古いファイルは削除します。deb 版は新しいファイルを同じ手順でインストールします。作成したプロジェクトと設定はそのまま残ります。
+新しいバージョンが出ると、起動したときにプロジェクト一覧の上でお知らせします。Linux 版は自動では更新できないため、配布ページから新しいバージョンをダウンロードし、同じ手順でインストールします。作成したプロジェクトと設定はそのまま残ります。
 
 ### サンプルのプロジェクト
 
@@ -140,7 +137,7 @@ Windows の「設定」→「アプリ」から Maskette をアンインスト�
 
 ### Linux
 
-AppImage 版はファイルを削除します。deb 版は端末で `sudo apt remove maskette` を実行します。
+端末で `sudo apt remove maskette` を実行します。
 プロジェクトも削除する場合は、`~/.local/share/app.maskette` フォルダーを削除します（`.local` は隠しフォルダーです。ファイルマネージャーでは Ctrl+H で表示できます）。
 
 ## ライセンス

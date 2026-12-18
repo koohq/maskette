@@ -13,7 +13,7 @@ Maskette 是一款根据角色立绘设计 Kigurumi 头壳的桌面应用。
 - 以下任意一种系统
   - Windows 10 / 11（64 位）
   - macOS（搭载 Apple 芯片的 Mac）
-  - Linux（x64 的 Ubuntu 22.04 及以上、Debian 12 及以上等）
+  - Linux（x64 的 Ubuntu 22.04 及以上、Debian 12 及以上，以及基于它们的发行版）
 - 用于 AI 的以下任意一种（详见“接入 AI”）
   - AI 服务的 API Key（OpenRouter 等）
   - 已用 ChatGPT 或 Claude 付费订阅登录的 Codex CLI 或 Claude Code
@@ -45,14 +45,11 @@ Maskette 是一款根据角色立绘设计 Kigurumi 头壳的桌面应用。
 
 ### Linux
 
-提供 AppImage 和 deb 两种格式。Ubuntu、Debian 等请使用 deb，其他发行版请使用 AppImage。都可以从[发布页面](https://github.com/koohq/maskette/releases/latest)下载。
+Linux 版以 deb 软件包提供，适用于 Ubuntu、Debian 以及基于它们的发行版。
 
-- AppImage（`Maskette_<版本>_amd64.AppImage`）：先允许文件作为程序运行，再打开。可以在文件管理器中打开该文件的属性进行设置，也可以在终端运行 `chmod +x Maskette_<版本>_amd64.AppImage`。
-- deb（`Maskette_<版本>_amd64.deb`）：在终端运行 `sudo apt install ./Maskette_<版本>_amd64.deb`。
+从[发布页面](https://github.com/koohq/maskette/releases/latest)下载 `Maskette_<版本>_amd64.deb`，然后在该文件夹中打开终端，运行 `sudo apt install ./Maskette_<版本>_amd64.deb`。`<版本>` 按下载的文件名填写。
 
-终端命令请在下载文件所在的文件夹中运行，`<版本>` 按下载的文件名填写。
-
-有新版本时，Maskette 启动后会在项目列表上方提示。Linux 版无法自动更新，请从发布页面下载新版本：AppImage 按同样的步骤打开新文件，再删除旧文件；deb 按同样的步骤安装新文件。已有的项目和设置会保留。
+有新版本时，Maskette 启动后会在项目列表上方提示。Linux 版无法自动更新，请从发布页面下载新版本，并按同样的步骤安装。已有的项目和设置会保留。
 
 ### 示例项目
 
@@ -140,7 +137,7 @@ Maskette 不会向开发者或任何人发送使用统计或崩溃报告。只�
 
 ### Linux
 
-AppImage 直接删除文件即可；deb 请在终端运行 `sudo apt remove maskette`。
+在终端运行 `sudo apt remove maskette`。
 如果也要删除项目，请同时删除 `~/.local/share/app.maskette` 文件夹（`.local` 是隐藏文件夹，在多数文件管理器中按 Ctrl+H 可以显示）。
 
 ## 许可证

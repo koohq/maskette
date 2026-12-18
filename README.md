@@ -20,7 +20,8 @@ is kept in the project's version history.
 - One of these systems:
   - Windows 10 / 11 (64-bit)
   - macOS on a Mac with Apple silicon
-  - Linux on x64: Ubuntu 22.04 or later, Debian 12 or later, or the like
+  - Linux on x64: Ubuntu 22.04 or later, Debian 12 or later, or a
+    distribution based on them
 - One of these for the AI (see “Setting up the AI”):
   - An API key for an AI service (such as OpenRouter)
   - Codex CLI or Claude Code, signed in with a paid ChatGPT or Claude plan
@@ -76,24 +77,15 @@ settings stay as they are.
 
 ### Linux
 
-There is an AppImage and a .deb package. Use the .deb on Ubuntu, Debian
-and the like, and the AppImage on other distributions. Download either from
-the [latest release](https://github.com/koohq/maskette/releases/latest).
-
-- The AppImage (`Maskette_<version>_amd64.AppImage`): make the file
-  executable, then open it. Allow it to run as a program in the file's
-  properties in your file manager, or run
-  `chmod +x Maskette_<version>_amd64.AppImage` in a terminal.
-- The .deb (`Maskette_<version>_amd64.deb`): run
-  `sudo apt install ./Maskette_<version>_amd64.deb` in a terminal.
-
-Run the commands in the folder you downloaded the file to, with `<version>`
-as in the file's name.
+Maskette comes as a .deb package for Ubuntu, Debian and the distributions
+based on them. Download `Maskette_<version>_amd64.deb` from the
+[latest release](https://github.com/koohq/maskette/releases/latest), then
+run `sudo apt install ./Maskette_<version>_amd64.deb` in a terminal in the
+folder you downloaded it to, with `<version>` as in the file's name.
 
 When a new version is out, Maskette says so above the project list when it
-starts. The Linux version cannot update itself: download the new version
-from the releases page. Open the new AppImage the same way and delete the
-old one, or install the new .deb the same way. Your projects and settings
+starts. The Linux version cannot update itself: download the new .deb from
+the releases page and install it the same way. Your projects and settings
 stay as they are.
 
 ### The sample project
@@ -271,8 +263,7 @@ Folder in the Finder).
 
 ### Linux
 
-Delete the AppImage, or run `sudo apt remove maskette` in a terminal for
-the .deb.
+Run `sudo apt remove maskette` in a terminal.
 To delete your projects too, delete the folder `~/.local/share/app.maskette`
 (`.local` is hidden; Ctrl+H shows hidden folders in most file managers).
 
@@ -330,7 +321,7 @@ Other scripts:
 | `pnpm build` | Build the frontend into `frontend/dist` |
 | `pnpm cargo:check` | `cargo check` the Tauri crate |
 | `pnpm bundle` | Write the third-party notices, build the Windows installer, NSIS `-setup.exe` (`tauri build`), sign it for the updater, and copy it to `release/` with the `latest.json` that installed copies read and the notices as text. Needs the signing key (below) |
-| `pnpm bundle:local` | Build the installers for the OS you are on (the NSIS `-setup.exe` on Windows, a `.dmg` on macOS, an AppImage and a `.deb` on Linux) without the updater's files, so no signing key is needed. For trying a build on your own PC. The workflow `bundle-other-os.yml`, started by hand, runs it on macOS and Linux |
+| `pnpm bundle:local` | Build the installers for the OS you are on (the NSIS `-setup.exe` on Windows, a `.dmg` on macOS, a `.deb` on Linux) without the updater's files, so no signing key is needed. For trying a build on your own PC. The workflow `bundle-other-os.yml`, started by hand, runs it on macOS and Linux |
 | `pnpm release:password` | Save the password of the updater's signing key in Windows Credential Manager, for you on this PC only, after checking it against the key, so that `pnpm bundle` signs without asking. Any program that runs as you can read it back, so the key is then as safe as your Windows account. `--delete` removes it |
 | `pnpm release:copy` | Copy the latest built installer to `release/` again (Cargo may build outside the repository); `--notes <file>` puts release notes into `latest.json` |
 | `pnpm release:notes` | Draft the release notes for the version in `tauri.conf.json` into `release/notes-<version>.txt`: the `feat:` commits since the last release under "New" and the `fix:` commits under "Fixes". `--since <ref>` starts after another tag or commit; `--force` drafts over an existing file |
