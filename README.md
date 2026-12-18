@@ -258,6 +258,7 @@ Other scripts:
 | `pnpm cargo:check` | `cargo check` the Tauri crate |
 | `pnpm bundle` | Write the third-party notices, build the Windows installer, NSIS `-setup.exe` (`tauri build`), sign it for the updater, and copy it to `release/` with the `latest.json` that installed copies read and the notices as text. Needs the signing key (below) |
 | `pnpm bundle:local` | Build the installer without the updater's files, so no signing key is needed. For trying a build on your own PC |
+| `pnpm release:password` | Save the password of the updater's signing key in Windows Credential Manager, for you on this PC only, after checking it against the key, so that `pnpm bundle` signs without asking. Any program that runs as you can read it back, so the key is then as safe as your Windows account. `--delete` removes it |
 | `pnpm release:copy` | Copy the latest built installer to `release/` again (Cargo may build outside the repository); `--notes <file>` puts release notes into `latest.json` |
 | `pnpm release:notes` | Draft the release notes for the version in `tauri.conf.json` into `release/notes-<version>.txt`: the `feat:` commits since the last release under "New" and the `fix:` commits under "Fixes". `--since <ref>` starts after another tag or commit; `--force` drafts over an existing file |
 | `pnpm release:publish` | Publish the signed build as a GitHub release, after checking it, then wait until installed copies can find it (below) |
@@ -269,12 +270,14 @@ Releasing an update: installed copies of Maskette read
 installers signed with the key whose public half is `plugins.updater.pubkey`.
 
 1. Raise `version` in `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`,
-   commit, and push `main`.
-2. In the shell that builds, set `TAURI_SIGNING_PRIVATE_KEY` (the path to the
-   private key, or its contents) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-   A `.env` file does not work for these.
-3. `pnpm bundle`.
-4. Draft the release notes with `pnpm release:notes`, read and edit
+   run `cargo update --workspace --offline` in `src-tauri` so that
+   `Cargo.lock` agrees (CI builds with `--locked`), commit, and push `main`.
+2. `pnpm bundle`. It signs with the private key at `~/.tauri/maskette.key`,
+   or with `TAURI_SIGNING_PRIVATE_KEY` (the path to the key, or its contents)
+   when that is set. The key's password is `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
+   when that is set, or else the one `pnpm release:password` saved; without
+   either, the Tauri CLI asks for it. A `.env` file does not work for these.
+3. Draft the release notes with `pnpm release:notes`, read and edit
    `release/notes-<version>.txt` (they are shown as they are in the app's
    update dialog and on the release page; the first release has no earlier
    tag, so its draft only asks you to write them), and run
@@ -287,7 +290,7 @@ installers signed with the key whose public half is `plugins.updater.pubkey`.
    release `v<version>` with the installer, its `.sig`, `latest.json` and
    `third-party-notices.txt` (through `gh`). `--dry-run` stops before
    publishing.
-5. After publishing, `pnpm release:publish` waits (up to 15 minutes) until
+4. After publishing, `pnpm release:publish` waits (up to 15 minutes) until
    `latest.json` at the updater's endpoint names the new version, and says
    how long that took. GitHub can take a while to point the latest release
    at it, and until then installed copies keep finding the previous version,
