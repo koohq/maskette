@@ -4,7 +4,8 @@
 # Gatekeeper shows for the ad-hoc signed app in English, Japanese and
 # Chinese; whether the window reaches the backend, finds CLIs that only the
 # login shell's PATH has, opens the sample in the editor and saves
-# downloads; and what WebGL does in a plain WKWebView. Every step leaves a screenshot and accessibility dumps in the
+# downloads; whether an API key saved in the Keychain still reads after an
+# update re-signs the app; and what WebGL does in a plain WKWebView. Every step leaves a screenshot and accessibility dumps in the
 # output folder, and report.txt says what happened. A step that fails is
 # noted and the rest still run; the summary at the end lists the main steps
 # that did not work, and any of them fails the job.
@@ -349,6 +350,72 @@ if [ "$(printf '%s\n' "$rows" | grep -c -E "v=(利用可能|Available|可用) @"
 else
   failed "Settings did not find the CLIs that only the login shell's PATH has"
 fi
+
+# API keys live in the Keychain. An ad-hoc signature is bound to the app's
+# exact code, so an update re-signs it as another app: does macOS then ask
+# before the new version may read the key the old one saved? The settings
+# store reads every key when the app starts.
+section "API key in the Keychain"
+key_field="OpenRouter の API キー"
+run "$ax" scroll "$id" "$key_field"
+# A made-up key: nothing reads it but the app.
+run "$ax" type "$id" "$key_field" "test-key-0123456789abcdef"
+press "$id" "保存" "Save" "保存"
+if run "$ax" wait "$id" 15 "設定済み" "Set " "已设置"; then
+  note "the key was saved"
+else
+  failed "the key was not saved"
+fi
+shot key-saved "$id" "$security_agent"
+# Its attributes only: -g or -w would print the key.
+run security find-generic-password -s "$id" -a "api_key:openrouter.ai"
+
+section "Keychain after an update"
+quit_app
+cdhash() { codesign -dvvv "$app" 2>&1 | sed -n 's/^CDHash=//p'; }
+before=$(cdhash)
+# What an update changes: the version, and so the signature.
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion 0.1.4.1" "$app/Contents/Info.plist" ||
+  /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string 0.1.4.1" "$app/Contents/Info.plist"
+run codesign --force --sign - --preserve-metadata=entitlements,flags,runtime "$app"
+note "code hash before: $before, after: $(cdhash)"
+started=$SECONDS
+launch
+sleep 8
+asked_keychain=no
+if "$ax" wait "$security_agent" 3 "キーチェーン" "keychain" "钥匙串" >/dev/null 2>&1; then
+  asked_keychain=yes
+  note "macOS asked before the re-signed app could read the Keychain"
+else
+  note "macOS did not ask for the Keychain"
+fi
+shot keychain-after-update "$id" "$security_agent"
+if "$ax" wait "$id" 2 "$sample" "Sample: cat-eared girl" "示例：猫耳女孩" >/dev/null 2>&1; then
+  note "the project list showed while the question was up"
+else
+  note "the project list did not show while the question was up"
+fi
+# Answer every question with Deny: the login password is not known here.
+denied=0
+while [ "$denied" -lt 6 ] && "$ax" wait "$security_agent" 2 "キーチェーン" "keychain" "钥匙串" >/dev/null 2>&1; do
+  press "$security_agent" "拒否" "Deny" "拒绝"
+  denied=$((denied + 1))
+  sleep 2
+done
+note "questions denied: $denied"
+if run "$ax" wait "$id" 60 "$sample" "Sample: cat-eared girl" "示例：猫耳女孩"; then
+  note "the list showed $((SECONDS - started)) s after the start"
+else
+  failed "the re-signed app showed no project list"
+fi
+launched 10
+press "$id" "設定" "Settings" "设置"
+if run "$ax" wait "$id" 20 "チャットアシスタント" "Chat assistant" "对话助手"; then
+  sleep 2
+  shot settings-after-update "$id"
+  grep -h -o -E "t=OpenRouter の API キー[^@]*" "$out"/*-settings-after-update."$id".txt | head -2 | tee -a "$report"
+fi
+[ "$asked_keychain" = yes ] || [ "$denied" -gt 0 ] || note "(no Keychain question: the key read as before)"
 
 section "Logs"
 quit_app

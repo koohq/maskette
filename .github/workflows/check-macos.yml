@@ -4,8 +4,9 @@ name: Check the macOS app
 # way a user would, and drives the app through the accessibility API: what
 # Gatekeeper shows for the ad-hoc signed app, whether the window reaches the
 # backend, finds a CLI on the login shell's PATH, opens the sample in the
-# editor and saves downloads. Screenshots, accessibility dumps and a report
-# are kept as this run's artifact. Run it from the Actions tab.
+# editor and saves downloads. It runs on macOS 26 and on macOS 15, the oldest
+# the README's Gatekeeper steps are for. Screenshots, accessibility dumps and
+# a report are kept as each run's artifact. Run it from the Actions tab.
 on:
   workflow_dispatch:
     inputs:
@@ -24,9 +25,13 @@ concurrency:
 
 jobs:
   check:
-    name: Check (macOS arm64)
-    runs-on: macos-latest
+    name: Check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,6 +59,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: maskette-macos-check
+          name: maskette-macos-check-${{ matrix.os }}
           path: ${{ runner.temp }}/check/
           retention-days: 30

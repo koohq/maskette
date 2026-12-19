@@ -9,6 +9,9 @@
 //   ax scroll <bundle id> <text>...    scroll that element into its window
 //   ax wait <bundle id> <seconds> <text>...
 //                                      wait until an element shows one of the texts
+//   ax type <bundle id> <text> <string>
+//                                      click the element showing the text and type
+//                                      the string into it, as a keyboard would
 //
 // An element "shows" a text when its title, description, value or help is
 // that text; failing that, when one of them contains it. Pressing a text
@@ -157,7 +160,7 @@ func describe(_ element: AXUIElement) -> String {
 }
 
 let arguments = Array(CommandLine.arguments.dropFirst())
-guard let command = arguments.first else { fail("usage: ax trusted | apps | dump | press | scroll | wait") }
+guard let command = arguments.first else { fail("usage: ax trusted | apps | dump | press | scroll | wait | type") }
 
 switch command {
 case "trusted":
@@ -242,6 +245,37 @@ case "press", "scroll":
     let result = AXUIElementPerformAction(found, kAXPressAction as CFString)
     print("pressed \(describe(found)): \(result.rawValue)")
     exit(result == .success ? 0 : 1)
+
+case "type":
+    guard arguments.count == 4 else { fail("usage: ax type <bundle id> <text> <string>") }
+    guard let target = app(arguments[1]) else { fail("\(arguments[1]) is not running") }
+    guard let found = find(target, [arguments[2]], preferPressable: false) else {
+        fail("nothing shows \(arguments[2])")
+    }
+    NSRunningApplication.runningApplications(withBundleIdentifier: arguments[1]).first?.activate()
+    usleep(300_000)
+    // A web page takes focus from a click better than from AXFocused.
+    let focused = AXUIElementSetAttributeValue(found, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+    if let place = rect(found) {
+        let point = CGPoint(x: place.midX, y: place.midY)
+        for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+            CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?
+                .post(tap: .cghidEventTap)
+            usleep(50_000)
+        }
+    }
+    usleep(300_000)
+    for unit in arguments[3].utf16 {
+        var character = unit
+        for down in [true, false] {
+            let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)
+            event?.keyboardSetUnicodeString(stringLength: 1, unicodeString: &character)
+            event?.post(tap: .cghidEventTap)
+            usleep(15_000)
+        }
+    }
+    // The string may be a key: only its length is printed.
+    print("typed \(arguments[3].count) characters into \(describe(found)) (focus \(focused.rawValue))")
 
 case "wait":
     guard arguments.count >= 4, let seconds = Double(arguments[2]) else {
