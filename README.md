@@ -72,8 +72,11 @@ When a new version is out, Maskette says so above the project list when it
 starts. The macOS version cannot update itself: download the new version
 from the releases page, quit Maskette, and drag the new one onto the
 Applications folder as when installing, choosing “Replace”. If macOS shows
-the warning again, open it as you did the first time. Your projects and
-settings stay as they are.
+the warning again, open it as you did the first time. If you have saved API
+keys, the first launch after an update asks for your keychain password: enter
+your login password and press “Always Allow”. It may ask more than once in a
+row, and the window opens once you have answered. Your projects and settings
+stay as they are.
 
 ### Linux
 
