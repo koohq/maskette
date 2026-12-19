@@ -201,7 +201,14 @@ case "press", "scroll":
         usleep(300_000)
         // System Settings answers AXScrollToVisible without scrolling: turn
         // the mouse wheel over the element's window until it is inside.
-        guard let window = element(attribute(found, kAXWindowAttribute)), let area = rect(window) else {
+        // System Settings gives its elements no AXWindow: climb to it.
+        var window = element(attribute(found, kAXWindowAttribute))
+        var climber = found
+        while window == nil, let parent = element(attribute(climber, kAXParentAttribute)) {
+            if text(parent, kAXRoleAttribute) == kAXWindowRole { window = parent }
+            climber = parent
+        }
+        guard let window, let area = rect(window) else {
             fail("\(describe(found)) is in no window")
         }
         var flip: Int32 = 1

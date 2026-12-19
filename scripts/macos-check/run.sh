@@ -246,6 +246,13 @@ press "$ui_agent" "このまま開く" "Open Anyway"
 sleep 6
 shot open-anyway-2 "$system_settings" "$ui_agent" "$security_agent" "$local_auth"
 # No password is given: cancel any prompt for one.
+asked_password=no
+for agent in "$security_agent" "$local_auth"; do
+  if "$ax" wait "$agent" 1 "パスワード" "password" >/dev/null 2>&1; then
+    asked_password=yes
+    note "$agent asked for a password; it is cancelled"
+  fi
+done
 press "$security_agent" "キャンセル" "Cancel"
 press "$local_auth" "キャンセル" "Cancel"
 sleep 2
@@ -254,6 +261,8 @@ if [ -n "$(app_pid)" ]; then
   run "$ax" wait "$id" 60 "$sample" "Sample: cat-eared girl" "示例：猫耳女孩" || note "its window showed no project list"
   shot opened-anyway "$id"
   quit_app
+elif [ "$asked_password" = yes ]; then
+  note "the app did not start, as no password was given"
 else
   note "the app did not start after Open Anyway"
 fi

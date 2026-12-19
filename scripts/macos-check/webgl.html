@@ -74,21 +74,26 @@ if (!gl) {
   lines.push(`cleared to orange, read back ${cleared} (want 255,128,0,255 or 255,127,0,255)`);
   const clearWorks = /^255,12[78],0,255$/.test(cleared);
 
+  // A 2D canvas, as the face detector and the eye correction use.
   const source = document.createElement("canvas");
   source.width = 64;
   source.height = 64;
   const context = source.getContext("2d");
   context.fillStyle = "#0000ff";
   context.fillRect(0, 0, 32, 64);
-  context.fillStyle = "#00ff00";
-  context.fillRect(32, 0, 32, 64);
+  const drawn = Array.from(context.getImageData(8, 8, 1, 1).data).join(",");
+  lines.push(`2D canvas: read back ${drawn} (want 0,0,255,255), toDataURL ${source.toDataURL("image/png").length} characters`);
+
+  // The texture comes from a PNG in this page, as Pixi uploads the decoded
+  // <img> of the version's image.
   const image = new Image();
   image.onload = () => {
+    lines.push(`image decoded: ${image.naturalWidth}x${image.naturalHeight}`);
     const textureWorks = drawTexture(image);
     finish(clearWorks && textureWorks ? "works" : `broken (clear ${clearWorks}, texture ${textureWorks})`);
   };
   image.onerror = () => finish("the test image did not load");
-  image.src = source.toDataURL("image/png");
+  image.src = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAATklEQVR42u3PsQkAAAjAsP7/tJ7g5BboXEg1vz3vAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC4WsB08OL5OaaIAAAAAElFTkSuQmCC";
 }
 </script>
 </body>
