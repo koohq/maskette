@@ -1,7 +1,7 @@
 // A window with a plain WKWebView, as Tauri gives Maskette, showing the page
 // given as the first argument (webgl.html), for scripts/macos-check/run.sh.
-// Safari's screenshots on the runner show its pages all white, so this is
-// where a screenshot can tell whether a WebGL or 2D canvas reaches the screen.
+// Safari's screenshots on the runner show its pages all white, and reading
+// its 2D canvases back throws; this window shows the page as the app would.
 // The page's title is copied to the window's title for the ax tool to read.
 
 import AppKit

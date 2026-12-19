@@ -1,10 +1,10 @@
 <!doctype html>
 <!--
-  Opened in Safari by scripts/macos-check/run.sh. Safari uses the WebKit that
-  Maskette's window uses, so if these draw nothing here either, a blank
-  editor canvas on the runner comes from its virtual GPU, not from the app.
-  The editor draws the image as a WebGL texture (Pixi), and the face
-  detector reads it from a 2D canvas: both are tried on a small PNG.
+  Shown by scripts/macos-check/webview.swift, a plain WKWebView like the one
+  Maskette's window uses. The editor draws the image as a WebGL texture
+  (Pixi), and the face detector reads it from a 2D canvas: both are tried on
+  a small PNG. On the GitHub runner WebGL draws (the pixels read back right)
+  but never reaches the screen, which is why the editor's canvas looks empty.
 -->
 <html lang="en">
 <meta charset="utf-8">

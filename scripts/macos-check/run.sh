@@ -4,7 +4,7 @@
 # Gatekeeper shows for the ad-hoc signed app in English, Japanese and
 # Chinese; whether the window reaches the backend, finds CLIs that only the
 # login shell's PATH has, opens the sample in the editor and saves
-# downloads; and whether WebGL draws in Safari, the same WebKit. Every step leaves a screenshot and accessibility dumps in the
+# downloads; and what WebGL does in a plain WKWebView. Every step leaves a screenshot and accessibility dumps in the
 # output folder, and report.txt says what happened. A step that fails is
 # noted and the rest still run; the summary at the end lists the main steps
 # that did not work, and any of them fails the job.
@@ -321,6 +321,7 @@ run "$ax" wait "$id" 120 "キーポイント認識済み" "Landmarks ready" "关
 note "landmarks after $((SECONDS - started)) s"
 sleep 2
 shot editor "$id"
+note "the canvas shows no image on the runner: its WebGL draws but never reaches the screen (see the WKWebView step)"
 
 section "Download the version"
 press "$id" "ダウンロード" "Download" "下载"
@@ -359,22 +360,13 @@ note "system log: $(wc -l <"$out/system-log.txt") lines"
 for crash in "$HOME"/Library/Logs/DiagnosticReports/*askette*; do
   [ -e "$crash" ] && cp "$crash" "$out/" && note "crash report: $crash"
 done
-# The editor draws the image with WebGL. If the canvas is blank, does WebGL
-# draw at all here? Safari runs the same WebKit as the app's window.
-section "WebGL in Safari"
+# The runner's virtual GPU draws WebGL but does not put it on the screen, so
+# the editor's canvas looks empty there. A plain WKWebView, as Tauri gives the
+# app, shows a test page: its results say what WebKit can do, and the
+# screenshot shows which canvases reach the screen.
+section "WebGL in a plain WKWebView"
 page=$HOME/maskette-webgl.html
 cp "$here/webgl.html" "$page"
-run open -a Safari "$page"
-run "$ax" wait com.apple.Safari 60 "webgl: done" || note "Safari showed no result"
-sleep 1
-shot webgl com.apple.Safari
-grep -h -o -E "[tv]=(context|webgl)[^@]*" "$out"/*-webgl.com.apple.Safari.txt | sort -u | tee -a "$report"
-osascript -e 'quit app "Safari"' 2>/dev/null
-
-# Safari's screenshots show its pages all white. A plain WKWebView, as Tauri
-# gives the app, shows the same page where a screenshot can see whether each
-# canvas reaches the screen.
-section "WebGL in a plain WKWebView"
 viewer=$HOME/WebViewCheck.app
 viewer_id=app.maskette.webviewcheck
 mkdir -p "$viewer/Contents/MacOS"
