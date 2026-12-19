@@ -76,12 +76,24 @@ shot() {
 }
 
 # The language of the apps started from now on, and of the agents that
-# show Gatekeeper's dialogs and the Finder.
+# show Gatekeeper's dialogs and the Finder. The dialog agent outlived
+# killall once and kept the language it started with, so it is restarted
+# through launchd too, and notes whether it really was.
 set_language() {
+  local before after
   defaults write -g AppleLanguages -array "$1"
   defaults write -g AppleLocale "$2"
+  before=$(pgrep -x CoreServicesUIAgent | tr '\n' ' ')
   killall CoreServicesUIAgent "System Settings" Finder 2>/dev/null
+  launchctl kickstart -k "gui/$(id -u)/com.apple.coreservices.uiagent" >/dev/null 2>&1
   sleep 3
+  after=$(pgrep -x CoreServicesUIAgent | tr '\n' ' ')
+  if [ -n "$before" ] && [ "$before" = "$after" ]; then
+    sudo killall CoreServicesUIAgent 2>&1 | tee -a "$report"
+    sleep 3
+    after=$(pgrep -x CoreServicesUIAgent | tr '\n' ' ')
+  fi
+  note "languages: $(defaults read -g AppleLanguages 2>&1 | tr -d ' \n'), dialog agent: ${before:-none} -> ${after:-none}"
 }
 
 app_pid() { pgrep -f "$app/Contents/MacOS/" | head -1; }
@@ -89,8 +101,9 @@ app_pid() { pgrep -f "$app/Contents/MacOS/" | head -1; }
 # not return while Gatekeeper's dialog is up.
 opener=""
 launch() {
-  note "\$ open $app &"
-  open "$app" >>"$report" 2>&1 &
+  local target=${1:-$app}
+  note "\$ open $target &"
+  open "$target" >>"$report" 2>&1 &
   opener=$!
 }
 # Waits up to $1 seconds for that open to return, and notes how it ended.
@@ -219,6 +232,27 @@ for language in "en en_US" "ja ja_JP" "zh-Hans zh_CN"; do
   shot "privacy-$1" "$system_settings"
 done
 
+# Maskette.app declares no languages. If its dialog stays in English on a
+# Japanese system, does a copy that declares them get a Japanese one?
+section "Gatekeeper (ja, a copy that declares its languages)"
+copy=$HOME/maskette-l10n/Maskette.app
+mkdir -p "${copy%/*}"
+run ditto "$app" "$copy"
+mkdir -p "$copy/Contents/Resources/en.lproj" "$copy/Contents/Resources/ja.lproj" "$copy/Contents/Resources/zh-Hans.lproj"
+run /usr/libexec/PlistBuddy -c "Add :CFBundleLocalizations array" \
+  -c "Add :CFBundleLocalizations:0 string en" -c "Add :CFBundleLocalizations:1 string ja" \
+  -c "Add :CFBundleLocalizations:2 string zh-Hans" "$copy/Contents/Info.plist"
+run codesign --force --deep --sign - "$copy"
+quarantine "$copy"
+set_language ja ja_JP
+launch "$copy"
+sleep 6
+shot gatekeeper-ja-declared "$ui_agent"
+press "$ui_agent" "Done" "完了" "完成"
+launched 10
+pkill -f "$copy/Contents/MacOS/" 2>/dev/null
+rm -rf "${copy%/*}"
+
 section "Open Anyway (ja)"
 set_language ja ja_JP
 run open "$privacy_pane"
@@ -227,13 +261,24 @@ run "$ax" scroll "$system_settings" "このまま開く"
 press "$system_settings" "このまま開く"
 sleep 4
 shot open-anyway-1 "$system_settings" "$ui_agent" "$security_agent" "$local_auth"
-press "$ui_agent" "このまま開く"
-sleep 4
+# It asks once more, in a dialog like the first one.
+press "$ui_agent" "このまま開く" "Open Anyway"
+sleep 6
 shot open-anyway-2 "$system_settings" "$ui_agent" "$security_agent" "$local_auth"
-# No password is given: the rest runs as if it had been.
-press "$security_agent" "キャンセル"
-press "$local_auth" "キャンセル"
-press "$ui_agent" "キャンセル" "完了"
+# No password is given: cancel any prompt for one.
+press "$security_agent" "キャンセル" "Cancel"
+press "$local_auth" "キャンセル" "Cancel"
+sleep 2
+if [ -n "$(app_pid)" ]; then
+  note "the app started after Open Anyway"
+  run "$ax" wait "$id" 60 "$sample" "Sample: cat-eared girl" "示例：猫耳女孩" || note "its window showed no project list"
+  shot opened-anyway "$id"
+  quit_app
+else
+  note "the app did not start after Open Anyway"
+fi
+# A dialog left up keeps the app waiting for Gatekeeper (error -10673).
+press "$ui_agent" "完了" "Done" "キャンセル" "Cancel"
 killall "System Settings" 2>/dev/null
 
 section "Launch (ja)"
@@ -257,7 +302,7 @@ run "$ax" wait "$id" 90 "$sample" "Sample: cat-eared girl" "示例：猫耳女�
 note "the list showed after $((SECONDS - started)) s"
 launched 10
 sleep 3
-shot home "$id"
+shot home "$id" "$ui_agent"
 pid=$(app_pid)
 note "app pid: ${pid:-none}"
 if [ -n "$pid" ]; then
