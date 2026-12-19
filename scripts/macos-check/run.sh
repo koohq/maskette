@@ -85,6 +85,31 @@ set_language() {
 }
 
 app_pid() { pgrep -f "$app/Contents/MacOS/" | head -1; }
+# Opens the app as a double-click does, without waiting for open: it does
+# not return while Gatekeeper's dialog is up.
+opener=""
+launch() {
+  note "\$ open $app &"
+  open "$app" >>"$report" 2>&1 &
+  opener=$!
+}
+# Waits up to $1 seconds for that open to return, and notes how it ended.
+launched() {
+  local status
+  [ -n "$opener" ] || return 0
+  for _ in $(seq "$1"); do
+    kill -0 "$opener" 2>/dev/null || break
+    sleep 1
+  done
+  if kill -0 "$opener" 2>/dev/null; then
+    note "open had not returned after $1 s; stopping it"
+    kill "$opener" 2>/dev/null
+  fi
+  wait "$opener" 2>/dev/null
+  status=$?
+  note "open returned $status"
+  opener=""
+}
 quit_app() {
   local pid
   pid=$(app_pid)
@@ -103,8 +128,9 @@ to_list() {
   if "$ax" wait "$id" 10 "$sample" >/dev/null 2>&1; then return 0; fi
   note "the window shows no project list; starting the app again"
   quit_app
-  run open "$app"
+  launch
   run "$ax" wait "$id" 60 "$sample"
+  launched 10
 }
 
 # As a browser marks what it downloads.
@@ -177,11 +203,11 @@ for language in "en en_US" "ja ja_JP" "zh-Hans zh_CN"; do
   set -- $language
   section "Gatekeeper ($1)"
   set_language "$1" "$2"
-  run open "$app"
+  launch
   sleep 6
   shot "gatekeeper-$1" "$ui_agent"
   press "$ui_agent" "Done" "完了" "完成"
-  sleep 2
+  launched 10
   if [ -n "$(app_pid)" ]; then
     note "the app started: Gatekeeper did not stop it"
     quit_app
@@ -226,9 +252,10 @@ for rc in .zshrc .zprofile .bash_profile .bashrc; do
 done
 set_language ja ja_JP
 started=$SECONDS
-run open "$app"
+launch
 run "$ax" wait "$id" 90 "$sample" "Sample: cat-eared girl" "示例：猫耳女孩" || failed "the project list with the sample did not show"
 note "the list showed after $((SECONDS - started)) s"
+launched 10
 sleep 3
 shot home "$id"
 pid=$(app_pid)
