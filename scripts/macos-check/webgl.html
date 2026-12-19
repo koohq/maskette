@@ -1,9 +1,10 @@
 <!doctype html>
 <!--
   Opened in Safari by scripts/macos-check/run.sh. Safari uses the WebKit that
-  Maskette's window uses, so if WebGL draws nothing here either, a blank
+  Maskette's window uses, so if these draw nothing here either, a blank
   editor canvas on the runner comes from its virtual GPU, not from the app.
-  The editor draws the image as a WebGL texture (Pixi), as the second test does.
+  The editor draws the image as a WebGL texture (Pixi), and the face
+  detector reads it from a 2D canvas: both are tried on a small PNG.
 -->
 <html lang="en">
 <meta charset="utf-8">
@@ -12,10 +13,49 @@
 <canvas id="canvas" width="256" height="256" style="border: 1px solid #888"></canvas>
 <pre id="result"></pre>
 <script>
+// Every step is guarded and shows at once in the title and the page, so a
+// step that throws or hangs still leaves what came before it to read.
 const lines = [];
+const verdicts = [];
+
+function show(state) {
+  document.getElementById("result").textContent = lines.join("\n");
+  document.title = `webgl: ${state}`;
+}
+
+function step(name, run) {
+  // Left in the title if the step hangs.
+  document.title = `webgl: in ${name}, after ${verdicts.join("; ") || "nothing"}`;
+  try {
+    const [ok, detail] = run();
+    lines.push(`${name}: ${ok ? "ok" : "BROKEN"}, ${detail}`);
+    verdicts.push(`${name} ${ok ? "ok" : "broken"}`);
+    return ok;
+  } catch (error) {
+    lines.push(`${name}: threw ${error?.name}: ${error?.message}`);
+    verdicts.push(`${name} threw`);
+    return false;
+  } finally {
+    show(`running, ${verdicts.join("; ")}`);
+  }
+}
+
+function finish(last) {
+  if (last) lines.push(last);
+  lines.push(`webgl: done, ${verdicts.join("; ")}`);
+  show(`done, ${verdicts.join("; ")}`);
+}
+
 const canvas = document.getElementById("canvas");
-const gl = canvas.getContext("webgl2", { preserveDrawingBuffer: true }) ||
-  canvas.getContext("webgl", { preserveDrawingBuffer: true });
+let gl = null;
+step("context", () => {
+  gl = canvas.getContext("webgl2", { preserveDrawingBuffer: true }) ||
+    canvas.getContext("webgl", { preserveDrawingBuffer: true });
+  if (!gl) return [false, "no WebGL"];
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const renderer = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+  return [true, `${gl instanceof WebGLRenderingContext ? "webgl" : "webgl2"} on ${renderer}`];
+});
 
 function pixel(x, y) {
   const read = new Uint8Array(4);
@@ -23,22 +63,63 @@ function pixel(x, y) {
   return Array.from(read).join(",");
 }
 
-function finish(verdict) {
-  lines.push(`webgl: done, ${verdict}`);
-  document.getElementById("result").textContent = lines.join("\n");
-  document.title = `webgl: done, ${verdict}`;
+if (gl) {
+  step("clear", () => {
+    gl.clearColor(1, 0.5, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    const read = pixel(128, 128);
+    return [/^255,12[78],0,255$/.test(read), `read back ${read} (want 255,128,0,255)`];
+  });
 }
 
-function drawTexture(image) {
+// The face detector and the eye correction draw the image on a 2D canvas.
+step("2D canvas", () => {
+  const source = document.createElement("canvas");
+  source.width = 64;
+  source.height = 64;
+  const context = source.getContext("2d");
+  if (!context) return [false, "no 2D context"];
+  context.fillStyle = "#0000ff";
+  context.fillRect(0, 0, 32, 64);
+  const read = Array.from(context.getImageData(8, 8, 1, 1).data).join(",");
+  return [read === "0,0,255,255", `read back ${read} (want 0,0,255,255)`];
+});
+
+// Pixi uploads the decoded <img> of the version as a WebGL texture: the
+// image is blue on its left half and green on its right half.
+const image = new Image();
+const waiting = setTimeout(() => finish("the test image neither loaded nor failed in 20 s"), 20000);
+image.onerror = () => {
+  clearTimeout(waiting);
+  finish("the test image did not load");
+};
+image.onload = () => {
+  clearTimeout(waiting);
+  lines.push(`image decoded: ${image.naturalWidth}x${image.naturalHeight}`);
+  step("image on 2D canvas", () => {
+    const copy = document.createElement("canvas");
+    copy.width = 64;
+    copy.height = 64;
+    const context = copy.getContext("2d");
+    context.drawImage(image, 0, 0);
+    const read = Array.from(context.getImageData(48, 32, 1, 1).data).join(",");
+    return [read === "0,255,0,255", `read back ${read} (want 0,255,0,255)`];
+  });
+  if (gl) step("texture", () => drawTexture(image));
+  finish();
+};
+image.src = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAATklEQVR42u3PsQkAAAjAsP7/tJ7g5BboXEg1vz3vAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC4WsB08OL5OaaIAAAAAElFTkSuQmCC";
+
+function drawTexture(source) {
   const program = gl.createProgram();
-  for (const [type, source] of [
+  for (const [type, code] of [
     [gl.VERTEX_SHADER, "attribute vec2 p; varying vec2 uv; void main() { uv = (p + 1.0) / 2.0; gl_Position = vec4(p, 0.0, 1.0); }"],
     [gl.FRAGMENT_SHADER, "precision mediump float; uniform sampler2D t; varying vec2 uv; void main() { gl_FragColor = texture2D(t, vec2(uv.x, 1.0 - uv.y)); }"],
   ]) {
     const shader = gl.createShader(type);
-    gl.shaderSource(shader, source);
+    gl.shaderSource(shader, code);
     gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) lines.push(`shader: ${gl.getShaderInfoLog(shader)}`);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return [false, `shader: ${gl.getShaderInfoLog(shader)}`];
     gl.attachShader(program, shader);
   }
   gl.linkProgram(program);
@@ -52,48 +133,11 @@ function drawTexture(image) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  // The image is blue on its left half and green on its right half.
   const left = pixel(64, 128);
   const right = pixel(192, 128);
-  lines.push(`texture drawn, read back left ${left}, right ${right} (want 0,0,255,255 and 0,255,0,255)`);
-  return left === "0,0,255,255" && right === "0,255,0,255";
-}
-
-if (!gl) {
-  lines.push("no WebGL context");
-  finish("no WebGL");
-} else {
-  lines.push(`context: ${gl instanceof WebGLRenderingContext ? "webgl" : "webgl2"}`);
-  const info = gl.getExtension("WEBGL_debug_renderer_info");
-  lines.push(`renderer: ${info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)}`);
-  gl.clearColor(1, 0.5, 0, 1);
-  gl.clear(gl.COLOR_BUFFER_BIT);
-  const cleared = pixel(128, 128);
-  lines.push(`cleared to orange, read back ${cleared} (want 255,128,0,255 or 255,127,0,255)`);
-  const clearWorks = /^255,12[78],0,255$/.test(cleared);
-
-  // A 2D canvas, as the face detector and the eye correction use.
-  const source = document.createElement("canvas");
-  source.width = 64;
-  source.height = 64;
-  const context = source.getContext("2d");
-  context.fillStyle = "#0000ff";
-  context.fillRect(0, 0, 32, 64);
-  const drawn = Array.from(context.getImageData(8, 8, 1, 1).data).join(",");
-  lines.push(`2D canvas: read back ${drawn} (want 0,0,255,255), toDataURL ${source.toDataURL("image/png").length} characters`);
-
-  // The texture comes from a PNG in this page, as Pixi uploads the decoded
-  // <img> of the version's image.
-  const image = new Image();
-  image.onload = () => {
-    lines.push(`image decoded: ${image.naturalWidth}x${image.naturalHeight}`);
-    const textureWorks = drawTexture(image);
-    finish(clearWorks && textureWorks ? "works" : `broken (clear ${clearWorks}, texture ${textureWorks})`);
-  };
-  image.onerror = () => finish("the test image did not load");
-  image.src = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAATklEQVR42u3PsQkAAAjAsP7/tJ7g5BboXEg1vz3vAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC4WsB08OL5OaaIAAAAAElFTkSuQmCC";
+  return [left === "0,0,255,255" && right === "0,255,0,255", `read back left ${left}, right ${right} (want 0,0,255,255 and 0,255,0,255)`];
 }
 </script>
 </body>

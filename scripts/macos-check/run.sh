@@ -368,7 +368,7 @@ run open -a Safari "$page"
 run "$ax" wait com.apple.Safari 60 "webgl: done" || note "Safari showed no result"
 sleep 1
 shot webgl com.apple.Safari
-grep -h -o -E "[tv]=(context|renderer|cleared|texture|webgl|no WebGL|shader)[^@]*" "$out"/*-webgl.com.apple.Safari.txt | sort -u | tee -a "$report"
+grep -h -o -E "[tv]=(context|webgl)[^@]*" "$out"/*-webgl.com.apple.Safari.txt | sort -u | tee -a "$report"
 osascript -e 'quit app "Safari"' 2>/dev/null
 
 summary
