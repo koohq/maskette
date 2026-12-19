@@ -283,8 +283,10 @@ also records what Maskette changed.
 
 Maskette also includes software and data that others made, under their own
 licenses (MIT, Apache-2.0 and others). The app lists them under Settings →
-About Maskette → Third-party licenses, and each release attaches the list as
-`third-party-notices.txt`. The few such files kept in this repository are
+About Maskette → Third-party licenses, and each release attaches the list
+for each system as `third-party-notices-windows.txt`,
+`third-party-notices-macos.txt` and `third-party-notices-linux.txt`. The few
+such files kept in this repository are
 listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## Development
@@ -327,7 +329,7 @@ Other scripts:
 | `pnpm release:password` | Save the password of the updater's signing key in Windows Credential Manager, for you on this PC only, after checking it against the key, so that `pnpm bundle` signs without asking. Any program that runs as you can read it back, so the key is then as safe as your Windows account. `--delete` removes it |
 | `pnpm release:copy` | Copy the latest built installer to `release/` again (Cargo may build outside the repository); `--notes <file>` puts release notes into `latest.json` |
 | `pnpm release:notes` | Draft the release notes for the version in `tauri.conf.json` into `release/notes-<version>.txt`: the `feat:` commits since the last release under "New" and the `fix:` commits under "Fixes". `--since <ref>` starts after another tag or commit; `--force` drafts over an existing file |
-| `pnpm release:publish` | Publish the signed build as a GitHub release, after checking it, then wait until installed copies can find it (below) |
+| `pnpm release:publish` | Publish the signed build, with the macOS and Linux builds of `bundle-other-os.yml`, as a GitHub release, after checking them, then wait until installed copies can find it (below) |
 | `pnpm lint` | Biome check |
 
 Releasing an update: installed copies of Maskette read
@@ -338,6 +340,9 @@ installers signed with the key whose public half is `plugins.updater.pubkey`.
 1. Raise `version` in `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`,
    run `cargo update --workspace --offline` in `src-tauri` so that
    `Cargo.lock` agrees (CI builds with `--locked`), commit, and push `main`.
+   Then run `bundle-other-os.yml` (Bundle (macOS, Linux)) on it, which
+   builds the `.dmg` and the `.deb`; `check-macos.yml` and `check-linux.yml`
+   try them as users would.
 2. `pnpm bundle`. It signs with the private key at `~/.tauri/maskette.key`,
    or with `TAURI_SIGNING_PRIVATE_KEY` (the path to the key, or its contents)
    when that is set. The key's password is `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
@@ -351,10 +356,13 @@ installers signed with the key whose public half is `plugins.updater.pubkey`.
    notes that still have a line starting with `TODO:`, writes
    `latest.json`, checks that the two versions agree, that `main` is pushed
    and committed, that the installer was built after the last commit to the
-   app and that its signature checks out with `plugins.updater.pubkey`. Then
+   app and that its signature checks out with `plugins.updater.pubkey`, and
+   that the newest successful run of `bundle-other-os.yml` on a commit with
+   the same app holds this version's `.dmg` and `.deb`. Then
    it shows what it will publish and asks before it creates the GitHub
-   release `v<version>` with the installer, its `.sig`, `latest.json` and
-   `third-party-notices.txt` (through `gh`). `--dry-run` stops before
+   release `v<version>` with the installer, its `.sig`, `latest.json`, the
+   `.dmg`, the `.deb` and each system's third-party notices
+   (`third-party-notices-<system>.txt`) (through `gh`). `--dry-run` stops before
    publishing.
 4. After publishing, `pnpm release:publish` waits (up to 15 minutes) until
    `latest.json` at the updater's endpoint names the new version, and says

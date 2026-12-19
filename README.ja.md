@@ -149,4 +149,4 @@ VSK は SeaRabbit / 海兔（icyqwq）の [KigCraft](https://github.com/icyqwq/K
 
 Maskette はオープンソースソフトウェア（MIT や Apache-2.0 などのライセンス）を使用しています。
 一覧とライセンスの全文はアプリの「設定」→「Maskette について」→「オープンソースライセンス」で確認できます。
-各 Release にも `third-party-notices.txt` として添付しています。
+各 Release にも、OS ごとに `third-party-notices-windows.txt`・`third-party-notices-macos.txt`・`third-party-notices-linux.txt` として添付しています。

@@ -1,8 +1,10 @@
-// Publish the installer `pnpm bundle` built as a GitHub release, with the latest.json installed copies read.
+// Publish the installer `pnpm bundle` built as a GitHub release, with the latest.json installed copies read, and
+// the macOS and Linux installers from the newest successful run of bundle-other-os.yml that built the same app.
 //
-// Run it after `pnpm bundle` (with the signing key set), on a clean main that is pushed. It writes latest.json
-// with the release notes, checks that the pieces belong together, shows what it will publish and asks first.
-// After publishing, it waits (up to 15 minutes) until the updater's endpoint names the new version.
+// Run it after `pnpm bundle` (with the signing key set), on a clean main that is pushed, once bundle-other-os.yml
+// has passed on it. It writes latest.json with the release notes, checks that the pieces belong together, shows
+// what it will publish and asks first. After publishing, it waits (up to 15 minutes) until the updater's endpoint
+// names the new version.
 //
 // Usage: pnpm release:publish --notes <file> [--dry-run] [--yes]
 //   --notes <file>  release notes as plain text, shown in the app's update dialog and on the release page
@@ -10,7 +12,7 @@
 //   --dry-run       check and show everything, but publish nothing
 //   --yes           publish without asking
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
@@ -18,6 +20,15 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { signatureProblem } from "./minisign.ts";
 import { hasTodo, TODO_MARKER } from "./release/draft-notes.ts";
+import {
+  artifactProblem,
+  BUNDLE_WORKFLOW,
+  type BundleRun,
+  noticesName,
+  noticesVersion,
+  OTHER_SYSTEMS,
+  pickBundleRun,
+} from "./release/other-os.ts";
 import { describeAnswer, formatDuration, waitForLatest } from "./release/wait-for-latest.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -102,8 +113,7 @@ if (statSync(installer).mtimeMs < lastChange) {
 // The third-party notices that went into the same build, for anyone who reads them before installing.
 const noticesFile = join(root, "release", "third-party-notices.txt");
 if (!existsSync(noticesFile)) fail("the build has no third-party notices. Run `pnpm bundle`, which writes them.");
-const noticesVersion = /^Third-party notices for Maskette (\S+)$/m.exec(readFileSync(noticesFile, "utf8"))?.[1];
-if (noticesVersion !== version || statSync(noticesFile).mtimeMs < lastChange) {
+if (noticesVersion(readFileSync(noticesFile, "utf8")) !== version || statSync(noticesFile).mtimeMs < lastChange) {
   fail("the third-party notices are not from this build. Run `pnpm bundle` again.");
 }
 
@@ -111,11 +121,68 @@ if (noticesVersion !== version || statSync(noticesFile).mtimeMs < lastChange) {
 const problem = signatureProblem(readFileSync(installer), readFileSync(signatureFile, "utf8"), pubkey);
 if (problem) fail(`the installer's signature does not check out with the updater's public key: ${problem}.`);
 
-const sizeMiB = (statSync(installer).size / 1024 / 1024).toFixed(2);
+// The macOS and Linux installers, from the newest run of bundle-other-os.yml on a commit with the same app as this
+// one, so a later commit to the README or the docs needs no new build. Each comes with the notices of its build.
+const sameApp = (sha: string): boolean =>
+  spawnSync("git", ["cat-file", "-e", `${sha}^{commit}`], { cwd: root }).status === 0 &&
+  spawnSync("git", ["diff", "--quiet", sha, head, "--", ...appPaths], { cwd: root }).status === 0;
+const runs = JSON.parse(
+  run("gh", [
+    "run",
+    "list",
+    "--repo",
+    repo,
+    "--workflow",
+    BUNDLE_WORKFLOW,
+    "--branch",
+    "main",
+    "--status",
+    "success",
+    "--limit",
+    "30",
+    "--json",
+    "databaseId,headSha",
+  ]),
+) as BundleRun[];
+const bundleRun = pickBundleRun(runs, sameApp);
+if (!bundleRun) {
+  fail(`no successful run of ${BUNDLE_WORKFLOW} built this app. Run it on main and wait for it to pass.`);
+}
+const windowsNotices = join(root, "release", noticesName("windows"));
+copyFileSync(noticesFile, windowsNotices);
+const otherFiles: string[] = [];
+for (const target of OTHER_SYSTEMS) {
+  const dir = join(root, "release", "other-os", target.system);
+  rmSync(dir, { recursive: true, force: true });
+  const downloaded = spawnSync(
+    "gh",
+    ["run", "download", String(bundleRun.databaseId), "--repo", repo, "--name", target.artifact, "--dir", dir],
+    { cwd: root, stdio: "inherit" },
+  );
+  if (downloaded.status !== 0) fail(`could not download ${target.artifact} from run ${bundleRun.databaseId}.`);
+  const files = readdirSync(dir);
+  const noticesPath = join(dir, "third-party-notices.txt");
+  const notices = existsSync(noticesPath) ? readFileSync(noticesPath, "utf8") : undefined;
+  const problem = artifactProblem(target, version, files, notices);
+  if (problem) fail(`${problem}. Run ${BUNDLE_WORKFLOW} again on main.`);
+  const renamed = join(root, "release", noticesName(target.system));
+  copyFileSync(noticesPath, renamed);
+  otherFiles.push(join(dir, target.installer(version)), renamed);
+}
+
+const mib = (file: string): string => `${(statSync(file).size / 1024 / 1024).toFixed(2)} MiB`;
+const shownFiles = [
+  `${installerName} (${mib(installer)}), ${installerName}.sig, latest.json, ${noticesName("windows")}`,
+  ...OTHER_SYSTEMS.map((target, index) => {
+    const file = otherFiles[index * 2] ?? "";
+    return `${target.installer(version)} (${mib(file)}), ${noticesName(target.system)}`;
+  }),
+];
 console.log(`
 Release ${tag} on ${repo}
   commit: ${run("git", ["log", "-1", "--format=%h %s"])}
-  files:  ${installerName} (${sizeMiB} MiB), ${installerName}.sig, latest.json, third-party-notices.txt
+  macOS and Linux from run ${bundleRun.databaseId} of ${BUNDLE_WORKFLOW} (${bundleRun.headSha.slice(0, 7)})
+  files:  ${shownFiles.join("\n          ")}
   notes:
 ${notes
   .split(/\r?\n/)
@@ -146,7 +213,8 @@ const created = spawnSync(
     installer,
     signatureFile,
     latestPath,
-    noticesFile,
+    windowsNotices,
+    ...otherFiles,
     "--repo",
     repo,
     "--target",
