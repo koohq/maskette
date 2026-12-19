@@ -6,7 +6,8 @@
 # login shell's PATH has, opens the sample in the editor and saves
 # downloads. Every step leaves a screenshot and accessibility dumps in the
 # output folder, and report.txt says what happened. A step that fails is
-# noted and the rest still run.
+# noted and the rest still run; the summary at the end lists the main steps
+# that did not work, and any of them fails the job.
 #
 # Usage: run.sh <folder with the .dmg> <ax tool> <output folder>
 set -u
@@ -22,6 +23,7 @@ app=/Applications/Maskette.app
 volume=/Volumes/Maskette
 id=app.maskette
 ui_agent=com.apple.coreservices.uiagent
+dmg_agent=com.apple.frameworks.diskimages.diuiagent
 system_settings=com.apple.systempreferences
 security_agent=com.apple.SecurityAgent
 local_auth=com.apple.LocalAuthentication.UIAgent
@@ -30,6 +32,22 @@ privacy_pane=x-apple.systempreferences:com.apple.settings.PrivacySecurity.extens
 data="$HOME/Library/Application Support/$id"
 
 note() { printf '%s\n' "$*" | tee -a "$report"; }
+# What did not work, for the summary at the end; any of it fails the job.
+failures=""
+failed() {
+  note "FAILED: $*"
+  failures="$failures
+- $*"
+}
+summary() {
+  section "Summary"
+  if [ -z "$failures" ]; then
+    note "every step worked"
+    exit 0
+  fi
+  note "what did not work:$failures"
+  exit 1
+}
 section() {
   note ""
   note "== $*"
@@ -113,17 +131,31 @@ note "dmg: $dmg"
 quarantine "$dmg"
 set_language ja ja_JP
 run open "$dmg"
+# A .dmg built with a license file asks to accept it before it mounts.
+asked=no
 for _ in $(seq 60); do
   [ -d "$volume/Maskette.app" ] && break
+  if [ "$asked" = no ] && "$ax" wait "$dmg_agent" 1 "Agree" "同意する" >/dev/null 2>&1; then
+    asked=yes
+    sleep 1
+    shot dmg-license "$dmg_agent"
+    press "$dmg_agent" "Agree" "同意する"
+  fi
   sleep 1
 done
+note "license agreement shown: $asked"
 sleep 4
 shot dmg-window com.apple.finder
 if [ ! -d "$volume/Maskette.app" ]; then
-  note "the .dmg did not open; attaching it"
-  run hdiutil attach -nobrowse "$dmg"
+  failed "the .dmg did not open from the Finder"
+  note "\$ yes | hdiutil attach -nobrowse $dmg"
+  yes | hdiutil attach -nobrowse "$dmg" 2>&1 | tail -3 | tee -a "$report"
 fi
 run ditto "$volume/Maskette.app" "$app"
+if [ ! -d "$app" ]; then
+  failed "the app could not be installed; nothing else can be tried"
+  summary
+fi
 run xattr -l "$app"
 if ! xattr -p com.apple.quarantine "$app" >/dev/null 2>&1; then
   note "the copy is not quarantined; marking it as a download would be"
@@ -188,7 +220,7 @@ done
 set_language ja ja_JP
 started=$SECONDS
 run open "$app"
-run "$ax" wait "$id" 90 "$sample" "Sample: cat-eared girl" "示例：猫耳女孩"
+run "$ax" wait "$id" 90 "$sample" "Sample: cat-eared girl" "示例：猫耳女孩" || failed "the project list with the sample did not show"
 note "the list showed after $((SECONDS - started)) s"
 sleep 3
 shot home "$id"
@@ -207,16 +239,17 @@ shot export "$id" "$notifications"
 press "$notifications" "許可" "Allow" "OK"
 sleep 3
 run ls -la "$HOME/Downloads"
+ls "$HOME"/Downloads/*.maskette >/dev/null 2>&1 || failed "the export saved no .maskette in Downloads"
 
 section "Open the sample in the editor"
 to_list
 press "$id" "$sample"
-run "$ax" wait "$id" 30 "front-1"
+run "$ax" wait "$id" 30 "front-1" || failed "the sample did not open"
 sleep 2
 shot workspace "$id"
 started=$SECONDS
 press "$id" "front-1"
-run "$ax" wait "$id" 120 "キーポイント認識済み" "Landmarks ready" "关键点已识别"
+run "$ax" wait "$id" 120 "キーポイント認識済み" "Landmarks ready" "关键点已识别" || failed "the landmarks of front-1 were not ready"
 note "landmarks after $((SECONDS - started)) s"
 sleep 2
 shot editor "$id"
@@ -228,6 +261,7 @@ shot download "$id" "$notifications"
 press "$notifications" "許可" "Allow" "OK"
 sleep 3
 run ls -la "$HOME/Downloads"
+ls "$HOME"/Downloads | grep -q -v -E "\.maskette$|^\.localized$" || failed "the version download saved nothing in Downloads"
 
 section "Settings"
 if ! "$ax" wait "$id" 5 "front-1" >/dev/null 2>&1; then
@@ -235,7 +269,7 @@ if ! "$ax" wait "$id" 5 "front-1" >/dev/null 2>&1; then
   to_list
 fi
 press "$id" "設定" "Settings" "设置"
-run "$ax" wait "$id" 20 "チャットアシスタント" "Chat assistant" "对话助手"
+run "$ax" wait "$id" 20 "チャットアシスタント" "Chat assistant" "对话助手" || failed "Settings did not open"
 sleep 2
 shot settings "$id"
 grep -h -i -E "codex|claude" "$out"/*-settings."$id".txt | head -40 | tee -a "$report"
@@ -250,4 +284,4 @@ note "system log: $(wc -l <"$out/system-log.txt") lines"
 for crash in "$HOME"/Library/Logs/DiagnosticReports/*askette*; do
   [ -e "$crash" ] && cp "$crash" "$out/" && note "crash report: $crash"
 done
-note "done"
+summary
