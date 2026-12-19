@@ -4,7 +4,7 @@
 # Gatekeeper shows for the ad-hoc signed app in English, Japanese and
 # Chinese; whether the window reaches the backend, finds CLIs that only the
 # login shell's PATH has, opens the sample in the editor and saves
-# downloads. Every step leaves a screenshot and accessibility dumps in the
+# downloads; and whether WebGL draws in Safari, the same WebKit. Every step leaves a screenshot and accessibility dumps in the
 # output folder, and report.txt says what happened. A step that fails is
 # noted and the rest still run; the summary at the end lists the main steps
 # that did not work, and any of them fails the job.
@@ -14,6 +14,7 @@ set -u
 
 dmg_dir=$1
 ax=$2
+here=$(cd "$(dirname "$0")" && pwd)
 out=$3
 mkdir -p "$out"
 report=$out/report.txt
@@ -161,7 +162,7 @@ if spctl --status 2>&1 | grep -q disabled; then
 fi
 run "$ax" trusted
 run dscl . -read "/Users/$USER" UserShell
-note "$(system_profiler SPDisplaysDataType 2>/dev/null | grep -E 'Resolution|UI Looks like')"
+note "$(system_profiler SPDisplaysDataType 2>/dev/null | grep -E 'Chipset Model|Metal|Resolution|UI Looks like')"
 note "codex: $(command -v codex || echo none), claude: $(command -v claude || echo none)"
 
 section "Install from the .dmg (Japanese)"
@@ -231,27 +232,6 @@ for language in "en en_US" "ja ja_JP" "zh-Hans zh_CN"; do
   sleep 1
   shot "privacy-$1" "$system_settings"
 done
-
-# Maskette.app declares no languages. If its dialog stays in English on a
-# Japanese system, does a copy that declares them get a Japanese one?
-section "Gatekeeper (ja, a copy that declares its languages)"
-copy=$HOME/maskette-l10n/Maskette.app
-mkdir -p "${copy%/*}"
-run ditto "$app" "$copy"
-mkdir -p "$copy/Contents/Resources/en.lproj" "$copy/Contents/Resources/ja.lproj" "$copy/Contents/Resources/zh-Hans.lproj"
-run /usr/libexec/PlistBuddy -c "Add :CFBundleLocalizations array" \
-  -c "Add :CFBundleLocalizations:0 string en" -c "Add :CFBundleLocalizations:1 string ja" \
-  -c "Add :CFBundleLocalizations:2 string zh-Hans" "$copy/Contents/Info.plist"
-run codesign --force --deep --sign - "$copy"
-quarantine "$copy"
-set_language ja ja_JP
-launch "$copy"
-sleep 6
-shot gatekeeper-ja-declared "$ui_agent"
-press "$ui_agent" "Done" "完了" "完成"
-launched 10
-pkill -f "$copy/Contents/MacOS/" 2>/dev/null
-rm -rf "${copy%/*}"
 
 section "Open Anyway (ja)"
 set_language ja ja_JP
@@ -351,7 +331,14 @@ press "$id" "設定" "Settings" "设置"
 run "$ax" wait "$id" 20 "チャットアシスタント" "Chat assistant" "对话助手" || failed "Settings did not open"
 sleep 2
 shot settings "$id"
-grep -h -i -E "codex|claude" "$out"/*-settings."$id".txt | head -40 | tee -a "$report"
+# Each CLI's row: its button, its name, then what the app found.
+rows=$(grep -h -A2 -E "AXRadioButton t=(Codex CLI|Claude Code CLI) " "$out"/*-settings."$id".txt | grep -v "^--$" | sed 's/^ *//')
+printf '%s\n' "$rows" | tee -a "$report"
+if [ "$(printf '%s\n' "$rows" | grep -c -E "v=(利用可能|Available|可用) @")" -ge 2 ]; then
+  note "Settings found the CLIs that only the login shell's PATH has"
+else
+  failed "Settings did not find the CLIs that only the login shell's PATH has"
+fi
 
 section "Logs"
 quit_app
@@ -363,4 +350,16 @@ note "system log: $(wc -l <"$out/system-log.txt") lines"
 for crash in "$HOME"/Library/Logs/DiagnosticReports/*askette*; do
   [ -e "$crash" ] && cp "$crash" "$out/" && note "crash report: $crash"
 done
+# The editor draws the image with WebGL. If the canvas is blank, does WebGL
+# draw at all here? Safari runs the same WebKit as the app's window.
+section "WebGL in Safari"
+page=$HOME/maskette-webgl.html
+cp "$here/webgl.html" "$page"
+run open -a Safari "$page"
+run "$ax" wait com.apple.Safari 60 "webgl: done" || note "Safari showed no result"
+sleep 1
+shot webgl com.apple.Safari
+grep -h -o -E "[tv]=(context|renderer|cleared|texture|webgl|no WebGL|shader)[^@]*" "$out"/*-webgl.com.apple.Safari.txt | sort -u | tee -a "$report"
+osascript -e 'quit app "Safari"' 2>/dev/null
+
 summary

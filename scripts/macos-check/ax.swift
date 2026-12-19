@@ -6,7 +6,7 @@
 //   ax apps                            the running apps that have windows
 //   ax dump <bundle id>                every element of the app's windows
 //   ax press <bundle id> <text>...     press the element showing one of the texts
-//   ax scroll <bundle id> <text>...    scroll that element into view
+//   ax scroll <bundle id> <text>...    scroll that element into its window
 //   ax wait <bundle id> <seconds> <text>...
 //                                      wait until an element shows one of the texts
 //
@@ -71,7 +71,8 @@ func labels(_ element: AXUIElement) -> [(String, String)] {
         .compactMap { pair in text(element, pair.1).map { (pair.0, $0) } }
 }
 
-func frame(_ element: AXUIElement) -> String? {
+/// Where the element is on the screen, top-left origin.
+func rect(_ element: AXUIElement) -> CGRect? {
     guard let position = attribute(element, kAXPositionAttribute),
           let size = attribute(element, kAXSizeAttribute),
           CFGetTypeID(position) == AXValueGetTypeID(),
@@ -81,7 +82,12 @@ func frame(_ element: AXUIElement) -> String? {
     var extent = CGSize.zero
     AXValueGetValue(position as! AXValue, .cgPoint, &origin)
     AXValueGetValue(size as! AXValue, .cgSize, &extent)
-    return "@\(Int(origin.x)),\(Int(origin.y)) \(Int(extent.width))x\(Int(extent.height))"
+    return CGRect(origin: origin, size: extent)
+}
+
+func frame(_ element: AXUIElement) -> String? {
+    guard let place = rect(element) else { return nil }
+    return "@\(Int(place.minX)),\(Int(place.minY)) \(Int(place.width))x\(Int(place.height))"
 }
 
 func oneLine(_ string: String, max: Int = 300) -> String {
@@ -191,9 +197,35 @@ case "press", "scroll":
         fail("nothing shows \(queries)")
     }
     if command == "scroll" {
-        let result = AXUIElementPerformAction(found, "AXScrollToVisible" as CFString)
-        print("scrolled to \(describe(found)): \(result.rawValue)")
-        exit(result == .success ? 0 : 1)
+        _ = AXUIElementPerformAction(found, "AXScrollToVisible" as CFString)
+        usleep(300_000)
+        // System Settings answers AXScrollToVisible without scrolling: turn
+        // the mouse wheel over the element's window until it is inside.
+        guard let window = element(attribute(found, kAXWindowAttribute)), let area = rect(window) else {
+            fail("\(describe(found)) is in no window")
+        }
+        var flip: Int32 = 1
+        var last = rect(found)?.midY ?? 0
+        for _ in 0..<80 {
+            guard let place = rect(found) else { break }
+            let below = place.maxY > area.maxY - 8
+            if !below && place.minY >= area.minY + 52 { break }
+            let wanted: Int32 = (below ? -5 : 5) * flip
+            let point = CGPoint(x: min(max(place.midX, area.minX + 10), area.maxX - 10), y: area.midY)
+            CGWarpMouseCursorPosition(point)
+            CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: wanted, wheel2: 0, wheel3: 0)?
+                .post(tap: .cghidEventTap)
+            usleep(120_000)
+            // Natural scrolling may turn the wheel the other way.
+            let now = rect(found)?.midY ?? last
+            if below ? (now > last) : (now < last) { flip = -flip }
+            last = now
+        }
+        guard let place = rect(found), place.maxY <= area.maxY - 8, place.minY >= area.minY + 52 else {
+            fail("could not scroll \(describe(found)) into its window \(frame(window) ?? "")")
+        }
+        print("scrolled to \(describe(found))")
+        exit(0)
     }
     var hops = 0
     while !pressable(found), hops < 8, let parent = element(attribute(found, kAXParentAttribute)) {
