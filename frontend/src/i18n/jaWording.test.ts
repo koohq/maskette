@@ -76,7 +76,8 @@ describe("Japanese wording", () => {
 
   it("puts a space between Japanese and Latin letters or digits", () => {
     const found = japaneseTexts().flatMap(([where, text]) => {
-      const hits = text.match(UNSPACED);
+      // Except Apple's own name for its chips, written as Apple writes it in Japanese.
+      const hits = text.replaceAll("Appleシリコン", "").match(UNSPACED);
       return hits ? [`${where}: ${hits.join(" ")}: ${text}`] : [];
     });
     expect(found).toEqual([]);

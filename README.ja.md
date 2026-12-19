@@ -12,7 +12,7 @@ Maskette は、キャラクターのイラストから着ぐるみマスクの�
 
 - 次のいずれかの OS
   - Windows 10 / 11（64 ビット）
-  - macOS（Apple シリコンを搭載した Mac）
+  - macOS（Appleシリコンを搭載した Mac）
   - Linux（x64 の Ubuntu 22.04 以降・Debian 12 以降と、これらを基にしたディストリビューション）
 - AI を使うための次のどちらか（詳しくは「AI の設定」）
   - AI サービスの API キー（OpenRouter など）
