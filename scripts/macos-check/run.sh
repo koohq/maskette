@@ -131,7 +131,8 @@ note "dmg: $dmg"
 quarantine "$dmg"
 set_language ja ja_JP
 run open "$dmg"
-# A .dmg built with a license file asks to accept it before it mounts.
+# The .dmg should mount without asking to accept a license. An older one
+# asked to accept the GPL; accept it so the rest can still be tried.
 asked=no
 for _ in $(seq 60); do
   [ -d "$volume/Maskette.app" ] && break
@@ -144,6 +145,7 @@ for _ in $(seq 60); do
   sleep 1
 done
 note "license agreement shown: $asked"
+[ "$asked" = no ] || failed "the .dmg asked to accept the license"
 sleep 4
 shot dmg-window com.apple.finder
 if [ ! -d "$volume/Maskette.app" ]; then
@@ -155,6 +157,11 @@ run ditto "$volume/Maskette.app" "$app"
 if [ ! -d "$app" ]; then
   failed "the app could not be installed; nothing else can be tried"
   summary
+fi
+if [ -f "$app/Contents/Resources/LICENSE" ]; then
+  note "the GPL text is in the app: $(head -1 "$app/Contents/Resources/LICENSE")"
+else
+  failed "the GPL text is not in the app"
 fi
 run xattr -l "$app"
 if ! xattr -p com.apple.quarantine "$app" >/dev/null 2>&1; then
