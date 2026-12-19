@@ -371,4 +371,33 @@ shot webgl com.apple.Safari
 grep -h -o -E "[tv]=(context|webgl)[^@]*" "$out"/*-webgl.com.apple.Safari.txt | sort -u | tee -a "$report"
 osascript -e 'quit app "Safari"' 2>/dev/null
 
+# Safari's screenshots show its pages all white. A plain WKWebView, as Tauri
+# gives the app, shows the same page where a screenshot can see whether each
+# canvas reaches the screen.
+section "WebGL in a plain WKWebView"
+viewer=$HOME/WebViewCheck.app
+viewer_id=app.maskette.webviewcheck
+mkdir -p "$viewer/Contents/MacOS"
+cat >"$viewer/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>$viewer_id</string>
+  <key>CFBundleExecutable</key><string>WebViewCheck</string>
+  <key>CFBundleName</key><string>WebViewCheck</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>NSPrincipalClass</key><string>NSApplication</string>
+</dict></plist>
+PLIST
+if run swiftc -O -o "$viewer/Contents/MacOS/WebViewCheck" "$here/webview.swift"; then
+  run open "$viewer" --args "$page"
+  run "$ax" wait "$viewer_id" 60 "webgl: done" || note "the web view showed no result"
+  sleep 2
+  shot webview "$viewer_id"
+  grep -h -o -E "[tv]=(context|webgl)[^@]*" "$out"/*-webview."$viewer_id".txt | sort -u | tee -a "$report"
+  pkill -f "$viewer/Contents/MacOS/" 2>/dev/null
+else
+  note "the web view could not be built"
+fi
+
 summary

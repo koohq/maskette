@@ -10,7 +10,11 @@
 <meta charset="utf-8">
 <title>webgl: running</title>
 <body style="margin: 0; background: #fff; font: 14px -apple-system, sans-serif">
+<!-- In a screenshot: WebGL ends blue on the left and green on the right;
+     the 2D canvas is magenta; the red bar is plain HTML. -->
 <canvas id="canvas" width="256" height="256" style="border: 1px solid #888"></canvas>
+<canvas id="flat" width="128" height="128" style="border: 1px solid #888"></canvas>
+<div style="width: 390px; height: 24px; background: #f00"></div>
 <pre id="result"></pre>
 <script>
 // Every step is guarded and shows at once in the title and the page, so a
@@ -71,6 +75,15 @@ if (gl) {
     return [/^255,12[78],0,255$/.test(read), `read back ${read} (want 255,128,0,255)`];
   });
 }
+
+// Painted only, for the screenshot: reading a 2D canvas back is tried next.
+step("2D canvas painted", () => {
+  const context = document.getElementById("flat").getContext("2d");
+  if (!context) return [false, "no 2D context"];
+  context.fillStyle = "#ff00ff";
+  context.fillRect(0, 0, 128, 128);
+  return [true, "filled magenta"];
+});
 
 // The face detector and the eye correction draw the image on a 2D canvas.
 step("2D canvas", () => {
