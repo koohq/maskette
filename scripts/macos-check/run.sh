@@ -1,0 +1,253 @@
+#!/bin/bash
+# Installs Maskette from its .dmg on a GitHub macOS runner the way a user
+# would, and drives it through the accessibility API (ax.swift): what
+# Gatekeeper shows for the ad-hoc signed app in English, Japanese and
+# Chinese; whether the window reaches the backend, finds CLIs that only the
+# login shell's PATH has, opens the sample in the editor and saves
+# downloads. Every step leaves a screenshot and accessibility dumps in the
+# output folder, and report.txt says what happened. A step that fails is
+# noted and the rest still run.
+#
+# Usage: run.sh <folder with the .dmg> <ax tool> <output folder>
+set -u
+
+dmg_dir=$1
+ax=$2
+out=$3
+mkdir -p "$out"
+report=$out/report.txt
+: >"$report"
+
+app=/Applications/Maskette.app
+volume=/Volumes/Maskette
+id=app.maskette
+ui_agent=com.apple.coreservices.uiagent
+system_settings=com.apple.systempreferences
+security_agent=com.apple.SecurityAgent
+local_auth=com.apple.LocalAuthentication.UIAgent
+notifications=com.apple.UserNotificationCenter
+privacy_pane=x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension
+data="$HOME/Library/Application Support/$id"
+
+note() { printf '%s\n' "$*" | tee -a "$report"; }
+section() {
+  note ""
+  note "== $*"
+}
+# Runs a command, noting it and its output.
+run() {
+  note "\$ $*"
+  "$@" 2>&1 | tee -a "$report"
+  return "${PIPESTATUS[0]}"
+}
+press() { run "$ax" press "$@"; }
+
+shots=0
+# A screenshot, the apps that have windows, and a dump of each app named.
+shot() {
+  local name bundle
+  shots=$((shots + 1))
+  name=$(printf '%02d-%s' "$shots" "$1")
+  shift
+  screencapture -x "$out/$name.png" || note "screencapture failed"
+  "$ax" apps >"$out/$name.apps.txt" 2>&1
+  for bundle in "$@"; do
+    "$ax" dump "$bundle" >"$out/$name.$bundle.txt" 2>&1
+  done
+  note "-> $name"
+}
+
+# The language of the apps started from now on, and of the agents that
+# show Gatekeeper's dialogs and the Finder.
+set_language() {
+  defaults write -g AppleLanguages -array "$1"
+  defaults write -g AppleLocale "$2"
+  killall CoreServicesUIAgent "System Settings" Finder 2>/dev/null
+  sleep 3
+}
+
+app_pid() { pgrep -f "$app/Contents/MacOS/" | head -1; }
+quit_app() {
+  local pid
+  pid=$(app_pid)
+  if [ -n "$pid" ]; then
+    kill "$pid"
+    sleep 3
+  fi
+}
+
+sample="サンプル：猫耳の女の子"
+# Back to the project list, starting the app again if a download took the
+# window away from Maskette's own page.
+to_list() {
+  if "$ax" wait "$id" 5 "$sample" >/dev/null 2>&1; then return 0; fi
+  press "$id" "全てのプロジェクト" "All projects" "所有项目"
+  if "$ax" wait "$id" 10 "$sample" >/dev/null 2>&1; then return 0; fi
+  note "the window shows no project list; starting the app again"
+  quit_app
+  run open "$app"
+  run "$ax" wait "$id" 60 "$sample"
+}
+
+# As a browser marks what it downloads.
+quarantine() {
+  run xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$1"
+}
+
+section "Runner"
+run sw_vers
+run uname -m
+run spctl --status
+if spctl --status 2>&1 | grep -q disabled; then
+  run sudo spctl --master-enable
+  run spctl --status
+fi
+run "$ax" trusted
+run dscl . -read "/Users/$USER" UserShell
+note "$(system_profiler SPDisplaysDataType 2>/dev/null | grep -E 'Resolution|UI Looks like')"
+note "codex: $(command -v codex || echo none), claude: $(command -v claude || echo none)"
+
+section "Install from the .dmg (Japanese)"
+dmg=$(ls "$dmg_dir"/*.dmg | head -1)
+note "dmg: $dmg"
+quarantine "$dmg"
+set_language ja ja_JP
+run open "$dmg"
+for _ in $(seq 60); do
+  [ -d "$volume/Maskette.app" ] && break
+  sleep 1
+done
+sleep 4
+shot dmg-window com.apple.finder
+if [ ! -d "$volume/Maskette.app" ]; then
+  note "the .dmg did not open; attaching it"
+  run hdiutil attach -nobrowse "$dmg"
+fi
+run ditto "$volume/Maskette.app" "$app"
+run xattr -l "$app"
+if ! xattr -p com.apple.quarantine "$app" >/dev/null 2>&1; then
+  note "the copy is not quarantined; marking it as a download would be"
+  quarantine "$app"
+fi
+run hdiutil detach "$volume" || run hdiutil detach -force "$volume"
+
+section "Gatekeeper"
+run spctl --assess --type execute -vvv "$app"
+run codesign -dvv "$app"
+for language in "en en_US" "ja ja_JP" "zh-Hans zh_CN"; do
+  set -- $language
+  section "Gatekeeper ($1)"
+  set_language "$1" "$2"
+  run open "$app"
+  sleep 6
+  shot "gatekeeper-$1" "$ui_agent"
+  press "$ui_agent" "Done" "完了" "完成"
+  sleep 2
+  if [ -n "$(app_pid)" ]; then
+    note "the app started: Gatekeeper did not stop it"
+    quit_app
+  fi
+  run open "$privacy_pane"
+  sleep 6
+  run "$ax" scroll "$system_settings" "Open Anyway" "このまま開く" "仍要打开"
+  sleep 1
+  shot "privacy-$1" "$system_settings"
+done
+
+section "Open Anyway (ja)"
+set_language ja ja_JP
+run open "$privacy_pane"
+sleep 6
+run "$ax" scroll "$system_settings" "このまま開く"
+press "$system_settings" "このまま開く"
+sleep 4
+shot open-anyway-1 "$system_settings" "$ui_agent" "$security_agent" "$local_auth"
+press "$ui_agent" "このまま開く"
+sleep 4
+shot open-anyway-2 "$system_settings" "$ui_agent" "$security_agent" "$local_auth"
+# No password is given: the rest runs as if it had been.
+press "$security_agent" "キャンセル"
+press "$local_auth" "キャンセル"
+press "$ui_agent" "キャンセル" "完了"
+killall "System Settings" 2>/dev/null
+
+section "Launch (ja)"
+quit_app
+rm -rf "$data" "$HOME/Library/WebKit/$id" "$HOME/Library/Caches/$id"
+run xattr -dr com.apple.quarantine "$app"
+# CLIs that only the login shell's PATH has, as with Homebrew or npm.
+fake=$HOME/maskette-check-cli
+mkdir -p "$fake"
+for name in codex claude; do
+  printf '#!/bin/sh\necho "fake %s: $*"\necho "PATH=$PATH"\nexit 3\n' "$name" >"$fake/$name"
+  chmod +x "$fake/$name"
+done
+for rc in .zshrc .zprofile .bash_profile .bashrc; do
+  printf '\nexport PATH="%s:$PATH"\n' "$fake" >>"$HOME/$rc"
+done
+set_language ja ja_JP
+started=$SECONDS
+run open "$app"
+run "$ax" wait "$id" 90 "$sample" "Sample: cat-eared girl" "示例：猫耳女孩"
+note "the list showed after $((SECONDS - started)) s"
+sleep 3
+shot home "$id"
+pid=$(app_pid)
+note "app pid: ${pid:-none}"
+if [ -n "$pid" ]; then
+  ps -wwE -o command= -p "$pid" | tr ' ' '\n' | grep -E '^(PATH|SHELL|LANG|HOME)=' | tee -a "$report"
+fi
+
+section "Export the sample (.maskette)"
+press "$id" "プロジェクトの操作" "Project actions" "项目操作"
+sleep 1
+press "$id" "エクスポート（.maskette）" ".maskette"
+sleep 6
+shot export "$id" "$notifications"
+press "$notifications" "許可" "Allow" "OK"
+sleep 3
+run ls -la "$HOME/Downloads"
+
+section "Open the sample in the editor"
+to_list
+press "$id" "$sample"
+run "$ax" wait "$id" 30 "front-1"
+sleep 2
+shot workspace "$id"
+started=$SECONDS
+press "$id" "front-1"
+run "$ax" wait "$id" 120 "キーポイント認識済み" "Landmarks ready" "关键点已识别"
+note "landmarks after $((SECONDS - started)) s"
+sleep 2
+shot editor "$id"
+
+section "Download the version"
+press "$id" "ダウンロード" "Download" "下载"
+sleep 6
+shot download "$id" "$notifications"
+press "$notifications" "許可" "Allow" "OK"
+sleep 3
+run ls -la "$HOME/Downloads"
+
+section "Settings"
+if ! "$ax" wait "$id" 5 "front-1" >/dev/null 2>&1; then
+  note "the window left the project after the download"
+  to_list
+fi
+press "$id" "設定" "Settings" "设置"
+run "$ax" wait "$id" 20 "チャットアシスタント" "Chat assistant" "对话助手"
+sleep 2
+shot settings "$id"
+grep -h -i -E "codex|claude" "$out"/*-settings."$id".txt | head -40 | tee -a "$report"
+
+section "Logs"
+quit_app
+run ls -la "$data"
+log show --last 30m --style compact \
+  --predicate 'process == "maskette" || (process BEGINSWITH "com.apple.WebKit" && (messageType == error || messageType == fault))' \
+  >"$out/system-log.txt" 2>&1
+note "system log: $(wc -l <"$out/system-log.txt") lines"
+for crash in "$HOME"/Library/Logs/DiagnosticReports/*askette*; do
+  [ -e "$crash" ] && cp "$crash" "$out/" && note "crash report: $crash"
+done
+note "done"

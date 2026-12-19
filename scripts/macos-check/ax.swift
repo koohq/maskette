@@ -1,0 +1,224 @@
+// Reads and presses what an app shows, through the macOS accessibility API,
+// for scripts/macos-check/run.sh on a GitHub macOS runner (whose image grants
+// the runner accessibility and screen capture).
+//
+//   ax trusted                         whether this process may use the API
+//   ax apps                            the running apps that have windows
+//   ax dump <bundle id>                every element of the app's windows
+//   ax press <bundle id> <text>...     press the element showing one of the texts
+//   ax scroll <bundle id> <text>...    scroll that element into view
+//   ax wait <bundle id> <seconds> <text>...
+//                                      wait until an element shows one of the texts
+//
+// An element "shows" a text when its title, description, value or help is
+// that text; failing that, when one of them contains it. Pressing a text
+// that is not pressable presses its nearest pressable ancestor, as a click
+// on a label inside a button would.
+
+import AppKit
+import ApplicationServices
+
+func fail(_ message: String) -> Never {
+    FileHandle.standardError.write(Data((message + "\n").utf8))
+    exit(1)
+}
+
+func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+    var value: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else {
+        return nil
+    }
+    return value
+}
+
+func text(_ element: AXUIElement, _ name: String) -> String? {
+    guard let value = attribute(element, name) else { return nil }
+    if let string = value as? String {
+        return string.isEmpty ? nil : string
+    }
+    if let number = value as? NSNumber {
+        return number.stringValue
+    }
+    return nil
+}
+
+func element(_ value: CFTypeRef?) -> AXUIElement? {
+    guard let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+    return (value as! AXUIElement)
+}
+
+func children(_ parent: AXUIElement) -> [AXUIElement] {
+    (attribute(parent, kAXChildrenAttribute) as? [AXUIElement]) ?? []
+}
+
+func actions(_ element: AXUIElement) -> [String] {
+    var names: CFArray?
+    guard AXUIElementCopyActionNames(element, &names) == .success, let list = names as? [String] else {
+        return []
+    }
+    return list
+}
+
+func role(_ element: AXUIElement) -> String {
+    let name = text(element, kAXRoleAttribute) ?? "?"
+    guard let subrole = text(element, kAXSubroleAttribute) else { return name }
+    return "\(name)/\(subrole)"
+}
+
+/// What the element shows, labelled as in the dump.
+func labels(_ element: AXUIElement) -> [(String, String)] {
+    [("t", kAXTitleAttribute), ("d", kAXDescriptionAttribute), ("v", kAXValueAttribute), ("h", kAXHelpAttribute)]
+        .compactMap { pair in text(element, pair.1).map { (pair.0, $0) } }
+}
+
+func frame(_ element: AXUIElement) -> String? {
+    guard let position = attribute(element, kAXPositionAttribute),
+          let size = attribute(element, kAXSizeAttribute),
+          CFGetTypeID(position) == AXValueGetTypeID(),
+          CFGetTypeID(size) == AXValueGetTypeID()
+    else { return nil }
+    var origin = CGPoint.zero
+    var extent = CGSize.zero
+    AXValueGetValue(position as! AXValue, .cgPoint, &origin)
+    AXValueGetValue(size as! AXValue, .cgSize, &extent)
+    return "@\(Int(origin.x)),\(Int(origin.y)) \(Int(extent.width))x\(Int(extent.height))"
+}
+
+func oneLine(_ string: String, max: Int = 300) -> String {
+    let flat = string.replacingOccurrences(of: "\n", with: "⏎")
+    return flat.count > max ? String(flat.prefix(max)) + "…" : flat
+}
+
+func app(_ bundleID: String) -> AXUIElement? {
+    guard let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first else {
+        return nil
+    }
+    let element = AXUIElementCreateApplication(running.processIdentifier)
+    AXUIElementSetMessagingTimeout(element, 5)
+    return element
+}
+
+/// The app's windows, or its other children (but the menu bar) when it
+/// reports no windows.
+func roots(_ app: AXUIElement) -> [AXUIElement] {
+    let windows = (attribute(app, kAXWindowsAttribute) as? [AXUIElement]) ?? []
+    if !windows.isEmpty { return windows }
+    return children(app).filter { text($0, kAXRoleAttribute) != "AXMenuBar" }
+}
+
+/// Visits elements depth first; `visit` returns false to stop.
+func walk(_ roots: [AXUIElement], visit: (AXUIElement, Int) -> Bool) {
+    var stack = roots.reversed().map { ($0, 0) }
+    var seen = 0
+    while let item = stack.popLast() {
+        let (current, depth) = item
+        seen += 1
+        if seen > 40_000 || !visit(current, depth) { return }
+        if depth < 80 {
+            stack.append(contentsOf: children(current).reversed().map { ($0, depth + 1) })
+        }
+    }
+}
+
+func pressable(_ element: AXUIElement) -> Bool {
+    actions(element).contains(kAXPressAction)
+}
+
+/// The element showing one of the texts: an exact match before a partial
+/// one, and a pressable element before one that is not, when `preferPressable`.
+func find(_ app: AXUIElement, _ queries: [String], preferPressable: Bool) -> AXUIElement? {
+    var exact: [AXUIElement] = []
+    var partial: [AXUIElement] = []
+    walk(roots(app)) { current, _ in
+        let shown = labels(current).map { $0.1.trimmingCharacters(in: .whitespacesAndNewlines) }
+        if shown.contains(where: { queries.contains($0) }) {
+            exact.append(current)
+        } else if shown.contains(where: { value in queries.contains { value.contains($0) } }) {
+            partial.append(current)
+        }
+        return true
+    }
+    for group in [exact, partial] where !group.isEmpty {
+        if preferPressable, let first = group.first(where: pressable) { return first }
+        return group[0]
+    }
+    return nil
+}
+
+func describe(_ element: AXUIElement) -> String {
+    let shown = labels(element).map { "\($0.0)=\(oneLine($0.1, max: 120))" }.joined(separator: " ")
+    return "\(role(element)) \(shown) \(frame(element) ?? "")"
+}
+
+let arguments = Array(CommandLine.arguments.dropFirst())
+guard let command = arguments.first else { fail("usage: ax trusted | apps | dump | press | scroll | wait") }
+
+switch command {
+case "trusted":
+    let trusted = AXIsProcessTrusted()
+    print("accessibility trusted: \(trusted)")
+    exit(trusted ? 0 : 1)
+
+case "apps":
+    // To find which process shows a dialog that no dump caught.
+    for running in NSWorkspace.shared.runningApplications {
+        let element = AXUIElementCreateApplication(running.processIdentifier)
+        AXUIElementSetMessagingTimeout(element, 2)
+        let windows = (attribute(element, kAXWindowsAttribute) as? [AXUIElement]) ?? []
+        guard !windows.isEmpty else { continue }
+        let titles = windows.map { oneLine(text($0, kAXTitleAttribute) ?? "", max: 60) }
+        print("\(running.bundleIdentifier ?? "?") pid=\(running.processIdentifier) \(running.localizedName ?? "") windows=\(titles)")
+    }
+
+case "dump":
+    guard arguments.count == 2 else { fail("usage: ax dump <bundle id>") }
+    guard let target = app(arguments[1]) else {
+        print("(\(arguments[1]) is not running)")
+        exit(0)
+    }
+    walk(roots(target)) { current, depth in
+        let shown = labels(current).map { "\($0.0)=\(oneLine($0.1))" }.joined(separator: " ")
+        let press = pressable(current) ? " [press]" : ""
+        print(String(repeating: "  ", count: depth) + "\(role(current)) \(shown) \(frame(current) ?? "")\(press)")
+        return true
+    }
+
+case "press", "scroll":
+    guard arguments.count >= 3 else { fail("usage: ax \(command) <bundle id> <text>...") }
+    guard let target = app(arguments[1]) else { fail("\(arguments[1]) is not running") }
+    let queries = Array(arguments.dropFirst(2))
+    guard var found = find(target, queries, preferPressable: command == "press") else {
+        fail("nothing shows \(queries)")
+    }
+    if command == "scroll" {
+        let result = AXUIElementPerformAction(found, "AXScrollToVisible" as CFString)
+        print("scrolled to \(describe(found)): \(result.rawValue)")
+        exit(result == .success ? 0 : 1)
+    }
+    var hops = 0
+    while !pressable(found), hops < 8, let parent = element(attribute(found, kAXParentAttribute)) {
+        found = parent
+        hops += 1
+    }
+    let result = AXUIElementPerformAction(found, kAXPressAction as CFString)
+    print("pressed \(describe(found)): \(result.rawValue)")
+    exit(result == .success ? 0 : 1)
+
+case "wait":
+    guard arguments.count >= 4, let seconds = Double(arguments[2]) else {
+        fail("usage: ax wait <bundle id> <seconds> <text>...")
+    }
+    let queries = Array(arguments.dropFirst(3))
+    let deadline = Date().addingTimeInterval(seconds)
+    while Date() < deadline {
+        if let target = app(arguments[1]), let found = find(target, queries, preferPressable: false) {
+            print("found \(describe(found))")
+            exit(0)
+        }
+        Thread.sleep(forTimeInterval: 1)
+    }
+    fail("no element showed \(queries) within \(Int(seconds)) s")
+
+default:
+    fail("unknown command \(command)")
+}
