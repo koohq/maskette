@@ -85,6 +85,19 @@ jobs:
           if-no-files-found: error
 
       # After the upload, so a failure here still leaves the files to look at.
+      # The GPL text goes inside the app and the .deb. The .dmg must mount
+      # without asking to accept it: hdiutil cancels when stdin is empty.
+      - name: Check where the license goes
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            dpkg-deb -x release/*.deb "$RUNNER_TEMP/deb"
+            head -1 "$RUNNER_TEMP/deb/usr/share/doc/maskette/copyright"
+          else
+            head -1 src-tauri/target/release/bundle/macos/Maskette.app/Contents/Resources/LICENSE
+            hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" release/*.dmg < /dev/null
+            hdiutil detach "$RUNNER_TEMP/dmg"
+          fi
+
       - name: Check the ad-hoc signature
         if: runner.os == 'macOS'
         run: |
