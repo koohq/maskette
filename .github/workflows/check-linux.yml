@@ -1,0 +1,86 @@
+name: Check the Linux package
+
+# Installs the .deb from a Bundle (macOS, Linux) run in fresh containers of
+# the distributions the README names, with nothing else installed, the way the
+# README says: whether apt resolves its dependencies, whether every library
+# the app and WebKit's processes link is there, and whether the app starts and
+# its window reaches the backend. A report and the packages apt added are kept
+# as each run's artifact. Run it from the Actions tab.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: ID of the Bundle (macOS, Linux) run to take the .deb from; empty for the latest successful one on main
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check (${{ matrix.image }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: ubuntu:22.04
+            name: ubuntu-22.04
+          - image: ubuntu:24.04
+            name: ubuntu-24.04
+          - image: ubuntu:26.04
+            name: ubuntu-26.04
+          - image: debian:12
+            name: debian-12
+          - image: debian:13
+            name: debian-13
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the .deb
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run }}
+        run: |
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID=$(gh run list -R "$GITHUB_REPOSITORY" -w bundle-other-os.yml -b main -s success -L 1 \
+              --json databaseId -q '.[0].databaseId')
+          fi
+          echo "Bundle run: $RUN_ID"
+          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n maskette-linux-x64 -D "$RUNNER_TEMP/release"
+          mkdir -p "$RUNNER_TEMP/deb"
+          find "$RUNNER_TEMP/release" -name '*.deb' -exec cp {} "$RUNNER_TEMP/deb/" \;
+          ls -l "$RUNNER_TEMP/deb"
+
+      # WebKit runs its web process in a bubblewrap sandbox, which makes user
+      # namespaces. A desktop allows that; this host's AppArmor and Docker's
+      # defaults do not, so loosen both for the throwaway container.
+      - name: Allow user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
+      - name: Try the package
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/check"
+          docker run --rm --privileged --shm-size=512m \
+            -v "$RUNNER_TEMP/deb:/deb:ro" \
+            -v "$GITHUB_WORKSPACE/scripts/linux-check:/check:ro" \
+            -v "$RUNNER_TEMP/check:/out" \
+            "$IMAGE" bash /check/run.sh /deb /out
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: maskette-linux-check-${{ matrix.name }}
+          path: ${{ runner.temp }}/check/
+          retention-days: 30
