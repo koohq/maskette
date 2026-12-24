@@ -148,4 +148,4 @@ VSK 又基于 SeaRabbit / 海兔（icyqwq）的 [KigCraft](https://github.com/ic
 详见 [LICENSE](LICENSE)。
 
 Maskette 还包含他人制作的软件和数据，按照各自的许可证（MIT、Apache-2.0 等）使用。
-列表可在应用的“设置”→“关于本应用”→“第三方许可证”中查看，每个 Release 也按系统附有 `third-party-notices-windows.txt`、`third-party-notices-macos.txt` 和 `third-party-notices-linux.txt`。
+列表可在应用的“设置”→“关于本应用”→“第三方许可证”中查看。
