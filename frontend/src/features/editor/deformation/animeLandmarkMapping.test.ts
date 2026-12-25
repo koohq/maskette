@@ -5,6 +5,7 @@ import {
   expandFaceBox,
   eyeOpenness,
   faceAxisConfidences,
+  faceLean,
   mapAnimePointsToManualLandmarks,
   normalizeAnimeDetailPoints,
   refitFaceBox,
@@ -305,6 +306,86 @@ describe("face axis confidences", () => {
     expect(confidences.jaw).toBe(0.5);
     expect(confidences.mouth).toBeCloseTo(0.9, 4);
     expect(faceAxisConfidences([])).toEqual({ chin: 0, jaw: 0, mouth: 0 });
+  });
+});
+
+describe("face lean", () => {
+  /** A detection from its eye (11-22), nose (23) and mouth (24-27) points, in image pixels. */
+  function face(eyesNoseMouth: Array<[number, number]>, score = 1): DetectedPoint[] {
+    const outline = Array.from({ length: 11 }, () => ({ score: 1, x: 0, y: 0 }));
+    return [...outline, ...eyesNoseMouth.map(([x, y]) => ({ score, x, y }))];
+  }
+
+  // Found on a generated design whose head is tilted.
+  const tilted: Array<[number, number]> = [
+    ...([
+      [250, 439],
+      [285, 419],
+      [336, 429],
+      [281, 463],
+      [305, 463],
+      [329, 453],
+    ] as Array<[number, number]>),
+    ...([
+      [433, 408],
+      [477, 384],
+      [519, 391],
+      [453, 429],
+      [477, 429],
+      [498, 426],
+    ] as Array<[number, number]>),
+    ...([
+      [388, 494],
+      [374, 546],
+      [405, 549],
+      [439, 536],
+      [405, 549],
+    ] as Array<[number, number]>),
+  ];
+  // Found on a generated front view whose right eye was moved down by hand.
+  const uneven: Array<[number, number]> = [
+    ...([
+      [276, 499],
+      [308, 474],
+      [352, 489],
+      [292, 530],
+      [317, 534],
+      [342, 527],
+    ] as Array<[number, number]>),
+    ...([
+      [456, 524],
+      [506, 505],
+      [538, 530],
+      [462, 556],
+      [494, 565],
+      [522, 565],
+    ] as Array<[number, number]>),
+    ...([
+      [408, 568],
+      [364, 615],
+      [402, 622],
+      [440, 615],
+      [402, 622],
+    ] as Array<[number, number]>),
+  ];
+
+  it("leans every line the same way on a tilted head", () => {
+    const lean = faceLean(face(tilted));
+    expect(lean?.eyes).toBeCloseTo(-10.7, 0);
+    expect(lean?.mouth).toBeCloseTo(-8.7, 0);
+    expect(lean?.axis).toBeCloseTo(-10.7, 0);
+  });
+
+  it("leans the eye line alone when one eye sits lower on an upright face", () => {
+    const lean = faceLean(face(uneven));
+    expect(lean?.eyes).toBeCloseTo(9.8, 0);
+    expect(lean?.mouth).toBe(0);
+    expect(Math.abs(lean?.axis ?? 90)).toBeLessThan(3);
+  });
+
+  it("says nothing about a face it did not find", () => {
+    expect(faceLean(face(tilted, 0.1))).toBeNull();
+    expect(faceLean([])).toBeNull();
   });
 });
 

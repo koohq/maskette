@@ -5,7 +5,12 @@
 import type { TFunction } from "i18next";
 import { isTurnaroundRole } from "../agent/agentApi";
 import { detectAnimeLandmarks } from "../editor/deformation/animeLandmarkDetector";
-import { eyeLandmarkConfidences, eyeOpenness, faceAxisConfidences } from "../editor/deformation/animeLandmarkMapping";
+import {
+  eyeLandmarkConfidences,
+  eyeOpenness,
+  faceAxisConfidences,
+  faceLean,
+} from "../editor/deformation/animeLandmarkMapping";
 import {
   analyzeEyeSymmetry,
   createSizedCanvas,
@@ -48,8 +53,8 @@ export type EyeSymmetryCorrection = {
 /**
  * Measures the generated image's eye pair and, when it is uneven, returns the pixels of a corrected copy whose eyes are
  * one mirrored pair. Returns null whenever there is nothing to fix, the eyes cannot be located confidently enough to
- * rewrite pixels (a wrong correction is worse than the asymmetry), or the two eyes are meant to differ: a wink, or two
- * iris colours.
+ * rewrite pixels (a wrong correction is worse than the asymmetry), or the two eyes are meant to differ: a wink, a
+ * tilted head, or two iris colours.
  *
  * The correction is deterministic and costs no image generation.
  */
@@ -80,6 +85,7 @@ export async function correctEyeSymmetry(options: {
     eyeLandmarkConfidences(points),
     eyeOpenness(points),
     faceAxisConfidences(points),
+    faceLean(points),
   );
   if (!plan) return null;
   if (eyesHaveDifferentColours(image, detection.controls, { height, width }, createCanvas)) return null;

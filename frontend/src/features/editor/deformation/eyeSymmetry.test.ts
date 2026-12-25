@@ -6,6 +6,7 @@ import {
   eyeSymmetryThresholds,
   irisColour,
   irisColoursDiffer,
+  isHeadTilted,
   isOneEyeClosed,
 } from "./eyeSymmetry";
 import { createDefaultLandmarks, type EyeRegion, type ManualLandmarks } from "./landmarks";
@@ -246,6 +247,32 @@ describe("eye symmetry plan", () => {
     expect(analyzeEyeSymmetry(landmarks, undefined, wink)).toBeNull();
     // The same uneven pair with both eyes open is corrected.
     expect(analyzeEyeSymmetry(landmarks, undefined, { left: 0.79, right: 0.72 })).not.toBeNull();
+  });
+
+  it("keeps a tilted head: its eyes are level with the rest of the face", () => {
+    const landmarks = symmetricLandmarks({ leftEye: { x: 0.42, y: 0.44 }, rightEye: { x: 0.58, y: 0.42 } });
+    const analyze = (lean: { eyes: number; mouth: number; axis: number } | null) =>
+      analyzeEyeSymmetry(landmarks, undefined, undefined, undefined, lean);
+
+    // The most and the least tilted of the generated faces measured.
+    expect(analyze({ eyes: -10.7, mouth: -8.7, axis: -10.7 })).toBeNull();
+    expect(analyze({ eyes: -4.7, mouth: -3.2, axis: -2.3 })).toBeNull();
+    // One eye out of line on an upright face, a crooked smile included, is still corrected.
+    expect(analyze({ eyes: -9.8, mouth: 0, axis: -2 })).not.toBeNull();
+    expect(analyze({ eyes: -9.8, mouth: -8, axis: -1 })).not.toBeNull();
+    // So is a pair that leans against the rest of the face, or one whose mouth was not found.
+    expect(analyze({ eyes: -9.8, mouth: 8, axis: 8 })).not.toBeNull();
+    expect(analyze(null)).not.toBeNull();
+  });
+
+  it("still centres a level pair on a face that leans", () => {
+    const offCentre = symmetricLandmarks({ leftEye: { x: 0.46, y: 0.42 }, rightEye: { x: 0.62, y: 0.42 } });
+
+    expect(analyzeEyeSymmetry(offCentre, undefined, undefined, undefined, { eyes: 0.5, mouth: 3, axis: 9 })).toEqual(
+      analyzeEyeSymmetry(offCentre),
+    );
+    expect(analyzeEyeSymmetry(offCentre)?.centreOffset).toBeCloseTo(0.04, 2);
+    expect(isHeadTilted({ eyes: 0, mouth: 0, axis: 0 })).toBe(false);
   });
 
   it("leaves a level, centred pair alone however different the eye regions read", () => {

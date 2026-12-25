@@ -1,6 +1,6 @@
 // The eye-symmetry correction: measure a generated face's eye pair and, when it is uneven, rebuild it as one mirrored
 // pair from the better eye's own pixels. Ported from VSK (`eyeSymmetry.ts`, GPL-3.0-or-later); the guards that leave a
-// wink and two different iris colours alone are Maskette's.
+// wink, a tilted head and two different iris colours alone are Maskette's.
 
 import { minTrustedScore } from "./animeLandmarkMapping";
 import type { EyeRegion, LandmarkPoint, ManualLandmarks } from "./landmarks";
@@ -65,6 +65,13 @@ export const eyeSymmetryThresholds = {
    * open eyes read 0.7-0.8 and a drawn closed eye 0.19.
    */
   closedEyeShare: 0.45,
+  /**
+   * When the mouth and the eyes-to-mouth axis both lean at least this share as far as the eye line, and the same way,
+   * the whole head is tilted: its eyes are level with the rest of the face, and levelling them alone leaves the nose
+   * and the mouth crooked. Measured on 12 tilted faces, the lesser of the two leaned 0.51 or more of the eye line; with
+   * one eye moved by hand on an upright face, 0.
+   */
+  tiltedHeadShare: 0.35,
   /** Patch size around the master eye's detected region: enough to cover the lashes and the lid edge. */
   patchScale: 1.35,
   /** The patch never reaches past this share of the distance to the centreline, so the two patches cannot overlap. */
@@ -102,6 +109,13 @@ export type EyeOpenness = {
   right: number;
 };
 
+/** How far the lines of the face lean, in degrees (`faceLean` in the landmark mapping). */
+export type FaceLean = {
+  eyes: number;
+  mouth: number;
+  axis: number;
+};
+
 /** How much more the detector has to trust one eye before it wins as the master over the larger one. */
 const confidenceAdvantage = 0.08;
 
@@ -124,9 +138,20 @@ export function isOneEyeClosed(openness: EyeOpenness): boolean {
   return Math.min(openness.left, openness.right) < open * eyeSymmetryThresholds.closedEyeShare;
 }
 
+/** Whether the eyes are at different heights because the whole head is tilted, rather than drawn unevenly. */
+export function isHeadTilted(lean: FaceLean): boolean {
+  if (lean.eyes === 0) return false;
+  const direction = Math.sign(lean.eyes);
+  return (
+    Math.min(lean.mouth * direction, lean.axis * direction) >=
+    Math.abs(lean.eyes) * eyeSymmetryThresholds.tiltedHeadShare
+  );
+}
+
 /**
  * Reads one detected eye pair and returns the correction that makes it mirror-symmetric, or null when the pair is
- * already level and centred within tolerance, when one eye is closed on purpose, or when an eye was not really found.
+ * already level and centred within tolerance, when one eye is closed on purpose, when the whole head is tilted, or when
+ * an eye was not really found.
  *
  * The master eye is the one a human would trust more: the more confidently detected one, or, without a clear
  * difference in confidence, the larger region - the other eye is usually the foreshortened or partly hidden one.
@@ -140,6 +165,7 @@ export function analyzeEyeSymmetry(
   confidence?: EyeSymmetryConfidence,
   openness?: EyeOpenness,
   axisConfidence?: FaceAxisConfidence,
+  lean?: FaceLean | null,
 ): EyeSymmetryPlan | null {
   const { leftEye, rightEye } = landmarks;
   const eyeDistance = Math.abs(rightEye.x - leftEye.x);
@@ -156,6 +182,7 @@ export function analyzeEyeSymmetry(
   const uneven = heightDelta > eyeSymmetryThresholds.heightDelta;
   const offCentre = spacingDelta > eyeSymmetryThresholds.spacingDelta;
   if (!(uneven || offCentre)) return null;
+  if (uneven && lean && isHeadTilted(lean)) return null;
   const axisX = offCentre ? faceAxisX : eyeCenterX;
 
   const master = pickMasterEye(landmarks, confidence);

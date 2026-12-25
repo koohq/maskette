@@ -124,6 +124,36 @@ function deriveEyeCenter(points: readonly DetectedPoint[]) {
   };
 }
 
+/**
+ * How far three lines of the face lean, in degrees: the line through both eyes, the line through both mouth corners,
+ * and the line from the middle of the eyes to the mouth (against the vertical). Positive is clockwise as the viewer
+ * sees it, so on a tilted head all three lean the same way. Null when the eyes or the mouth were not found.
+ */
+export function faceLean(points: readonly DetectedPoint[]): { eyes: number; mouth: number; axis: number } | null {
+  const { left: leftScore, right: rightScore } = eyeLandmarkConfidences(points);
+  if (Math.min(leftScore, rightScore, meanScore(points, mouthContourIndexes)) < minTrustedScore) return null;
+
+  const pick = (indexes: readonly number[]) => indexes.map((index) => points[index]).filter(isDefined);
+  const byX = (left: LandmarkPoint, right: LandmarkPoint) => left.x - right.x;
+  const [leftEye, rightEye] = [pick(leftEyeContourIndexes), pick(rightEyeContourIndexes)]
+    .map(deriveEyeCenter)
+    .sort(byX);
+  const mouth = pick(mouthContourIndexes).sort(byX);
+  const leftCorner = mouth[0];
+  const rightCorner = mouth[mouth.length - 1];
+  if (!(leftEye && rightEye && leftCorner && rightCorner)) return null;
+
+  const degrees = (rise: number, run: number) => (Math.atan2(rise, run) * 180) / Math.PI;
+  return {
+    eyes: degrees(rightEye.y - leftEye.y, rightEye.x - leftEye.x),
+    mouth: degrees(rightCorner.y - leftCorner.y, rightCorner.x - leftCorner.x),
+    axis: degrees(
+      (leftEye.x + rightEye.x) / 2 - (leftCorner.x + rightCorner.x) / 2,
+      (leftCorner.y + rightCorner.y) / 2 - (leftEye.y + rightEye.y) / 2,
+    ),
+  };
+}
+
 function deriveMouthPoints(
   points: readonly DetectedPoint[],
   leftEye: LandmarkPoint,

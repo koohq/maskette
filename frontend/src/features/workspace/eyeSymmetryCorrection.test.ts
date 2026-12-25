@@ -60,9 +60,16 @@ function fakeContext() {
   };
 }
 
-/** `scores` lowers the confidence of single detector points (2 is the chin); the rest are fully trusted. */
-function detect(controls: ManualLandmarks | null, scores: Record<number, number> = {}) {
-  const points = Array.from({ length: 28 }, (_, index) => ({ index, score: scores[index] ?? 1, x: 0, y: 0 }));
+/**
+ * `scores` lowers the confidence of single detector points (2 is the chin); the rest are fully trusted. `at` places
+ * points, in image pixels.
+ */
+function detect(
+  controls: ManualLandmarks | null,
+  scores: Record<number, number> = {},
+  at: (index: number) => { x: number; y: number } = () => ({ x: 0, y: 0 }),
+) {
+  const points = Array.from({ length: 28 }, (_, index) => ({ index, score: scores[index] ?? 1, ...at(index) }));
   vi.mocked(detectAnimeLandmarks).mockResolvedValue(
     (controls ? { controls, debug: { points }, details: [] } : null) as never,
   );
@@ -148,6 +155,22 @@ describe("eye symmetry correction", () => {
     ];
 
     await expect(correctEyeSymmetry({ imageUrl: "/source.png", role: "front" })).resolves.toBeNull();
+  });
+
+  it("leaves a tilted head alone, and corrects the same eyes on an upright one", async () => {
+    // Eyes 11-16 and 17-22, mouth 24-27: the left eye 66 px higher than the right one, 128 px apart.
+    const face = (mouthTilt: number, mouthX: number) => (index: number) => {
+      const spread = { x: ((index * 7) % 5) * 8, y: ((index * 3) % 4) * 8 };
+      if (index >= 11 && index <= 16) return { x: 320 + spread.x, y: 424 + spread.y };
+      if (index >= 17 && index <= 22) return { x: 448 + spread.x, y: 490 + spread.y };
+      return { x: mouthX + (index - 24) * 20, y: 600 + (index - 24) * mouthTilt };
+    };
+
+    detect(landmarks(unevenEyes), {}, face(9, 300));
+    await expect(correctEyeSymmetry({ imageUrl: "/source.png", role: "design" })).resolves.toBeNull();
+
+    detect(landmarks(unevenEyes), {}, face(0, 370));
+    await expect(correctEyeSymmetry({ imageUrl: "/source.png", role: "design" })).resolves.not.toBeNull();
   });
 
   it("does nothing when the eye pair is already symmetric", async () => {
