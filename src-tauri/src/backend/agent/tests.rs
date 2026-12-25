@@ -2340,6 +2340,38 @@ async fn retry_is_offered_until_the_image_is_edited_approved_or_answered() {
 }
 
 #[tokio::test]
+async fn the_original_of_an_eye_correction_can_be_approved_instead() {
+    let setup = setup(auto_front).await;
+    let id = setup.start().await;
+    setup.send(&id, "", 1, &[]).await;
+    let body = setup.save_version(&id, "front-1", "auto_symmetry").await;
+    let corrected = images(&body).last().unwrap()["id"].clone();
+    assert_eq!(body["state"]["current_front_id"], corrected);
+
+    setup.llm.set(|messages| {
+        if last_is_user(messages) {
+            call("", "generate_turnaround", json!({}))
+        } else {
+            say("四视图完成。")
+        }
+    });
+    let body = setup
+        .send(
+            &id,
+            "",
+            0,
+            &[("action", "approve_front"), ("image_id", "front-1")],
+        )
+        .await;
+    assert_eq!(body["state"]["approved_front_id"], "front-1");
+    assert_eq!(body["state"]["current_front_id"], "front-1");
+    // The next stage starts from the original, not from the newer copy.
+    let turnaround = images(&body).last().unwrap().clone();
+    assert_eq!(turnaround["role"], "turnaround");
+    assert_eq!(turnaround["parent_id"], "front-1");
+}
+
+#[tokio::test]
 async fn the_turnaround_and_eye_close_up_retry_from_the_approved_front_view() {
     let setup = setup(auto_front).await;
     let id = setup.start().await;

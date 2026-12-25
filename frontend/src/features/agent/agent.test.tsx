@@ -100,6 +100,46 @@ describe("ChatTimeline", () => {
     expect(screen.getByText("已确认")).toBeTruthy();
   });
 
+  it("offers approval on the original of an automatic eye correction too, until one of them is approved", () => {
+    const onApprove = vi.fn();
+    const older = { ...frontImage, seq: 2, image_id: "front-0" };
+    const corrected = { ...frontImage, seq: 4, image_id: "front-2", parent_id: "front-1", source: "auto_symmetry" };
+    const props = { onApprove, onOpenImage: vi.fn(), running: false };
+    const { rerender } = render(
+      <ChatTimeline conversation={conversation()} events={[older, frontImage, corrected]} {...props} />,
+    );
+    const buttons = screen.getAllByRole("button", { name: /确认正视图/ });
+    expect(buttons).toHaveLength(2);
+    // The corrected version stays the suggested one.
+    expect(buttons.map((button) => button.classList.contains("agent-button-primary"))).toEqual([false, true]);
+    for (const button of buttons) fireEvent.click(button);
+    expect(onApprove.mock.calls).toEqual([["front-1"], ["front-2"]]);
+
+    for (const approved of ["front-1", "front-2"]) {
+      rerender(
+        <ChatTimeline conversation={conversation(approved)} events={[older, frontImage, corrected]} {...props} />,
+      );
+      expect(screen.queryByRole("button", { name: /确认正视图/ })).toBeNull();
+      expect(screen.getAllByText("已确认")).toHaveLength(1);
+    }
+  });
+
+  it("offers approval on the newest version alone after an edit by hand", () => {
+    const onApprove = vi.fn();
+    const edited = { ...frontImage, seq: 4, image_id: "front-2", parent_id: "front-1", source: "manual" };
+    render(
+      <ChatTimeline
+        conversation={conversation()}
+        events={[frontImage, edited]}
+        onApprove={onApprove}
+        onOpenImage={vi.fn()}
+        running={false}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /确认正视图/ }));
+    expect(onApprove).toHaveBeenCalledWith("front-2");
+  });
+
   it("shows an eye close-up full width, named, and with nothing to approve", () => {
     const eyes: AgentEvent = {
       seq: 5,

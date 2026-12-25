@@ -73,12 +73,7 @@ export function ChatTimeline({
   const approvedIds = new Set(
     [conversation?.state.approved_design_id, conversation?.state.approved_front_id].filter(Boolean) as string[],
   );
-  // Only the newest image of each approvable stage offers the approve button.
-  const latestApprovable = new Map<string, string>();
-  for (const event of events) {
-    const action = event.type === "image" ? approveActionFor(event["role"] as string) : null;
-    if (action) latestApprovable.set(action, event["image_id"] as string);
-  }
+  const approvable = approvableImages(events, approvedIds);
   const lastEvent = events[events.length - 1];
   const lastReplySeq = events.filter((event) => event.type === "assistant_message").at(-1)?.seq;
   const waitingForModel = running && (lastEvent?.type === "user_message" || lastEvent?.type === "run_state");
@@ -139,11 +134,7 @@ export function ChatTimeline({
             return (
               <ImageCard
                 approved={approvedIds.has(event["image_id"] as string)}
-                canApprove={
-                  !running &&
-                  latestApprovable.get(approveActionFor(event["role"] as string) ?? "") === event["image_id"] &&
-                  !approvedIds.has(event["image_id"] as string)
-                }
+                approval={running ? undefined : approvable.get(event["image_id"] as string)}
                 event={event}
                 key={event.seq}
                 onApprove={onApprove}
@@ -356,10 +347,35 @@ function ToolCard({ event }: { event: AgentEvent }) {
   );
 }
 
+/** The approve button of an image: the suggested choice, or the original an automatic correction was made from. */
+type Approval = "suggested" | "original";
+
+/**
+ * The images that offer the approve button. Only the newest one of each approvable stage does, and, when that is an
+ * automatic eye correction, the version it was made from too: the correction can be wrong, and the original is then the
+ * one to go on with. Once either of the two is approved, the choice is made and both buttons go.
+ */
+function approvableImages(events: AgentEvent[], approvedIds: ReadonlySet<string>): Map<string, Approval> {
+  const newest = new Map<string, AgentEvent>();
+  for (const event of events) {
+    const action = event.type === "image" ? approveActionFor(event["role"] as string) : null;
+    if (action) newest.set(action, event);
+  }
+  const approvable = new Map<string, Approval>();
+  for (const event of newest.values()) {
+    const imageId = event["image_id"] as string;
+    const original = event["source"] === "auto_symmetry" ? (event["parent_id"] as string | null | undefined) : null;
+    if (approvedIds.has(imageId) || (original && approvedIds.has(original))) continue;
+    approvable.set(imageId, "suggested");
+    if (original) approvable.set(original, "original");
+  }
+  return approvable;
+}
+
 function ImageCard({
   event,
   approved,
-  canApprove,
+  approval,
   onApprove,
   onOpenImage,
   onOpenVersion,
@@ -367,7 +383,7 @@ function ImageCard({
 }: {
   event: AgentEvent;
   approved: boolean;
-  canApprove: boolean;
+  approval?: Approval | undefined;
   onApprove: (imageId: string) => void;
   onOpenImage: (url: string) => void;
   onOpenVersion?: ((imageId: string) => void) | undefined;
@@ -424,8 +440,12 @@ function ImageCard({
             {t("agent.retryImage")}
           </button>
         ) : null}
-        {canApprove ? (
-          <button className="agent-button agent-button-primary" onClick={() => onApprove(imageId)} type="button">
+        {approval ? (
+          <button
+            className={`agent-button ${approval === "suggested" ? "agent-button-primary" : ""}`}
+            onClick={() => onApprove(imageId)}
+            type="button"
+          >
             <IconCheck size={14} />
             {isDesignRole(role) ? t("agent.approveDesign") : t("agent.approve")}
           </button>
