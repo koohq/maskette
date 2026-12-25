@@ -57,6 +57,12 @@ export const eyeSymmetryThresholds = {
   /** Off-centre pair, relative to the distance between the eyes. */
   spacingDelta: 0.15,
   /**
+   * Landmarks the detector trusts less than this are guesses and never move pixels. A point outside the detector's crop
+   * still gets a position, on the crop's edge. Measured on 38 detected faces: points that landed right read 0.49 or
+   * more, a chin or an eye the crop had cut off 0.04-0.24.
+   */
+  minConfidence: 0.4,
+  /**
    * An eye less than this share as open as the other (contour height over width) is closed: a wink or a one-sided
    * expression the design means, which a mirrored copy of the open eye would erase. Measured on a generated front view,
    * open eyes read 0.7-0.8 and a drawn closed eye 0.19.
@@ -81,6 +87,16 @@ export const eyeSymmetryThresholds = {
 export type EyeSymmetryConfidence = {
   left: number;
   right: number;
+};
+
+/**
+ * How much the detector trusts each landmark the face centreline is read from (`faceAxisConfidences` in the landmark
+ * mapping).
+ */
+export type FaceAxisConfidence = {
+  chin: number;
+  jaw: number;
+  mouth: number;
 };
 
 /** How open each eye is drawn, from its contour (`eyeOpenness` in the landmark mapping). */
@@ -113,7 +129,7 @@ export function isOneEyeClosed(openness: EyeOpenness): boolean {
 
 /**
  * Reads one detected eye pair and returns the correction that makes it mirror-symmetric, or null when the pair is
- * already level and centred within tolerance, or when one eye is closed on purpose.
+ * already level and centred within tolerance, when one eye is closed on purpose, or when an eye was not really found.
  *
  * The master eye is the one a human would trust more: the more confidently detected one, or, without a clear
  * difference in confidence, the larger region - the other eye is usually the foreshortened or partly hidden one.
@@ -126,16 +142,18 @@ export function analyzeEyeSymmetry(
   landmarks: ManualLandmarks,
   confidence?: EyeSymmetryConfidence,
   openness?: EyeOpenness,
+  axisConfidence?: FaceAxisConfidence,
 ): EyeSymmetryPlan | null {
   const { leftEye, rightEye } = landmarks;
   const eyeDistance = Math.abs(rightEye.x - leftEye.x);
   if (!(eyeDistance > 0.02)) return null;
+  if (confidence && Math.min(confidence.left, confidence.right) < eyeSymmetryThresholds.minConfidence) return null;
   if (openness && isOneEyeClosed(openness)) return null;
 
   const heightDelta = Math.abs(leftEye.y - rightEye.y);
   const eyeCenterX = (leftEye.x + rightEye.x) / 2;
-  const faceAxisX = faceCenterline(landmarks, eyeCenterX);
-  const spacingDelta = Math.abs(Math.abs(faceAxisX - leftEye.x) - Math.abs(rightEye.x - faceAxisX)) / eyeDistance;
+  const faceAxisX = faceCenterline(landmarks, eyeCenterX, eyeDistance, axisConfidence);
+  const spacingDelta = offCentreShare(faceAxisX, eyeCenterX, eyeDistance);
   const sizeRatio = eyeRegionSizeRatio(landmarks);
 
   const uneven = heightDelta > eyeSymmetryThresholds.heightDelta;
@@ -179,25 +197,41 @@ export function analyzeEyeSymmetry(
   };
 }
 
-/**
- * Face centreline from the landmarks an uneven eye pair cannot move: chin, mouth and jaw. The eye midpoint is only the
- * fallback, so a badly placed eye cannot drag the mirror axis with it.
- */
-function faceCenterline(landmarks: ManualLandmarks, eyeCenterX: number) {
-  const candidates = [
-    landmarks.chin.x,
-    landmarks.mouthCenter.x,
-    (landmarks.jawLeft.x + landmarks.jawRight.x) / 2,
-  ].filter((value) => Number.isFinite(value));
-  const faceAxis = candidates.length
-    ? candidates.reduce((sum, value) => sum + value, 0) / candidates.length
-    : eyeCenterX;
-  const low = Math.min(landmarks.leftEye.x, landmarks.rightEye.x);
-  const high = Math.max(landmarks.leftEye.x, landmarks.rightEye.x);
+/** How much farther one eye sits from the axis than the other, relative to the distance between the eyes. */
+function offCentreShare(axisX: number, eyeCenterX: number, eyeDistance: number) {
+  return (Math.abs(axisX - eyeCenterX) * 2) / eyeDistance;
+}
 
-  // A face axis outside the eye pair means the landmarks disagree with each other: use the pair's own centre.
-  if (!(faceAxis > low && faceAxis < high)) return eyeCenterX;
-  return faceAxis;
+/**
+ * Face centreline from the landmarks an uneven eye pair cannot move: chin, mouth and jaw. It differs from the eye
+ * midpoint only when at least two trusted readings all put it on the same side, each past the threshold on its own.
+ *
+ * The readings are not simply averaged: on a generated design the detector's crop ended above the chin, the chin landed
+ * on the crop's corner 128 px beside the face, and the average moved a level, centred pair 44 px across the face.
+ */
+function faceCenterline(
+  landmarks: ManualLandmarks,
+  eyeCenterX: number,
+  eyeDistance: number,
+  confidence?: FaceAxisConfidence,
+) {
+  const readings = [
+    { score: confidence?.chin, x: landmarks.chin.x },
+    { score: confidence?.mouth, x: landmarks.mouthCenter.x },
+    { score: confidence?.jaw, x: (landmarks.jawLeft.x + landmarks.jawRight.x) / 2 },
+  ]
+    .filter(({ score, x }) => Number.isFinite(x) && (score ?? 1) >= eyeSymmetryThresholds.minConfidence)
+    .map(({ x }) => x);
+  const side = Math.sign((readings[0] ?? eyeCenterX) - eyeCenterX);
+  const agree = readings.every(
+    (x) =>
+      Math.sign(x - eyeCenterX) === side &&
+      offCentreShare(x, eyeCenterX, eyeDistance) > eyeSymmetryThresholds.spacingDelta &&
+      // A centreline outside the eye pair is a misplaced landmark, not an off-centre pair.
+      Math.abs(x - eyeCenterX) < eyeDistance / 2,
+  );
+  if (readings.length < 2 || !agree) return eyeCenterX;
+  return readings.reduce((sum, x) => sum + x, 0) / readings.length;
 }
 
 /** Relative difference between the two detected eye regions: how much one eye is drawn larger than the other. */

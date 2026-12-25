@@ -60,9 +60,11 @@ function fakeContext() {
   };
 }
 
-function detect(controls: ManualLandmarks | null) {
+/** `scores` lowers the confidence of single detector points (2 is the chin); the rest are fully trusted. */
+function detect(controls: ManualLandmarks | null, scores: Record<number, number> = {}) {
+  const points = Array.from({ length: 28 }, (_, index) => ({ index, score: scores[index] ?? 1, x: 0, y: 0 }));
   vi.mocked(detectAnimeLandmarks).mockResolvedValue(
-    (controls ? { controls, debug: { points: [] }, details: [] } : null) as never,
+    (controls ? { controls, debug: { points }, details: [] } : null) as never,
   );
 }
 
@@ -152,6 +154,19 @@ describe("eye symmetry correction", () => {
     detect(landmarks());
 
     await expect(correctEyeSymmetry({ imageUrl: "/source.png", role: "design" })).resolves.toBeNull();
+  });
+
+  it("does not move a level pair because of a chin the detector did not find", async () => {
+    // Even when the jaw, hidden under the hair, leans the same way as the guessed chin.
+    const guessedChin = { chin: { x: 0.56, y: 0.6 }, jawLeft: { x: 0.39, y: 0.6 }, jawRight: { x: 0.65, y: 0.6 } };
+    const face = landmarks({ ...guessedChin, mouthCenter: { x: 0.52, y: 0.57 } });
+
+    detect(face, { 2: 0.04, 24: 0.1, 25: 0.1, 26: 0.1, 27: 0.1 });
+    await expect(correctEyeSymmetry({ imageUrl: "/source.png", role: "design" })).resolves.toBeNull();
+
+    // The same readings, all trusted, do mean an off-centre pair.
+    detect(face);
+    await expect(correctEyeSymmetry({ imageUrl: "/source.png", role: "design" })).resolves.not.toBeNull();
   });
 
   it("does nothing when no face was found confidently", async () => {

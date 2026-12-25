@@ -4,6 +4,7 @@ import {
   decodeHrnetHeatmaps,
   expandFaceBox,
   eyeOpenness,
+  faceAxisConfidences,
   mapAnimePointsToManualLandmarks,
   normalizeAnimeDetailPoints,
 } from "./animeLandmarkMapping";
@@ -219,6 +220,23 @@ describe("anime landmark mapping", () => {
     expect(details[0]).toEqual({ x: 0.1, y: 0.25 });
     expect(details.some((point) => point.x === 0.11)).toBe(false);
     expect(details.some((point) => point.x === 0.22)).toBe(false);
+  });
+});
+
+describe("face axis confidences", () => {
+  it("reads the jaw as its worse point and the mouth as the mean of its contour", () => {
+    const points: DetectedPoint[] = Array.from({ length: 28 }, () => ({ score: 1, x: 0, y: 0 }));
+    const score = (index: number, value: number) => points.splice(index, 1, { score: value, x: 0, y: 0 });
+    score(1, 0.5);
+    score(2, 0.04);
+    score(3, 0.6);
+    score(24, 0.6);
+
+    const confidences = faceAxisConfidences(points);
+    expect(confidences.chin).toBe(0.04);
+    expect(confidences.jaw).toBe(0.5);
+    expect(confidences.mouth).toBeCloseTo(0.9, 4);
+    expect(faceAxisConfidences([])).toEqual({ chin: 0, jaw: 0, mouth: 0 });
   });
 });
 

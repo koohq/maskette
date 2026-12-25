@@ -32,18 +32,30 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
+function meanScore(points: readonly DetectedPoint[], indexes: readonly number[]) {
+  const scored = indexes.map((index) => points[index]).filter(isDefined);
+  if (scored.length === 0) return 0;
+  return scored.reduce((sum, point) => sum + point.score, 0) / scored.length;
+}
+
 /**
  * Mean heat-map score of each eye's contour points: how much the detector trusts that eye. A partly hidden or
  * foreshortened eye scores lower, which makes it the wrong source when one eye is mirrored onto the other.
  */
 export function eyeLandmarkConfidences(points: readonly DetectedPoint[]): { left: number; right: number } {
-  const meanScore = (indexes: readonly number[]) => {
-    const eyePoints = indexes.map((index) => points[index]).filter(isDefined);
-    if (eyePoints.length === 0) return 0;
-    return eyePoints.reduce((sum, point) => sum + point.score, 0) / eyePoints.length;
-  };
+  return { left: meanScore(points, leftEyeContourIndexes), right: meanScore(points, rightEyeContourIndexes) };
+}
 
-  return { left: meanScore(leftEyeContourIndexes), right: meanScore(rightEyeContourIndexes) };
+/**
+ * How much the detector trusts the landmarks the face centreline is read from. The jaw is read as the middle of its two
+ * points, so it is only as good as the worse one.
+ */
+export function faceAxisConfidences(points: readonly DetectedPoint[]): { chin: number; jaw: number; mouth: number } {
+  return {
+    chin: points[2]?.score ?? 0,
+    jaw: Math.min(points[1]?.score ?? 0, points[3]?.score ?? 0),
+    mouth: meanScore(points, mouthContourIndexes),
+  };
 }
 
 /**

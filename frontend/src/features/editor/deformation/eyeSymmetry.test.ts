@@ -134,8 +134,15 @@ describe("eye symmetry plan", () => {
   it("mirrors the eye the detector trusts most", () => {
     const landmarks = symmetricLandmarks({ leftEye: { x: 0.42, y: 0.4 }, rightEye: { x: 0.58, y: 0.46 } });
 
-    expect(analyzeEyeSymmetry(landmarks, { left: 0.75, right: 0.3 })?.master).toBe("left");
-    expect(analyzeEyeSymmetry(landmarks, { left: 0.3, right: 0.75 })?.master).toBe("right");
+    expect(analyzeEyeSymmetry(landmarks, { left: 0.75, right: 0.5 })?.master).toBe("left");
+    expect(analyzeEyeSymmetry(landmarks, { left: 0.5, right: 0.75 })?.master).toBe("right");
+  });
+
+  it("gives up when one eye is only a guess", () => {
+    const landmarks = symmetricLandmarks({ leftEye: { x: 0.42, y: 0.4 }, rightEye: { x: 0.58, y: 0.46 } });
+
+    // Measured where the detector's crop had cut one eye off.
+    expect(analyzeEyeSymmetry(landmarks, { left: 0.89, right: 0.24 })).toBeNull();
   });
 
   it("mirrors the larger eye when the confidence says nothing", () => {
@@ -182,6 +189,33 @@ describe("eye symmetry plan", () => {
     // Each corrected eye lands where the detected one was across the face; only its height changes.
     expect((plan?.axisX ?? 0) - (plan?.halfSpacing ?? 0)).toBeCloseTo(0.42, 4);
     expect((plan?.axisX ?? 0) + (plan?.halfSpacing ?? 0)).toBeCloseTo(0.6, 4);
+  });
+
+  it("leaves a level, centred pair alone when the chin landed beside the face", () => {
+    // Measured on an 800x1100 generated design: the detector's crop ended above the chin, so the chin was placed on the
+    // crop's corner. Averaged with the mouth and the jaw, it moved both eyes 44 px to the right.
+    const landmarks = symmetricLandmarks({
+      chin: { x: 0.655, y: 0.6009 },
+      jawLeft: { x: 0.33, y: 0.5927 },
+      jawRight: { x: 0.65, y: 0.6173 },
+      mouthCenter: { x: 0.505, y: 0.6118 },
+      leftEye: { x: 0.3721, y: 0.5052 },
+      rightEye: { x: 0.6188, y: 0.5038 },
+      eyeRegions: { left: eyeRegion(0.0824, 0.0306), right: eyeRegion(0.0544, 0.032) },
+    });
+    const eyes = { left: 0.96, right: 0.75 };
+    const openness = { left: 0.7, right: 1.22 };
+
+    expect(analyzeEyeSymmetry(landmarks, eyes, openness, { chin: 0.04, jaw: 0.49, mouth: 0.98 })).toBeNull();
+    // The mouth and the jaw contradict it, so it stays alone even if the detector had trusted that chin.
+    expect(analyzeEyeSymmetry(landmarks, eyes, openness, { chin: 0.9, jaw: 0.9, mouth: 0.98 })).toBeNull();
+  });
+
+  it("needs two trusted landmarks to call a pair off-centre", () => {
+    const landmarks = symmetricLandmarks({ leftEye: { x: 0.36, y: 0.42 }, rightEye: { x: 0.6, y: 0.42 } });
+
+    expect(analyzeEyeSymmetry(landmarks, undefined, undefined, { chin: 0.1, jaw: 0.9, mouth: 0.9 })).not.toBeNull();
+    expect(analyzeEyeSymmetry(landmarks, undefined, undefined, { chin: 0.1, jaw: 0.2, mouth: 0.9 })).toBeNull();
   });
 
   it("falls back to the eye midpoint when the landmarks disagree about the face axis", () => {

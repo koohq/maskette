@@ -5,7 +5,7 @@
 import type { TFunction } from "i18next";
 import { isTurnaroundRole } from "../agent/agentApi";
 import { detectAnimeLandmarks } from "../editor/deformation/animeLandmarkDetector";
-import { eyeLandmarkConfidences, eyeOpenness } from "../editor/deformation/animeLandmarkMapping";
+import { eyeLandmarkConfidences, eyeOpenness, faceAxisConfidences } from "../editor/deformation/animeLandmarkMapping";
 import {
   analyzeEyeSymmetry,
   createSizedCanvas,
@@ -75,7 +75,12 @@ export async function correctEyeSymmetry(options: {
   if (!detection || signal?.aborted) return null;
 
   const { points } = detection.debug;
-  const plan = analyzeEyeSymmetry(detection.controls, eyeLandmarkConfidences(points), eyeOpenness(points));
+  const plan = analyzeEyeSymmetry(
+    detection.controls,
+    eyeLandmarkConfidences(points),
+    eyeOpenness(points),
+    faceAxisConfidences(points),
+  );
   if (!plan) return null;
   if (eyesHaveDifferentColours(image, detection.controls, { height, width }, createCanvas)) return null;
 
