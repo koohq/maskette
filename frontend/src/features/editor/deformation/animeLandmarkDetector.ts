@@ -9,6 +9,7 @@ import {
   type FaceBox,
   mapAnimePointsToManualLandmarks,
   normalizeAnimeDetailPoints,
+  refitFaceBox,
 } from "./animeLandmarkMapping";
 import type { LandmarkPoint, ManualLandmarks } from "./landmarks";
 
@@ -374,23 +375,33 @@ export async function detectAnimeLandmarksWithModel(
     return { box: entry.box, detectorScore: entry.score, hrnetBox, points, controls, quality };
   }
 
-  let chosen: NonNullable<Awaited<ReturnType<typeof fitLandmarks>>> | null = null;
+  type LandmarkFit = NonNullable<Awaited<ReturnType<typeof fitLandmarks>>>;
+
+  /** Fits once more around the landmarks that were found when the crop cut others off; keeps whichever fits better. */
+  async function refitLandmarks(fit: LandmarkFit): Promise<LandmarkFit> {
+    const box = refitFaceBox(fit.points);
+    if (!box) return fit;
+    const refit = await fitLandmarks({ box, score: fit.detectorScore });
+    return refit && refit.quality > fit.quality ? refit : fit;
+  }
+
+  let chosen: LandmarkFit | null = null;
   let candidates: AnimeLandmarkDebugInfo["candidates"];
   if (!requireSingleFace) {
-    chosen = await fitLandmarks(ranked[0] ?? fallbackBox);
+    const fit = await fitLandmarks(ranked[0] ?? fallbackBox);
+    chosen = fit && (await refitLandmarks(fit));
   } else {
-    const attempts: NonNullable<Awaited<ReturnType<typeof fitLandmarks>>>[] = [];
+    const attempts: LandmarkFit[] = [];
     for (const entry of distinctFaceBoxes(ranked)) {
       const attempt = await fitLandmarks(entry);
       if (attempt) attempts.push(attempt);
     }
     candidates = attempts.map(({ box, detectorScore, quality }) => ({ box, detectorScore, quality }));
-    chosen = attempts.reduce<(typeof attempts)[number] | null>(
-      (best, attempt) => (!best || attempt.quality > best.quality ? attempt : best),
+    const best = attempts.reduce<LandmarkFit | null>(
+      (leader, attempt) => (!leader || attempt.quality > leader.quality ? attempt : leader),
       null,
     );
-    if (!chosen || chosen.quality < minLandmarkQuality) return null;
-    const best = chosen;
+    if (!best || best.quality < minLandmarkQuality) return null;
     // A second, separate face that fits nearly as well means the picture holds more than one face.
     if (
       attempts.some(
@@ -402,6 +413,7 @@ export async function detectAnimeLandmarksWithModel(
       )
     )
       return null;
+    chosen = await refitLandmarks(best);
   }
   if (!chosen) return null;
 

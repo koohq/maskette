@@ -2,6 +2,7 @@
 // pair from the better eye's own pixels. Ported from VSK (`eyeSymmetry.ts`, GPL-3.0-or-later); the guards that leave a
 // wink and two different iris colours alone are Maskette's.
 
+import { minTrustedScore } from "./animeLandmarkMapping";
 import type { EyeRegion, LandmarkPoint, ManualLandmarks } from "./landmarks";
 
 export type EyeSymmetrySide = "left" | "right";
@@ -56,12 +57,8 @@ export const eyeSymmetryThresholds = {
   heightDelta: 0.006,
   /** Off-centre pair, relative to the distance between the eyes. */
   spacingDelta: 0.15,
-  /**
-   * Landmarks the detector trusts less than this are guesses and never move pixels. A point outside the detector's crop
-   * still gets a position, on the crop's edge. Measured on 38 detected faces: points that landed right read 0.49 or
-   * more, a chin or an eye the crop had cut off 0.04-0.24.
-   */
-  minConfidence: 0.4,
+  /** Landmarks the detector trusts less than this are guesses and never move pixels. */
+  minConfidence: minTrustedScore,
   /**
    * An eye less than this share as open as the other (contour height over width) is closed: a wink or a one-sided
    * expression the design means, which a mirrored copy of the open eye would erase. Measured on a generated front view,

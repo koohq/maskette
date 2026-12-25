@@ -13,8 +13,17 @@ export type DetectedPoint = {
   y: number;
 };
 
+/**
+ * Landmarks the detector trusts less than this are guesses. A point outside the detector's crop still gets a position,
+ * on the crop's edge. Measured on 38 detected faces: a chin, a jaw point or an eye that landed right read 0.49 or more,
+ * a chin or an eye the crop had cut off 0.04-0.24.
+ */
+export const minTrustedScore = 0.4;
+
 const heatmapSize = 64;
 const animeLandmarkCount = 28;
+/** The face outline from one cheek over the chin (2) to the other cheek. */
+const outlineIndexes = [0, 1, 2, 3, 4] as const;
 const leftEyeContourIndexes = [11, 12, 13, 14, 15, 16] as const;
 const rightEyeContourIndexes = [17, 18, 19, 20, 21, 22] as const;
 const mouthContourIndexes = [24, 25, 26, 27] as const;
@@ -204,6 +213,54 @@ export function expandFaceBox(box: FaceBox, imageWidth: number, imageHeight: num
     width: size,
     x: clamp(centerX - size / 2, -size * 0.25, imageWidth - size * 0.75),
     y: clamp(centerY - size / 2, -size * 0.25, imageHeight - size * 0.75),
+  };
+}
+
+/**
+ * Where a face sits around its eyes, in eye distances. Measured on the crops of generated faces that fitted well: they
+ * were 2.1-2.5 eye distances wide once padded by `expandFaceBox`, and centred 0.1-0.25 below the eyes.
+ */
+const refitBoxSize = 2;
+const refitCentreBelowEyes = 0.18;
+const mouthBelowEyes = 0.62;
+
+/**
+ * A better face box for landmarks the crop cut off, or null when nothing was cut off or too little was found to tell.
+ *
+ * The face detector is made for photos and can box a drawn face too small or to one side. The chin or an eye then lies
+ * outside the crop, but the eyes and the mouth that were found still say where the whole face is.
+ */
+export function refitFaceBox(points: readonly DetectedPoint[]): FaceBox | null {
+  if (points.length < animeLandmarkCount) return null;
+  const eyes = [leftEyeContourIndexes, rightEyeContourIndexes].map((indexes) => ({
+    center: deriveEyeCenter(indexes.map((index) => points[index]).filter(isDefined)),
+    trusted: meanScore(points, indexes) >= minTrustedScore,
+  }));
+  const outlineFound = outlineIndexes.every((index) => (points[index]?.score ?? 0) >= minTrustedScore);
+  const trustedEyes = eyes.filter((eye) => eye.trusted).map((eye) => eye.center);
+  const [first, second] = trustedEyes;
+  if (!first || (second && outlineFound)) return null;
+
+  let center = { x: 0, y: 0 };
+  let eyeDistance = 0;
+  if (second) {
+    center = { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 };
+    eyeDistance = Math.abs(second.x - first.x);
+  } else {
+    if (meanScore(points, mouthContourIndexes) < minTrustedScore) return null;
+    const mouth = mouthContourIndexes.map((index) => points[index]).filter(isDefined);
+    const mouthY = mouth.reduce((sum, point) => sum + point.y, 0) / mouth.length;
+    center = { x: mouth.reduce((sum, point) => sum + point.x, 0) / mouth.length, y: first.y };
+    eyeDistance = (mouthY - first.y) / mouthBelowEyes;
+  }
+  if (!(eyeDistance > 1)) return null;
+
+  const size = eyeDistance * refitBoxSize;
+  return {
+    height: size,
+    width: size,
+    x: center.x - size / 2,
+    y: center.y + eyeDistance * refitCentreBelowEyes - size / 2,
   };
 }
 

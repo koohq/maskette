@@ -7,6 +7,7 @@ import {
   faceAxisConfidences,
   mapAnimePointsToManualLandmarks,
   normalizeAnimeDetailPoints,
+  refitFaceBox,
 } from "./animeLandmarkMapping";
 
 describe("anime landmark mapping", () => {
@@ -220,6 +221,73 @@ describe("anime landmark mapping", () => {
     expect(details[0]).toEqual({ x: 0.1, y: 0.25 });
     expect(details.some((point) => point.x === 0.11)).toBe(false);
     expect(details.some((point) => point.x === 0.22)).toBe(false);
+  });
+});
+
+describe("face box refit", () => {
+  // The detector's points on an 800x1100 generated design whose face was boxed too small and too high: the crop ended
+  // above the chin (2) and cut the right cheek (4) off. The chin is drawn at about 401, 740.
+  const cutOff: Array<[number, number, number]> = [
+    [193, 563, 0.86],
+    [264, 652, 0.49],
+    [524, 661, 0.04],
+    [520, 679, 0.57],
+    [306, 339, 0.03],
+    [235, 474, 0.95],
+    [279, 447, 0.91],
+    [327, 441, 1],
+    [505, 456, 0.3],
+    [517, 468, 0.36],
+    [524, 477, 0.15],
+    [249, 545, 0.93],
+    [291, 522, 0.95],
+    [346, 530, 0.91],
+    [285, 587, 0.97],
+    [312, 590, 1.06],
+    [336, 578, 0.97],
+    [466, 530, 0.94],
+    [511, 519, 0.74],
+    [524, 547, 0.06],
+    [475, 581, 0.9],
+    [496, 590, 0.99],
+    [514, 590, 0.85],
+    [404, 625, 0.97],
+    [380, 670, 0.95],
+    [404, 676, 0.99],
+    [428, 670, 0.99],
+    [404, 676, 1.01],
+  ];
+  const measured = (scoreOf: (index: number, score: number) => number = (_, score) => score): DetectedPoint[] =>
+    cutOff.map(([x, y, score], index) => ({ score: scoreOf(index, score), x, y }));
+  const isRightEye = (index: number) => index >= 17 && index <= 22;
+
+  function expectWholeFace(box: ReturnType<typeof refitFaceBox>) {
+    expect(box).not.toBeNull();
+    if (!box) return;
+    const crop = expandFaceBox(box, 800, 1100);
+    // Centred on the face, with room below the chin.
+    expect(Math.abs(crop.x + crop.width / 2 - 401)).toBeLessThan(10);
+    expect(crop.y + crop.height).toBeGreaterThan(760);
+    expect(crop.y + crop.height).toBeLessThan(880);
+  }
+
+  it("moves the box around the eyes when the crop cut the chin off", () => {
+    expectWholeFace(refitFaceBox(measured()));
+  });
+
+  it("uses the mouth in place of an eye that was cut off", () => {
+    expectWholeFace(refitFaceBox(measured((index, score) => (isRightEye(index) ? 0.2 : score))));
+  });
+
+  it("leaves a face alone when its outline and both eyes were found", () => {
+    expect(refitFaceBox(measured(() => 0.9))).toBeNull();
+  });
+
+  it("gives up when too little of the face was found", () => {
+    expect(refitFaceBox(measured(() => 0.2))).toBeNull();
+    // One eye alone does not say how large the face is.
+    expect(refitFaceBox(measured((index) => (index >= 11 && index <= 16 ? 0.9 : 0.2)))).toBeNull();
+    expect(refitFaceBox([])).toBeNull();
   });
 });
 

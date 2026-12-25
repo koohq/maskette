@@ -95,3 +95,40 @@ it("two separate faces that both fit well stay ambiguous", async () => {
   mock.run.mockResolvedValue(heatmaps(0.95));
   await expect(detectAnimeLandmarks(image, new AbortController().signal, true)).resolves.toBeNull();
 });
+/** Heat maps of a face with its eyes 20 cells apart; every point but the chin (2) peaks at `peak`. */
+const faceHeatmaps = (peak: number, chin: number) => {
+  const data = new Float32Array(28 * 64 * 64);
+  for (let joint = 0; joint < 28; joint += 1) {
+    const x = joint >= 11 && joint <= 16 ? 22 : joint >= 17 && joint <= 22 ? 42 : 32;
+    data[joint * 64 * 64 + 28 * 64 + x] = joint === 2 ? chin : peak;
+  }
+  return { output: { data } };
+};
+for (const singleFace of [true, false]) {
+  const mode = singleFace ? "single-face mode" : "the editor";
+  it(`a crop that cut the chin off is fitted again around the eyes in ${mode}`, async () => {
+    const { image, detectAnimeLandmarks } = await prepare([face]);
+    stubCanvas();
+    mock.run.mockResolvedValueOnce(faceHeatmaps(0.8, 0.04)).mockResolvedValueOnce(faceHeatmaps(0.95, 0.95));
+    const result = await detectAnimeLandmarks(image, new AbortController().signal, singleFace);
+    expect(mock.run).toHaveBeenCalledTimes(2);
+    // Twice the distance between the eyes: 20 of the 64 cells of a 354 px crop.
+    expect(result?.debug.faceBox.width).toBeCloseTo(2 * (20 / 64) * 354, 0);
+    expect(result?.debug.points[2]?.score).toBeCloseTo(0.95);
+  });
+}
+it("the first fit stays when the second one is no better", async () => {
+  const { image, detectAnimeLandmarks } = await prepare([face]);
+  stubCanvas();
+  mock.run.mockResolvedValueOnce(faceHeatmaps(0.8, 0.04)).mockResolvedValueOnce(faceHeatmaps(0.5, 0.5));
+  const result = await detectAnimeLandmarks(image, new AbortController().signal, true);
+  expect(mock.run).toHaveBeenCalledTimes(2);
+  expect(result?.debug.faceBox).toMatchObject({ x: 180, y: 80, width: 240 });
+});
+it("a face that was found whole is fitted once", async () => {
+  const { image, detectAnimeLandmarks } = await prepare([face]);
+  stubCanvas();
+  mock.run.mockResolvedValue(faceHeatmaps(0.9, 0.9));
+  await detectAnimeLandmarks(image, new AbortController().signal, true);
+  expect(mock.run).toHaveBeenCalledTimes(1);
+});
