@@ -18,12 +18,14 @@ const mediaPipeFaceModelUrl = publicUrl("/models/blaze_face_short_range.tflite")
 const hrnetModelUrl = publicUrl("/models/anime-face-hrnetv2-int8.onnx");
 const modelSize = 256;
 /**
- * Single-face mode does not trust the face detector's own ranking: on flat illustrations it prefers hair. Several boxes are
- * tried and the one the landmark model fits best wins, provided it fits well enough.
+ * The face detector's own ranking is not trusted: on flat illustrations it prefers hair. Several boxes are tried until
+ * the landmark model fits one well enough; single-face mode tries them all and takes the best.
  */
 const maxFaceCandidates = 4;
 const minLandmarkQuality = 0.45;
 const ambiguousQuality = 0.8;
+/** The first refit can still cut the chin off when an eye was read a little to one side; the second one corrects that. */
+const maxRefits = 2;
 const imageNetMean = [0.485, 0.456, 0.406] as const;
 const imageNetStd = [0.229, 0.224, 0.225] as const;
 
@@ -52,7 +54,7 @@ export type AnimeLandmarkDebugInfo = {
   imageHeight: number;
   imageWidth: number;
   points: Array<DetectedPoint & { index: number }>;
-  /** Every face box that was tried in single-face mode, with how well the landmark model fitted it. */
+  /** Every face box that was tried, with how well the landmark model fitted it. */
   candidates?: Array<{ box: FaceBox; detectorScore: number; quality: number }> | undefined;
 };
 
@@ -377,45 +379,52 @@ export async function detectAnimeLandmarksWithModel(
 
   type LandmarkFit = NonNullable<Awaited<ReturnType<typeof fitLandmarks>>>;
 
-  /** Fits once more around the landmarks that were found when the crop cut others off; keeps whichever fits better. */
-  async function refitLandmarks(fit: LandmarkFit): Promise<LandmarkFit> {
-    const box = refitFaceBox(fit.points);
-    if (!box) return fit;
-    const refit = await fitLandmarks({ box, score: fit.detectorScore });
-    return refit && refit.quality > fit.quality ? refit : fit;
+  /** Fits again around the landmarks that were found when the crop cut others off, for as long as that fits better. */
+  async function refitLandmarks(first: LandmarkFit): Promise<LandmarkFit> {
+    let fit = first;
+    for (let round = 0; round < maxRefits; round += 1) {
+      const box = refitFaceBox(fit.points);
+      const refit = box && (await fitLandmarks({ box, score: fit.detectorScore }));
+      if (!refit || refit.quality <= fit.quality) break;
+      fit = refit;
+    }
+    return fit;
   }
 
-  let chosen: LandmarkFit | null = null;
-  let candidates: AnimeLandmarkDebugInfo["candidates"];
-  if (!requireSingleFace) {
-    const fit = await fitLandmarks(ranked[0] ?? fallbackBox);
-    chosen = fit && (await refitLandmarks(fit));
-  } else {
-    const attempts: LandmarkFit[] = [];
-    for (const entry of distinctFaceBoxes(ranked)) {
-      const attempt = await fitLandmarks(entry);
-      if (attempt) attempts.push(attempt);
-    }
-    candidates = attempts.map(({ box, detectorScore, quality }) => ({ box, detectorScore, quality }));
-    const best = attempts.reduce<LandmarkFit | null>(
-      (leader, attempt) => (!leader || attempt.quality > leader.quality ? attempt : leader),
-      null,
-    );
-    if (!best || best.quality < minLandmarkQuality) return null;
-    // A second, separate face that fits nearly as well means the picture holds more than one face.
-    if (
-      attempts.some(
-        (other) =>
-          other !== best &&
-          overlap(other.box, best.box) < 0.1 &&
-          other.quality >= ambiguousQuality &&
-          other.quality >= best.quality * 0.85,
-      )
-    )
-      return null;
-    chosen = await refitLandmarks(best);
+  const attempts: LandmarkFit[] = [];
+  async function tryFaceBox(entry: { box: FaceBox; score: number }) {
+    const fit = await fitLandmarks(entry);
+    if (fit) attempts.push(fit);
   }
-  if (!chosen) return null;
+  const foundFace = () => attempts.some((fit) => fit.quality >= minLandmarkQuality);
+
+  for (const entry of distinctFaceBoxes(ranked)) {
+    await tryFaceBox(entry);
+    // The editor takes the first box that fits; single-face mode looks at all of them for a second face.
+    if (!requireSingleFace && foundFace()) break;
+  }
+  // The generated heads are centred, so the middle of the picture is the last guess when every box sits on hair.
+  if (!foundFace() && (!requireSingleFace || ranked.length > 0)) await tryFaceBox(fallbackBox);
+
+  const best = attempts.reduce<LandmarkFit | null>(
+    (leader, attempt) => (!leader || attempt.quality > leader.quality ? attempt : leader),
+    null,
+  );
+  if (!best) return null;
+  // A second, separate face that fits nearly as well means the picture holds more than one face.
+  if (
+    requireSingleFace &&
+    attempts.some(
+      (other) =>
+        other !== best &&
+        overlap(other.box, best.box) < 0.1 &&
+        other.quality >= ambiguousQuality &&
+        other.quality >= best.quality * 0.85,
+    )
+  )
+    return null;
+  const chosen = await refitLandmarks(best);
+  if (requireSingleFace && chosen.quality < minLandmarkQuality) return null;
 
   return {
     controls: chosen.controls,
@@ -427,7 +436,7 @@ export async function detectAnimeLandmarksWithModel(
       imageHeight: height,
       imageWidth: width,
       points: chosen.points.map((point, index) => ({ ...point, index })),
-      candidates,
+      candidates: attempts.map(({ box, detectorScore, quality }) => ({ box, detectorScore, quality })),
     },
     details: normalizeAnimeDetailPoints(chosen.points, width, height),
   };
