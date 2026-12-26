@@ -61,15 +61,20 @@ export function maskAreaOf(stroke: LocalMaskStroke | undefined, image: ImageSize
   };
 }
 
-export function hasLocalMaskPaint(strokes: readonly LocalMaskStroke[]) {
-  if (typeof document === "undefined") {
+/** Long side, in pixels, of the small picture that is searched for what the eraser left. */
+const paintCheckSize = 256;
+
+export function hasLocalMaskPaint(strokes: readonly LocalMaskStroke[], image: ImageSize) {
+  // Only the eraser takes paint away again.
+  if (typeof document === "undefined" || !strokes.some((stroke) => stroke.mode === "erase")) {
     return strokes.some((stroke) => stroke.mode === "brush" && stroke.points.length > 0);
   }
 
+  const scale = Math.min(1, paintCheckSize / Math.max(image.width, image.height));
   const canvas = document.createElement("canvas");
-  canvas.width = 64;
-  canvas.height = 64;
-  renderLocalMaskStrokes(canvas, strokes);
+  canvas.width = Math.max(1, Math.round(image.width * scale));
+  canvas.height = Math.max(1, Math.round(image.height * scale));
+  renderLocalMaskStrokes(canvas, strokes, scale);
   const context = canvas.getContext("2d");
   if (!context) return false;
   const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
@@ -91,7 +96,8 @@ export async function exportLocalMaskBlob(
   return canvasToPngBlob(canvas);
 }
 
-function renderLocalMaskStrokes(canvas: HTMLCanvasElement, strokes: readonly LocalMaskStroke[]) {
+/** `scale` is the size of the canvas against the image, whose pixels the brush sizes are in. */
+function renderLocalMaskStrokes(canvas: HTMLCanvasElement, strokes: readonly LocalMaskStroke[], scale = 1) {
   const context = canvas.getContext("2d");
   if (!context) return;
 
@@ -105,7 +111,7 @@ function renderLocalMaskStrokes(canvas: HTMLCanvasElement, strokes: readonly Loc
     context.globalCompositeOperation = stroke.mode === "erase" ? "destination-out" : "source-over";
     context.strokeStyle = "rgba(255,255,255,1)";
     context.fillStyle = "rgba(255,255,255,1)";
-    context.lineWidth = Math.max(1, stroke.radius * 2);
+    context.lineWidth = Math.max(1, stroke.radius * 2) * scale;
 
     if (stroke.shape === "rect") {
       const end = stroke.points[1];
@@ -118,7 +124,7 @@ function renderLocalMaskStrokes(canvas: HTMLCanvasElement, strokes: readonly Loc
 
     const firstPoint = toCanvasPoint(start, canvas.width, canvas.height);
     context.beginPath();
-    context.arc(firstPoint.x, firstPoint.y, stroke.radius, 0, Math.PI * 2);
+    context.arc(firstPoint.x, firstPoint.y, stroke.radius * scale, 0, Math.PI * 2);
     context.fill();
 
     if (stroke.points.length > 1) {

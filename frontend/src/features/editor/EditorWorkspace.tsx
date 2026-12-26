@@ -1706,7 +1706,7 @@ export const EditorWorkspace = forwardRef<EditorWorkspaceHandle, EditorWorkspace
   }
 
   async function handleLocalGenerate() {
-    if (!onLocalGenerate || !hasLocalMaskPaint(localMaskStrokes)) return;
+    if (!onLocalGenerate || !hasLocalMaskPaint(localMaskStrokes, { height: stageHeight, width: stageWidth })) return;
     setLocalGenerateError(null);
     try {
       const compactRecipe = compactRecipeAnnotations(latestRecipeRef.current);
@@ -2407,7 +2407,7 @@ export const EditorWorkspace = forwardRef<EditorWorkspaceHandle, EditorWorkspace
     }
 
     if (activeTool === "local-generate") {
-      const hasMask = hasLocalMaskPaint(localMaskStrokes);
+      const hasMask = hasLocalMaskPaint(localMaskStrokes, { height: stageHeight, width: stageWidth });
       const canSubmitLocalGenerate = hasMask && !isRegenerating;
       // Its fields already say what is missing.
       const isTypingArea = localMaskStrokes.some((stroke) => stroke.points.length === 0);

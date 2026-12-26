@@ -1,9 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { exportLocalMaskBlob, type LocalMaskStroke, maskAreaOf, maskAreaPoints } from "./localGeneration";
+import {
+  exportLocalMaskBlob,
+  hasLocalMaskPaint,
+  type LocalMaskStroke,
+  maskAreaOf,
+  maskAreaPoints,
+} from "./localGeneration";
 
 const image = { height: 1100, width: 800 };
 
-function mockCanvas() {
+function mockCanvas(alpha = 0) {
   const calls: Array<[name: string, ...args: number[]]> = [];
   const context = {
     arc: (x: number, y: number, radius: number) => calls.push(["arc", x, y, radius]),
@@ -11,6 +17,7 @@ function mockCanvas() {
     clearRect: () => undefined,
     fill: () => undefined,
     fillRect: (...args: number[]) => calls.push(["fillRect", ...args]),
+    getImageData: () => ({ data: new Uint8ClampedArray([0, 0, 0, alpha]) }),
     lineTo: (x: number, y: number) => calls.push(["lineTo", x, y]),
     moveTo: () => undefined,
     stroke: () => undefined,
@@ -71,5 +78,39 @@ describe("rectangles in the mask", () => {
       ["lineTo", 400, 550],
     ]);
     expect(maskAreaOf(saved, image)).toBeNull();
+  });
+});
+
+describe("whether anything is painted", () => {
+  const eyes: LocalMaskStroke = {
+    id: "eyes",
+    mode: "brush",
+    points: maskAreaPoints({ left: 200, top: 440, width: 400, height: 110 }, { height: 1024, width: 1024 }),
+    radius: 0,
+    shape: "rect",
+  };
+  const erased: LocalMaskStroke = { id: "erased", mode: "erase", points: [{ x: 0.5, y: 0.5 }], radius: 36 };
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("draws the eraser as small as the picture it is checked on", () => {
+    const calls = mockCanvas(255);
+    // Checked on 256 pixels instead of 1024. At its full 36 pixels the eraser would wipe out the whole area.
+    expect(hasLocalMaskPaint([eyes, erased], { height: 1024, width: 1024 })).toBe(true);
+    expect(calls).toEqual([
+      ["fillRect", 50, 110, 100, 27.5],
+      ["arc", 128, 128, 9],
+    ]);
+  });
+
+  it("says no when the eraser left nothing", () => {
+    mockCanvas(0);
+    expect(hasLocalMaskPaint([eyes, erased], { height: 1024, width: 1024 })).toBe(false);
+  });
+
+  it("needs a stroke that paints", () => {
+    expect(hasLocalMaskPaint([], image)).toBe(false);
+    expect(hasLocalMaskPaint([{ ...eyes, points: [] }], image)).toBe(false);
+    expect(hasLocalMaskPaint([eyes], image)).toBe(true);
   });
 });
