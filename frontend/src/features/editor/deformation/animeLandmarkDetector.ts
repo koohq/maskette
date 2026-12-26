@@ -126,28 +126,32 @@ function distinctFaceBoxes(ranked: ReturnType<typeof rankFaceBoxes>) {
   return kept;
 }
 
-function createFallbackFaceBox(imageWidth: number, imageHeight: number): { box: FaceBox; score: number } {
-  const safeWidth = Math.max(1, imageWidth);
-  const safeHeight = Math.max(1, imageHeight);
-  const size = Math.min(safeWidth * 0.78, safeHeight * 0.68);
+type CentredBoxShape = { centreY: number; height: number; width: number };
+
+/**
+ * Centred boxes for when the detector finds no face, best guess first; the sizes and the centre are shares of the
+ * picture. Tall hair and ribbons push the face below the middle of the head, and a large crop then takes them in and
+ * reads a ribbon as an eye. On 15 generated heads the detector had missed, the first box fitted every one (0.86 or
+ * more), the second one only some (0.36-0.93); it stays for a face that fills more of the picture.
+ */
+const centredBoxShapes: readonly [CentredBoxShape, ...CentredBoxShape[]] = [
+  { centreY: 0.5, height: 0.54, width: 0.62 },
+  { centreY: 0.43, height: 0.68, width: 0.78 },
+];
+
+function createCentredFaceBox(area: FaceBox, shape: CentredBoxShape): { box: FaceBox; score: number } {
+  const width = Math.max(1, area.width);
+  const height = Math.max(1, area.height);
+  const size = Math.min(width * shape.width, height * shape.height);
 
   return {
     box: {
       height: size,
       width: size,
-      x: (safeWidth - size) / 2,
-      y: Math.max(0, safeHeight * 0.43 - size / 2),
+      x: area.x + (width - size) / 2,
+      y: area.y + Math.max(0, height * shape.centreY - size / 2),
     },
     score: 0,
-  };
-}
-
-/** The centred fallback crop, placed inside a region of interest (a four-view sheet holds four heads). */
-function createFallbackFaceBoxInRegion(region: FaceBox): { box: FaceBox; score: number } {
-  const fallback = createFallbackFaceBox(region.width, region.height);
-  return {
-    box: { ...fallback.box, x: fallback.box.x + region.x, y: fallback.box.y + region.y },
-    score: fallback.score,
   };
 }
 
@@ -303,7 +307,7 @@ export async function detectAnimeFaceBox(image: HTMLImageElement): Promise<Anime
   }
 
   const usedFallback = !faceEntry;
-  faceEntry ??= createFallbackFaceBox(width, height);
+  faceEntry ??= createCentredFaceBox({ height, width, x: 0, y: 0 }, centredBoxShapes[0]);
   return {
     box: faceEntry.box,
     imageHeight: height,
@@ -349,9 +353,6 @@ export async function detectAnimeLandmarksWithModel(
     console.warn("Anime face detector failed, using centered landmark crop", error);
   }
   if (regionOfInterest) ranked = ranked.filter((entry) => isBoxInsideRegion(entry.box, regionOfInterest));
-  const fallbackBox = regionOfInterest
-    ? createFallbackFaceBoxInRegion(regionOfInterest)
-    : createFallbackFaceBox(width, height);
   const { session: hrnetSession } = hrnetRuntime;
   const hrnetInputName = firstName(hrnetSession.inputNames, "input");
   const hrnetOutputName = firstName(hrnetSession.outputNames, "output");
@@ -403,8 +404,15 @@ export async function detectAnimeLandmarksWithModel(
     // The editor takes the first box that fits; single-face mode looks at all of them for a second face.
     if (!requireSingleFace && foundFace()) break;
   }
-  // The generated heads are centred, so the middle of the picture is the last guess when every box sits on hair.
-  if (!foundFace() && (!requireSingleFace || ranked.length > 0)) await tryFaceBox(fallbackBox);
+  // The generated heads are centred, so the middle of the picture is the last guess when every box sits on hair. A
+  // region of interest (a four-view sheet holds four heads) has its own middle.
+  if (!requireSingleFace || ranked.length > 0) {
+    const area = regionOfInterest ?? { height, width, x: 0, y: 0 };
+    for (const shape of centredBoxShapes) {
+      if (foundFace()) break;
+      await tryFaceBox(createCentredFaceBox(area, shape));
+    }
+  }
 
   const best = attempts.reduce<LandmarkFit | null>(
     (leader, attempt) => (!leader || attempt.quality > leader.quality ? attempt : leader),

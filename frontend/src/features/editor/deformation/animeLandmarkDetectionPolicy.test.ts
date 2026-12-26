@@ -160,6 +160,29 @@ for (const singleFace of [true, false]) {
     expect(result?.debug.candidates?.map(({ quality }) => Number(quality.toFixed(1)))).toEqual([0.1, 0.2, 0.9]);
   });
 }
+it("a larger, higher box in the middle is tried when the first one does not fit", async () => {
+  const { image, detectAnimeLandmarks } = await prepare(hairBoxes);
+  stubCanvas();
+  for (const peak of [0.1, 0.2, 0.3]) mock.run.mockResolvedValueOnce(heatmaps(peak));
+  mock.run.mockResolvedValueOnce(faceHeatmaps(0.9, 0.9));
+  const result = await detectAnimeLandmarks(image);
+  expect(mock.run).toHaveBeenCalledTimes(4);
+  const [first, second] = result?.debug.candidates?.slice(2).map(({ box }) => box) ?? [];
+  const middle = (box: typeof first) => (box?.y ?? 0) + (box?.height ?? 0) / 2;
+  expect(second?.width).toBeGreaterThan(first?.width ?? 0);
+  expect(middle(second)).toBeLessThan(middle(first));
+  expect(result?.debug.faceBox).toMatchObject(second ?? {});
+});
+it("the middle is that of the region of interest", async () => {
+  const { image, detectAnimeLandmarks } = await prepare(hairBoxes);
+  stubCanvas();
+  mock.run.mockResolvedValueOnce(heatmaps(0.1)).mockResolvedValueOnce(faceHeatmaps(0.9, 0.9));
+  const panel = { height: 480, width: 160, x: 0, y: 0 };
+  const result = await detectAnimeLandmarks(image, new AbortController().signal, true, panel);
+  const box = result?.debug.faceBox;
+  expect((box?.x ?? 0) + (box?.width ?? 0) / 2).toBeCloseTo(80);
+  expect(box?.width).toBeLessThan(160);
+});
 it("the editor stops at the first box that fits", async () => {
   const { image, detectAnimeLandmarks } = await prepare([...hairBoxes, face]);
   stubCanvas();
