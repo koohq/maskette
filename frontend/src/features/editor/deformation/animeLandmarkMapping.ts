@@ -376,7 +376,57 @@ export function mapAnimePointsToManualLandmarks(
   };
 }
 
-/** Brows from the two three-point brow groups, assigned to the nearer eye and ordered from the face center. */
+/**
+ * How much higher than the other a brow can sit before it counts as misread, in eye distances. The brows of 166 stored
+ * faces differed by 0.11 at most, apart from one read on a hair pin (0.21 and 0.30 in its two copies).
+ */
+const maxBrowHeightDifference = 0.14;
+
+/**
+ * The brow that was read on something above it, or null. The hair over the brows holds pins, ribbons and partings, so a
+ * misread brow is the higher one: that held for all 15 brows misread after a pin was drawn over them.
+ *
+ * The difference has to show against the line through the eyes and against the horizontal. The first alone is wrong when
+ * the eyes are the uneven pair, the second alone on a tilted head.
+ */
+function findMisreadBrow(
+  brows: { left: readonly DetectedPoint[]; right: readonly DetectedPoint[] },
+  leftEye: LandmarkPoint,
+  rightEye: LandmarkPoint,
+): "left" | "right" | null {
+  const eyeLine = { x: rightEye.x - leftEye.x, y: rightEye.y - leftEye.y };
+  const eyeDistance = Math.hypot(eyeLine.x, eyeLine.y);
+  if (!(eyeDistance > 1)) return null;
+
+  const center = (points: readonly DetectedPoint[]) => ({
+    x: points.reduce((sum, point) => sum + point.x, 0) / points.length,
+    y: points.reduce((sum, point) => sum + point.y, 0) / points.length,
+  });
+  const left = center(brows.left);
+  const right = center(brows.right);
+  // Positive when the left brow is the higher one.
+  const level = (right.y - left.y) / eyeDistance;
+  const alongEyes = ((right.y - left.y) * eyeLine.x - (right.x - left.x) * eyeLine.y) / eyeDistance ** 2;
+  if (Math.min(level, alongEyes) > maxBrowHeightDifference) return "left";
+  if (Math.max(level, alongEyes) < -maxBrowHeightDifference) return "right";
+  return null;
+}
+
+/** The points mirrored across the line that swaps the two eyes. */
+function mirrorAcrossFace(points: readonly DetectedPoint[], leftEye: LandmarkPoint, rightEye: LandmarkPoint) {
+  const across = { x: rightEye.x - leftEye.x, y: rightEye.y - leftEye.y };
+  const middle = { x: (leftEye.x + rightEye.x) / 2, y: (leftEye.y + rightEye.y) / 2 };
+  const lengthSquared = across.x ** 2 + across.y ** 2;
+  return points.map((point) => {
+    const offset = ((point.x - middle.x) * across.x + (point.y - middle.y) * across.y) / lengthSquared;
+    return { ...point, x: point.x - 2 * offset * across.x, y: point.y - 2 * offset * across.y };
+  });
+}
+
+/**
+ * Brows from the two three-point brow groups, assigned to the nearer eye and ordered from the face center. A brow that
+ * was read on a hair ornament takes the mirrored place of the other one.
+ */
 function deriveBrows(
   points: readonly DetectedPoint[],
   leftEye: LandmarkPoint,
@@ -407,10 +457,11 @@ function deriveBrows(
   const eyeY = Math.min(leftEye.y, rightEye.y);
   if (groups.some((group) => group.some((point) => point.y >= eyeY))) return undefined;
 
-  const firstBrow = toBrow(first);
-  const secondBrow = toBrow(second);
-  if (!firstBrow || !secondBrow) return undefined;
-  return firstIsLeft ? { left: firstBrow, right: secondBrow } : { left: secondBrow, right: firstBrow };
+  const sides = firstIsLeft ? { left: first, right: second } : { left: second, right: first };
+  const misread = findMisreadBrow(sides, leftEye, rightEye);
+  const left = toBrow(misread === "left" ? mirrorAcrossFace(sides.right, leftEye, rightEye) : sides.left);
+  const right = toBrow(misread === "right" ? mirrorAcrossFace(sides.left, leftEye, rightEye) : sides.right);
+  return left && right ? { left, right } : undefined;
 }
 
 export function normalizeAnimeDetailPoints(

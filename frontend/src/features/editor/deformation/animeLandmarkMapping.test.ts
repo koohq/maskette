@@ -116,6 +116,59 @@ describe("anime landmark mapping", () => {
     expect(mapAnimePointsToManualLandmarks(points, 1000, 1000)?.brows).toBeUndefined();
   });
 
+  describe("a brow read on a hair ornament", () => {
+    const browsOf = (points: DetectedPoint[]) => mapAnimePointsToManualLandmarks(points, 1000, 1000)?.brows;
+    const raise = (points: DetectedPoint[], indexes: readonly number[], by: number) =>
+      points.map((point, index) => (indexes.includes(index) ? { ...point, y: point.y - by } : point));
+    const lean = (points: DetectedPoint[], degrees: number) => {
+      const [sin, cos] = [Math.sin((degrees * Math.PI) / 180), Math.cos((degrees * Math.PI) / 180)];
+      return points.map(({ score, x, y }) => ({
+        score,
+        x: 500 + (x - 500) * cos - (y - 500) * sin,
+        y: 500 + (x - 500) * sin + (y - 500) * cos,
+      }));
+    };
+    const [leftBrow, rightBrow, leftEye] = [
+      [5, 6, 7],
+      [8, 9, 10],
+      [11, 12, 13, 14, 15, 16],
+    ];
+
+    // The eyes are 200 px apart, so 60 px is 0.3 eye distances. The face is symmetric: the mirrored brow is the real one.
+    it.each([
+      ["left", leftBrow],
+      ["right", rightBrow],
+    ])("takes the mirrored place of the other brow (%s)", (_side, brow) => {
+      expect(browsOf(raise(faceWithBrows(), brow!, 60))).toEqual(browsOf(faceWithBrows()));
+    });
+
+    it("is mirrored along the face on a tilted head", () => {
+      const brows = browsOf(lean(raise(faceWithBrows(), leftBrow!, 60), 10));
+      const expected = browsOf(lean(faceWithBrows(), 10));
+      expect(brows?.right).toEqual(expected?.right);
+      for (const part of ["inner", "outer", "peak"] as const) {
+        expect(brows?.left[part].x).toBeCloseTo(expected!.left[part].x, 2);
+        expect(brows?.left[part].y).toBeCloseTo(expected!.left[part].y, 2);
+      }
+    });
+
+    it("is not assumed for a small difference", () => {
+      const brows = browsOf(raise(faceWithBrows(), leftBrow!, 22));
+      expect(brows?.left.inner.y).toBeCloseTo(0.278);
+      expect(brows?.right.inner.y).toBeCloseTo(0.3);
+    });
+
+    it("is not assumed on a tilted head, where the brows follow the eyes", () => {
+      const brows = browsOf(lean(faceWithBrows(), 12));
+      expect(brows!.right.inner.y - brows!.left.inner.y).toBeGreaterThan(0.02);
+      expect(brows!.right.outer.y - brows!.left.outer.y).toBeGreaterThan(0.06);
+    });
+
+    it("is not assumed when the eyes are the uneven pair", () => {
+      expect(browsOf(raise(faceWithBrows(), leftEye!, 40))).toEqual(browsOf(faceWithBrows()));
+    });
+  });
+
   it("derives wider eye patch regions from reliable HRNet eye contour points", () => {
     const points: DetectedPoint[] = Array.from({ length: 28 }, () => ({
       score: 1,
