@@ -63,6 +63,7 @@ import {
 } from "./deformation/animeLandmarkDetector";
 import { drawAnnotationsToCanvas } from "./deformation/annotationExport";
 import {
+  arePlaceholderLandmarks,
   createPlaceholderLandmarks,
   type LandmarkPoint,
   type ManualLandmarkKey,
@@ -1743,7 +1744,7 @@ export const EditorWorkspace = forwardRef<EditorWorkspaceHandle, EditorWorkspace
   useEffect(() => {
     onStatusChange?.({
       detectingLandmarks: isDetectingLandmarks,
-      landmarksReady: Boolean(recipe.landmarks),
+      landmarksReady: Boolean(recipe.landmarks && !arePlaceholderLandmarks(recipe.landmarks)),
       zoomPercent,
       dirty: recipeHasEdits(recipe),
     });

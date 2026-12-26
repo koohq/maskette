@@ -133,6 +133,16 @@ export function createPlaceholderLandmarks(imageWidth: number, imageHeight: numb
   return { ...createDefaultLandmarks(1, 1), imageAspect: imageAspect(imageWidth, imageHeight) };
 }
 
+/** Whether these are still the untouched starting points, which say nothing about the face in the picture. */
+export function arePlaceholderLandmarks(landmarks: ManualLandmarks): boolean {
+  const { eyeRegions, brows, imageAspect: _aspect, ...points } = landmarks;
+  if (eyeRegions || brows) return false;
+  const placeholders = createDefaultLandmarks(1, 1);
+  return (Object.keys(points) as Array<keyof typeof points>).every(
+    (key) => points[key].x === placeholders[key].x && points[key].y === placeholders[key].y,
+  );
+}
+
 /** Height over width, as landmarks keep it. */
 export function imageAspect(imageWidth: number, imageHeight: number) {
   return Number((Math.max(1, imageHeight) / Math.max(1, imageWidth)).toFixed(4));

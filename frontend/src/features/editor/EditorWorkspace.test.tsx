@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { kigTheme } from "../../app/theme";
 import { EDITOR_TEST_TIMEOUT_MS } from "../../test/timeouts";
+import { createPlaceholderLandmarks } from "./deformation/landmarks";
 import { createEmptyRecipe, normalizeEditRecipe } from "./deformation/recipe";
 import type { EditorDraftState } from "./drafts/localDrafts";
 import { anchorEffectScale, EditorWorkspace, recipeHasEdits, rescaleAnchoredRecipe } from "./EditorWorkspace";
@@ -980,6 +981,32 @@ describe("EditorWorkspace", { timeout: EDITOR_TEST_TIMEOUT_MS }, () => {
             leftEye: { x: 0.42, y: 0.42 },
           }),
         }),
+      ),
+    );
+  });
+
+  it.each([
+    { found: false, name: "placeholders for a face that was not found", saved: undefined },
+    { found: false, name: "placeholders in a reopened edit", saved: createPlaceholderLandmarks(800, 1100) },
+    { found: true, name: "landmarks that were found", saved: undefined },
+  ])("reports landmarks as ready only when a face was found: $name", async ({ found, saved }) => {
+    const onStatusChange = vi.fn();
+    const face = { ...createPlaceholderLandmarks(800, 1100), chin: { x: 0.5, y: 0.8 } };
+    if (found) animeLandmarkerMocks.detectAnimeLandmarks.mockResolvedValueOnce({ controls: face, details: [] });
+    renderEditor({ initialLandmarks: saved, onStatusChange });
+    await waitFor(() => expect(pixiMocks.setImageUrl).toHaveBeenCalledWith("/candidate.webp"));
+
+    fireEvent.click(screen.getByTestId("editor-tool-face"));
+    const image = screen.getByTestId("editor-base-image") as HTMLImageElement;
+    Object.defineProperty(image, "complete", { configurable: true, value: true });
+    Object.defineProperty(image, "naturalWidth", { configurable: true, value: 800 });
+    Object.defineProperty(image, "naturalHeight", { configurable: true, value: 1100 });
+    fireEvent.load(image);
+
+    await waitFor(() => expect(screen.getByTestId("landmark-leftEye")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(onStatusChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ detectingLandmarks: false, landmarksReady: found }),
       ),
     );
   });

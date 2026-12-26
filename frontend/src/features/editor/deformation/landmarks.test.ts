@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  arePlaceholderLandmarks,
   createDefaultLandmarks,
   createPlaceholderLandmarks,
   normalizeLandmarks,
   resolveBrowLandmarks,
+  setManualLandmarkPoint,
 } from "./landmarks";
 import { createEmptyRecipe, normalizeEditRecipe } from "./recipe";
 
@@ -77,5 +79,17 @@ describe("editor landmarks", () => {
     const reopened = normalizeEditRecipe(JSON.parse(JSON.stringify({ ...createEmptyRecipe(), landmarks }))).landmarks!;
 
     expect(reopened.imageAspect).toBe(1.375);
+  });
+
+  it("tells untouched placeholders from landmarks that were found or moved", () => {
+    const placeholders = createPlaceholderLandmarks(800, 1100);
+
+    expect(arePlaceholderLandmarks(placeholders)).toBe(true);
+    // An edit saved while no face was found, before the image shape was recorded.
+    expect(arePlaceholderLandmarks(createDefaultLandmarks(1, 1))).toBe(true);
+    expect(arePlaceholderLandmarks(setManualLandmarkPoint(placeholders, "chin", { x: 0.5, y: 0.8 }))).toBe(false);
+    expect(arePlaceholderLandmarks(setManualLandmarkPoint(placeholders, "leftBrowPeak", { x: 0.4, y: 0.3 }))).toBe(
+      false,
+    );
   });
 });

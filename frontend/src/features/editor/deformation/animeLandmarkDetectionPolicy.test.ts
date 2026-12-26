@@ -190,10 +190,10 @@ it("the editor stops at the first box that fits", async () => {
   await detectAnimeLandmarks(image);
   expect(mock.run).toHaveBeenCalledTimes(1);
 });
-it("the editor still shows its best guess when nothing fits, and single-face mode does not", async () => {
+it("points that fit nowhere are no face, in single-face mode and in the editor", async () => {
   const { image, detectAnimeLandmarks } = await prepare(hairBoxes);
   stubCanvas();
   mock.run.mockResolvedValue(heatmaps(0.1));
   await expect(detectAnimeLandmarks(image, new AbortController().signal, true)).resolves.toBeNull();
-  await expect(detectAnimeLandmarks(image)).resolves.not.toBeNull();
+  await expect(detectAnimeLandmarks(image)).resolves.toBeNull();
 });

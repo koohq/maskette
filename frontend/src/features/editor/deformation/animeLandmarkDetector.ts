@@ -282,8 +282,8 @@ function preprocessCrop(image: HTMLImageElement, box: FaceBox, ort: OrtModule) {
 }
 
 /**
- * Finds the face landmarks. `regionOfInterest` (image pixels) pins the search to one part of the image: a four-view
- * sheet holds four heads, and only its front view is wanted.
+ * Finds the face landmarks, or null when the landmark model fits no face. `regionOfInterest` (image pixels) pins the
+ * search to one part of the image: a four-view sheet holds four heads, and only its front view is wanted.
  */
 export function detectAnimeLandmarks(
   image: HTMLImageElement,
@@ -432,7 +432,8 @@ export async function detectAnimeLandmarksWithModel(
   )
     return null;
   const chosen = await refitLandmarks(best);
-  if (requireSingleFace && chosen.quality < minLandmarkQuality) return null;
+  // Points that fit nowhere are no face. The editor then starts from placeholders and says that it found none.
+  if (chosen.quality < minLandmarkQuality) return null;
 
   return {
     controls: chosen.controls,
