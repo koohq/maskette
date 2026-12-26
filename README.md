@@ -160,6 +160,17 @@ revise the front view. Nothing outside the painted area changes. A revision
 in the chat redraws the whole picture, so besides what you asked for, the
 background color or the face's position and size may shift a little.
 
+## Matching the hair color to the design
+
+In the generated head shell front view, the hair sometimes comes out redder
+or more vivid than in the design. Open a version of the front view and press
+“Match hair color” at the top right: Maskette brings the hair color close to
+the design and saves the result as a new version. The original version stays,
+so you can compare the two. This does not cost any image generation.
+
+It adjusts the color that covers most of the hair. To change parts in another
+color, such as inner color or tips, use Local gen in the editor.
+
 ## Eye close-up
 
 The eyes are small in the head shell front view, so their design can be hard

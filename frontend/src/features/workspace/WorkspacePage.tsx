@@ -1,4 +1,11 @@
-import { IconDeviceFloppy, IconDownload, IconMessageCircle, IconPhoto, IconSparkles } from "@tabler/icons-react";
+import {
+  IconDeviceFloppy,
+  IconDownload,
+  IconMessageCircle,
+  IconPalette,
+  IconPhoto,
+  IconSparkles,
+} from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -55,6 +62,7 @@ import { readAutoEyeSymmetry } from "./autoFixPreferences";
 import { ExplorerPanel } from "./ExplorerPanel";
 import { correctEyeSymmetry, eyeSymmetryNote, supportsEyeSymmetryCorrection } from "./eyeSymmetryCorrection";
 import { HomeLink } from "./HomeLink";
+import { hairColourDesign, matchHairColour } from "./hairColourMatch";
 import { ThemeToggle } from "./ThemeToggle";
 import { useEditorDrafts } from "./useEditorDrafts";
 import { AgentResizeHandle, EditorTab, ImageLightbox } from "./WorkspaceChrome";
@@ -93,6 +101,7 @@ export function WorkspacePage() {
   const [dragging, setDragging] = useState(false);
   const [saving, setSaving] = useState(false);
   const [correctingEyes, setCorrectingEyes] = useState(false);
+  const [matchingHair, setMatchingHair] = useState(false);
   const editorRef = useRef<EditorWorkspaceHandle | null>(null);
   const seenImageIds = useRef<Set<string> | null>(null);
   const symmetryCheckedIds = useRef<Set<string> | null>(null);
@@ -101,6 +110,7 @@ export function WorkspacePage() {
   const images = conversation?.state.images ?? [];
   const activeVersion = images.find((image) => image.id === activeTabId) ?? null;
   const dirty = Boolean(editorStatus?.dirty);
+  const hairDesign = hairColourDesign(images, conversation?.state.approved_design_id, activeVersion);
   // The face tools find a face; a four-view sheet or an eye close-up has none to find.
   const limitedToolsNote = isTurnaroundRole(activeVersion?.role)
     ? "workspace.turnaroundTools"
@@ -337,17 +347,49 @@ export function WorkspacePage() {
         note: payload.annotationPrompt,
         recipe: payload.recipe,
       });
-      const created = updated.state.images[updated.state.images.length - 1];
-      if (!created) throw new Error("The saved version is missing from the project");
-      seenImageIds.current?.add(created.id);
       drafts.discard(activeVersion.id);
-      await refresh();
-      openVersion(created.id);
+      await openSavedVersion(updated);
       setToast({ text: t("workspace.savedVersion") });
     } catch (error) {
       reportError(error);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function openSavedVersion(updated: Conversation) {
+    const created = updated.state.images[updated.state.images.length - 1];
+    if (!created) throw new Error("The saved version is missing from the project");
+    seenImageIds.current?.add(created.id);
+    await refresh();
+    openVersion(created.id);
+  }
+
+  async function matchHair() {
+    if (!projectId || !activeVersion || !hairDesign) return;
+    setMatchingHair(true);
+    try {
+      const match = await matchHairColour({
+        designUrl: versionSourceUrl(projectId, hairDesign.id),
+        frontUrl: versionSourceUrl(projectId, activeVersion.id),
+      });
+      if (match.status !== "matched") {
+        setToast({ text: t(`workspace.hairColour.${match.status}`) });
+        return;
+      }
+      const updated = await saveManualVersion(projectId, {
+        baseImageId: activeVersion.id,
+        image: match.blob,
+        note: t("workspace.hairColour.note", { design: hairDesign.id }),
+        recipe: {},
+      });
+      // Edits begun on the front view while it was being matched are not in the new version: their draft stays.
+      await openSavedVersion(updated);
+      setToast({ text: t("workspace.hairColour.matched") });
+    } catch (error) {
+      reportError(error);
+    } finally {
+      setMatchingHair(false);
     }
   }
 
@@ -548,6 +590,27 @@ export function WorkspacePage() {
                     >
                       <IconSparkles size={14} />
                       {t("workspace.regenerateFromAnnotations")}
+                    </button>
+                  ) : null}
+                  {/* Also there on a design, where it cannot be used: coming and going, it would move its neighbours. */}
+                  {activeVersion.role === "front" || activeVersion.role === "design" ? (
+                    <button
+                      className="ide-button"
+                      disabled={!hairDesign || dirty || running || saving || correctingEyes || matchingHair}
+                      onClick={() => void matchHair()}
+                      title={
+                        !hairDesign
+                          ? t("workspace.hairColour.frontOnly")
+                          : dirty
+                            ? t("workspace.hairColour.saveFirst")
+                            : t("workspace.hairColour.hint", { design: hairDesign.id })
+                      }
+                      type="button"
+                    >
+                      <IconPalette size={14} />
+                      <span className="ide-button-label-wide">
+                        {matchingHair ? t("workspace.hairColour.busy") : t("workspace.hairColour.match")}
+                      </span>
                     </button>
                   ) : null}
                   <a

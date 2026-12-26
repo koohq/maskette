@@ -501,6 +501,7 @@
   move to a second row instead of pushing the controls out of sight. */
 .ide-toolbar {
   align-items: center;
+  container-type: inline-size;
   display: flex;
   flex-shrink: 0;
   flex-wrap: wrap;
@@ -530,6 +531,18 @@
   gap: 2px 4px;
   justify-content: flex-end;
   margin-left: auto;
+}
+
+/* In a narrow canvas column this button shows its icon only, so the actions stay on one row. Its name is still read out
+  and shown on hover. */
+@container (max-width: 480px) {
+  .ide-button-label-wide {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    width: 1px;
+  }
 }
 
 .ide-canvas {

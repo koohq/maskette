@@ -366,7 +366,7 @@ export function createSizedCanvas(width: number, height: number): HTMLCanvasElem
 
 export function requireContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("2D canvas is unavailable for the eye symmetry correction");
+  if (!context) throw new Error("2D canvas is unavailable");
   return context;
 }
 

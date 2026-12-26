@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { forwardRef } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -46,6 +46,8 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false 
 const refresh = vi.fn(async () => undefined);
 const saveManualVersion = vi.fn();
 const correctEyeSymmetry = vi.fn();
+const matchHairColour = vi.fn();
+const discardDraft = vi.fn();
 
 vi.mock("../agent/useConversation", () => ({
   // A fresh conversation object per render, the way the real hook hands over a new fetch result.
@@ -69,8 +71,13 @@ vi.mock("./eyeSymmetryCorrection", async (importOriginal) => ({
   correctEyeSymmetry: (...args: unknown[]) => correctEyeSymmetry(...args),
 }));
 
+vi.mock("./hairColourMatch", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./hairColourMatch")>()),
+  matchHairColour: (...args: unknown[]) => matchHairColour(...args),
+}));
+
 vi.mock("./useEditorDrafts", () => ({
-  useEditorDrafts: () => ({ draftIds: new Set<string>(), discard: vi.fn(), loaded: null, schedule: vi.fn() }),
+  useEditorDrafts: () => ({ draftIds: new Set<string>(), discard: discardDraft, loaded: null, schedule: vi.fn() }),
 }));
 
 vi.mock("../editor/EditorWorkspace", () => ({
@@ -200,5 +207,73 @@ describe("WorkspacePage automatic eye symmetry", () => {
     await settle();
 
     expect(correctEyeSymmetry).not.toHaveBeenCalled();
+  });
+});
+
+describe("WorkspacePage hair colour", () => {
+  beforeAll(async () => {
+    await i18n.changeLanguage("ja");
+  });
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    conversation.state.images = [
+      version("design-1", "design", "agent"),
+      { ...version("front-1", "front", "agent"), parent_id: "design-1" },
+    ];
+    conversation.state.approved_design_id = "design-1";
+    conversation.state.current_front_id = "front-1";
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+    conversation.state.images = [];
+    conversation.state.approved_design_id = null;
+    conversation.state.current_front_id = null;
+  });
+
+  const button = () => screen.findByRole("button", { name: "髪の色を合わせる" });
+
+  it("saves the front view with the design's hair colour as a new version", async () => {
+    const blob = new Blob(["matched"], { type: "image/png" });
+    matchHairColour.mockResolvedValue({ blob, status: "matched" });
+    saveManualVersion.mockImplementation(async () => {
+      conversation.state.images = [...conversation.state.images, version("front-2", "front", "manual")];
+      return conversation;
+    });
+    render(page());
+    fireEvent.click(await button());
+
+    await waitFor(() => expect(saveManualVersion).toHaveBeenCalledTimes(1));
+    expect(matchHairColour).toHaveBeenCalledWith({
+      designUrl: "/api/agent/conversations/p1/versions/design-1/source",
+      frontUrl: "/api/agent/conversations/p1/versions/front-1/source",
+    });
+    expect(saveManualVersion).toHaveBeenCalledWith("p1", {
+      baseImageId: "front-1",
+      image: blob,
+      note: "髪の色を設定画（design-1）に合わせました。",
+      recipe: {},
+    });
+    await screen.findByText("髪の色を設定画に合わせ、新しいバージョンとして保存しました。");
+    // An edit begun on the front view meanwhile is not in the new version.
+    expect(discardDraft).not.toHaveBeenCalled();
+  });
+
+  it("saves nothing when the colour is already right", async () => {
+    matchHairColour.mockResolvedValue({ status: "same" });
+    render(page());
+    fireEvent.click(await button());
+
+    await screen.findByText("髪の色は既に設定画とほぼ同じです。");
+    expect(saveManualVersion).not.toHaveBeenCalled();
+  });
+
+  it("cannot be used on a design", async () => {
+    conversation.state.images = [version("design-1", "design", "agent")];
+    conversation.state.current_front_id = null;
+    render(page());
+    expect((await button()).hasAttribute("disabled")).toBe(true);
   });
 });

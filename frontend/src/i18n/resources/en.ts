@@ -82,6 +82,18 @@ const en: TranslationResource = {
     toggleTheme: "Toggle theme",
     busy: "The assistant is working, please try again shortly.",
     savedVersion: "Saved as a new version",
+    hairColour: {
+      match: "Match hair color",
+      busy: "Matching…",
+      hint: "Match the hair color to the design ({{design}}) and save the result as a new version",
+      frontOnly: "Available on a front view made from a design",
+      saveFirst: "Save your edits first to use this",
+      note: "Matched the hair color to the design ({{design}}).",
+      matched: "Matched the hair color to the design and saved the result as a new version.",
+      same: "The hair color is already close to the design.",
+      unreadable:
+        "Could not read the hair color. In the editor, open “Local gen”, paint over the hair, describe the color you want and regenerate.",
+    },
     autoSymmetryNote: {
       height:
         "Automatic correction: the eye on the {{lower}} sat {{px}} px lower than the one on the {{higher}}. The eye on the {{master}} was mirrored over the one on the {{target}}, so both eyes are now level.",

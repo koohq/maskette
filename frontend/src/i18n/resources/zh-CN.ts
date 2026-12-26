@@ -79,6 +79,17 @@ const zhCN = {
     toggleTheme: "切换主题",
     busy: "助手正在处理，请稍后再试。",
     savedVersion: "已保存为新版本",
+    hairColour: {
+      match: "匹配发色",
+      busy: "正在匹配…",
+      hint: "将发色调整为与设定图（{{design}}）一致，并保存为新版本",
+      frontOnly: "可用于由设定图生成的正视图",
+      saveFirst: "保存当前编辑后即可使用",
+      note: "已将发色调整为与设定图（{{design}}）一致。",
+      matched: "已将发色调整为与设定图一致，并保存为新版本。",
+      same: "发色已与设定图基本一致。",
+      unreadable: "无法读取发色。请在编辑器的“局部生成”中涂抹头发，写明想要的颜色后重新生成。",
+    },
     autoSymmetryNote: {
       height:
         "自动修正：画面{{lower}}的眼睛比{{higher}}的低 {{px}} px。已把{{master}}的眼睛镜像后覆盖到{{target}}眼睛的位置，使两只眼睛高度一致。",

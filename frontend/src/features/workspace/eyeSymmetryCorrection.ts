@@ -23,6 +23,7 @@ import {
   requireContext,
 } from "../editor/deformation/eyeSymmetry";
 import type { LandmarkPoint, ManualLandmarks } from "../editor/deformation/landmarks";
+import { canvasToPngBlob, loadImageElement } from "./versionPixels";
 
 /**
  * Roles generated from the user's references or from an earlier version, which can therefore inherit an uneven eye
@@ -156,43 +157,4 @@ function eyesHaveDifferentColours(
     return irisColour(context.getImageData(0, 0, irisSampleSize, irisSampleSize).data);
   };
   return irisColoursDiffer(sample(landmarks.leftEye, "left"), sample(landmarks.rightEye, "right"));
-}
-
-function loadImageElement(url: string, signal?: AbortSignal): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    const abort = () => {
-      image.onload = null;
-      image.onerror = null;
-      reject(new DOMException("Eye symmetry correction was cancelled", "AbortError"));
-    };
-    if (signal?.aborted) {
-      abort();
-      return;
-    }
-    signal?.addEventListener("abort", abort, { once: true });
-    image.onload = () => {
-      signal?.removeEventListener("abort", abort);
-      resolve(image);
-    };
-    image.onerror = () => {
-      signal?.removeEventListener("abort", abort);
-      reject(new Error("Unable to load the generated image for the eye symmetry correction"));
-    };
-    // The API is another origin than the screen; it answers with CORS, so the canvas stays readable.
-    image.crossOrigin = "anonymous";
-    image.src = url;
-  });
-}
-
-function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) {
-        resolve(blob);
-        return;
-      }
-      reject(new Error("Unable to encode the corrected image"));
-    }, "image/png");
-  });
 }
