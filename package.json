@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "GPL-3.0-or-later",
-  "packageManager": "pnpm@12.29.0",
+  "packageManager": "pnpm@12.30.1",
   "scripts": {
     "dev": "tauri dev",
     "tauri": "tauri",
@@ -29,7 +29,7 @@
     "deps:interactive": "pnpm up -r -i --latest"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
+    "@biomejs/biome": "^2.6.12",
     "@tauri-apps/cli": "^2.13.1",
     "@tsconfig/node26": "^26.0.2",
     "@tsconfig/strictest": "^2.0.9",
