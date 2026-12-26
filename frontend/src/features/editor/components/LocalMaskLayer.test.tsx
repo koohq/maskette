@@ -45,4 +45,35 @@ describe("LocalMaskLayer", () => {
     expect(eraseStroke).toHaveAttribute("fill", "black");
     expect(eraseStroke).not.toHaveAttribute("fill", expect.stringContaining("255,255,255"));
   });
+
+  it("shows a rectangle at its corners, and nothing while its numbers do not fit", () => {
+    render(
+      <LocalMaskLayer
+        brushPreview={null}
+        height={1000}
+        strokes={[
+          {
+            id: "area",
+            mode: "brush",
+            points: [
+              { x: 0.25, y: 0.5 },
+              { x: 0.75, y: 0.6 },
+            ],
+            radius: 0,
+            shape: "rect",
+          },
+          { id: "unfinished", mode: "brush", points: [], radius: 0, shape: "rect" },
+        ]}
+        width={800}
+      />,
+    );
+
+    const area = screen.getByTestId("local-mask-stroke-area");
+    expect(area.tagName.toLowerCase()).toBe("rect");
+    expect(area).toHaveAttribute("fill", "white");
+    expect(["x", "y", "width", "height"].map((name) => Math.round(Number(area.getAttribute(name))))).toEqual([
+      200, 500, 400, 100,
+    ]);
+    expect(screen.queryByTestId("local-mask-stroke-unfinished")).toBeNull();
+  });
 });

@@ -66,6 +66,22 @@ function renderStroke(stroke: LocalMaskStroke, safeWidth: number, safeHeight: nu
   if (stroke.points.length === 0) return null;
   const color = stroke.mode === "erase" ? "black" : "white";
 
+  const [start, end] = stroke.points;
+  if (stroke.shape === "rect") {
+    if (!start || !end) return null;
+    return (
+      <rect
+        key={stroke.id}
+        data-testid={`local-mask-stroke-${stroke.id}`}
+        fill={color}
+        height={(end.y - start.y) * safeHeight}
+        width={(end.x - start.x) * safeWidth}
+        x={start.x * safeWidth}
+        y={start.y * safeHeight}
+      />
+    );
+  }
+
   const firstPoint = stroke.points[0];
   if (stroke.points.length === 1 && firstPoint) {
     const point = firstPoint;

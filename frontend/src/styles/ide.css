@@ -939,6 +939,50 @@ body.agent-resizing {
   gap: 8px;
 }
 
+/* The number fields of a painted rectangle: four in a row, in a panel about 215px wide. */
+.ide-mask-area {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.ide-mask-area legend {
+  color: var(--ide-text-muted);
+  font-size: 12px;
+  margin-bottom: 4px;
+  padding: 0;
+}
+
+.ide-mask-area-fields {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.ide-mask-area label {
+  color: var(--ide-text-muted);
+  display: flex;
+  flex-direction: column;
+  font-size: 11px;
+  gap: 2px;
+}
+
+/* The step buttons would leave no room for four digits; the arrow keys still step the number. */
+.ide-mask-area .ide-input {
+  appearance: textfield;
+  font-size: 12px;
+  padding: 4px 6px;
+}
+
+.ide-mask-area .ide-input::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+.ide-mask-area .ide-input[aria-invalid="true"] {
+  border-color: var(--ide-danger);
+}
+
 .ide-reference-chip {
   align-items: center;
   border: 1px solid var(--ide-border);

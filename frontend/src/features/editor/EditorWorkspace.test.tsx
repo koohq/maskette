@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { kigTheme } from "../../app/theme";
 import { EDITOR_TEST_TIMEOUT_MS } from "../../test/timeouts";
+import { animeFaceLandmarks } from "./deformation/fixtures/animeFace";
 import { createPlaceholderLandmarks } from "./deformation/landmarks";
 import { createEmptyRecipe, normalizeEditRecipe } from "./deformation/recipe";
 import type { EditorDraftState } from "./drafts/localDrafts";
@@ -133,6 +134,7 @@ function mockLocalMaskCanvas(hasPaint: boolean, canvasSizes: Array<{ height: num
     clearRect: vi.fn(),
     drawImage: vi.fn(),
     fill: vi.fn(),
+    fillRect: vi.fn(),
     fillStyle: "",
     fillText: vi.fn(),
     font: "",
@@ -437,6 +439,35 @@ describe("EditorWorkspace", { timeout: EDITOR_TEST_TIMEOUT_MS }, () => {
       expect(preview.tagName.toLowerCase()).toBe("circle");
       expect(preview).toHaveAttribute("stroke-dasharray", "8 6");
     } finally {
+      restoreCanvas();
+    }
+  });
+
+  it("sends the area a button painted, without a stroke of the brush", async () => {
+    const restoreCanvas = mockLocalMaskCanvas(true);
+    const restoreImage = mockBlobImageDimensions(1280, 720);
+    const onLocalGenerate = vi.fn();
+    const onDraftChange = vi.fn();
+    try {
+      renderEditor({ initialLandmarks: animeFaceLandmarks, onDraftChange, onLocalGenerate });
+      await waitFor(() => expect(pixiMocks.setImageUrl).toHaveBeenCalledWith("/candidate.webp"));
+
+      fireEvent.click(screen.getByTestId("editor-tool-local-generate"));
+      fireEvent.click(screen.getByTestId("local-mask-part-eyes"));
+
+      const [stroke] = onDraftChange.mock.lastCall?.[0].maskStrokes ?? [];
+      expect(stroke).toMatchObject({ mode: "brush", part: "eyes", shape: "rect" });
+      expect(screen.getByTestId(`local-mask-stroke-${stroke.id}`)).toBeInTheDocument();
+
+      await waitFor(() => expect(screen.getByTestId("editor-local-generate-submit")).toBeEnabled());
+      fireEvent.click(screen.getByTestId("editor-local-generate-submit"));
+      await waitFor(() => expect(onLocalGenerate).toHaveBeenCalled());
+
+      fireEvent.click(screen.getByTestId("local-mask-clear"));
+      expect(onDraftChange.mock.lastCall?.[0].maskStrokes).toEqual([]);
+      expect(screen.getByTestId("local-mask-area-left")).toHaveValue(null);
+    } finally {
+      restoreImage();
       restoreCanvas();
     }
   });

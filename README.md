@@ -124,10 +124,15 @@ editor.
 
 1. In “Images” on the left, open a version of the front view, then choose
    “Local gen” at the far left.
-2. With the brush, paint both eyes as one connected area, including the upper
-   and lower lashes and the outer corners. Do not paint the brows or the
-   nose. Painting both eyes together, a little generously, gives a cleaner
-   result than painting each eye small.
+2. Press “Both eyes”. It paints both eyes as one connected area, including the
+   upper and lower lashes and the outer corners, and avoids the brows and the
+   nose where it can.
+   - Adjust the area with “Extra margin” or the numbers for left, top, width
+     and height, and touch it up with the brush and the eraser. Painting both
+     eyes together, a little generously, gives a cleaner result than painting
+     each eye small.
+   - When the button is off, or to change another spot such as a hair
+     ornament, paint with the numbers or the brush.
 3. In “Describe the change”, write what to change and what to keep.
    - To match the iris color to the art: “Change only the iris color to
      match the character art in the reference (no more vivid than the art).

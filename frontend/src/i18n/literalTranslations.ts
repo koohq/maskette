@@ -450,7 +450,22 @@ const en: Record<string, string> = {
   "点击图像添加标记点。": "Click the image to add a marker.",
   "选择一个标记点后填写说明。": "Select a marker, then add notes.",
   圈出要改的地方: "Mark the area to change",
-  "在图片上涂抹要修改的区域。": "Paint the area to change on the image.",
+  "请用按钮、数值或笔刷涂抹要修改的区域。": "Paint the area to change with a button, numbers, or the brush.",
+  双眼: "Both eyes",
+  外侧余量: "Extra margin",
+  "正在识别关键点，完成后即可使用这些按钮。": "Detecting landmarks. The buttons work once that is done.",
+  "没有识别到关键点的部分不能用按钮涂抹。请用数值或笔刷涂抹，或者在左侧的“眼睛”“嘴巴”中把关键点拖到正确的位置。":
+    "The buttons need landmarks, and some were not found. Paint with numbers or the brush, or drag the landmarks into place in “Eyes” and “Mouth” on the left.",
+  "这张图片不识别关键点，因此不能使用这些按钮。请用数值或笔刷涂抹。":
+    "Landmarks are not detected in this image, so the buttons are off. Paint with numbers or the brush.",
+  "用数值涂抹矩形（像素）": "Paint a rectangle by numbers (pixels)",
+  左: "Left",
+  上: "Top",
+  宽: "Width",
+  高: "Height",
+  "请在左、上、宽、高中都填写整数。": "Enter whole numbers for left, top, width and height.",
+  "宽和高至少为 1。": "Width and height must be at least 1.",
+  再涂一个矩形: "Paint another rectangle",
   描述怎么改: "Describe the change",
   "例如：耳朵边缘不要留这么多毛刺": "e.g. Fewer jagged edges around the ears",
   边缘处理: "Edge finish",
@@ -882,7 +897,7 @@ const ja: Record<string, string> = {
   "调整眉毛上下、粗细、长短、间距、倾斜和眉峰。": "眉の上下位置・太さ・長さ・間隔・傾き・眉山を調整します。",
   "调整眼睛大小、上下、眼高、长度、眼距、眼睑、眼瞳、眼尾和倾斜。":
     "目の大きさ・上下位置・縦幅・横幅・間隔・まぶた・瞳・目尻・傾きを調整します。",
-  "涂抹要修改的区域，提交给 AI 只重做这一块。": "直したい範囲をブラシで塗ると、AI がその範囲を中心に描き直します。",
+  "涂抹要修改的区域，提交给 AI 只重做这一块。": "直したい範囲を塗ると、AI がその範囲だけを描き直します。",
   上下: "上下位置",
   粗细: "太さ",
   长短: "長さ",
@@ -920,7 +935,22 @@ const ja: Record<string, string> = {
   "点击图像添加标记点。": "画像をクリックしてマーカーを追加します。",
   "选择一个标记点后填写说明。": "マーカーを選択してから説明を入力してください。",
   圈出要改的地方: "直したい範囲を塗る",
-  "在图片上涂抹要修改的区域。": "画像の上で、直したい範囲を塗ってください。",
+  "请用按钮、数值或笔刷涂抹要修改的区域。": "ボタン・数値・ブラシのいずれかで、直したい範囲を塗ってください。",
+  双眼: "両目",
+  外侧余量: "外側の余裕",
+  "正在识别关键点，完成后即可使用这些按钮。": "キーポイントを認識中です。終わるとボタンを使用できます。",
+  "没有识别到关键点的部分不能用按钮涂抹。请用数值或笔刷涂抹，或者在左侧的“眼睛”“嘴巴”中把关键点拖到正确的位置。":
+    "キーポイントを認識できなかった部分はボタンでは塗れません。数値かブラシで塗ってください。左端の「目」「口」でキーポイントを正しい位置へドラッグすると、ボタンでも塗れます。",
+  "这张图片不识别关键点，因此不能使用这些按钮。请用数值或笔刷涂抹。":
+    "この画像では数値かブラシで塗ってください。キーポイントを認識しないため、ボタンは使用できません。",
+  "用数值涂抹矩形（像素）": "数値で四角形を塗る（ピクセル）",
+  左: "左",
+  上: "上",
+  宽: "幅",
+  高: "高さ",
+  "请在左、上、宽、高中都填写整数。": "左・上・幅・高さの全てに整数を入力してください。",
+  "宽和高至少为 1。": "幅と高さは 1 以上にしてください。",
+  再涂一个矩形: "四角形をもう 1 つ塗る",
   描述怎么改: "どう変えるかを書く",
   "例如：耳朵边缘不要留这么多毛刺": "例：耳の縁のギザギザを減らす",
   边缘处理: "境目の仕上げ",
@@ -970,6 +1000,14 @@ const patterns: LiteralPattern[] = [
       const [ja, en] = names[kind ?? ""] ?? ["注釈", "Annotation"];
       return `${locale === "ja" ? ja : en} ${index}`;
     },
+  },
+  {
+    // A rectangle typed in numbers that does not fit (LocalMaskAreaControls).
+    match: /^矩形超出了图片（宽 (\d+)、高 (\d+)）。请调整到图片以内。$/,
+    replace: ([, width, height], locale) =>
+      locale === "ja"
+        ? `四角形が画像（幅 ${width}・高さ ${height}）からはみ出しています。画像の中に収めてください。`
+        : `The rectangle goes outside the image (${width} wide, ${height} high). Keep it inside.`,
   },
   {
     match: /^关键点\s+(.+)$/,

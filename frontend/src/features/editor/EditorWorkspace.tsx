@@ -52,6 +52,7 @@ import { type EditorTool, EditorToolRail } from "./components/EditorToolRail";
 import { EyeControls } from "./components/EyeControls";
 import { FaceControls } from "./components/FaceControls";
 import { LiquifyControls, type LiquifyToolMode } from "./components/LiquifyControls";
+import { LocalMaskAreaControls } from "./components/LocalMaskAreaControls";
 import { LocalMaskLayer } from "./components/LocalMaskLayer";
 import { MouthControls } from "./components/MouthControls";
 import { anchorRecipeToImage, type ImageCoordinates, validImageCoordinates } from "./core/imageCoordinates";
@@ -107,6 +108,7 @@ import {
   type LocalMaskMode,
   type LocalMaskStroke,
 } from "./localGeneration";
+import { defaultAreaMargin } from "./localMaskAreas";
 
 export type { EditorDraftState } from "./drafts/localDrafts";
 export type { EditorLocalGeneratePayload, EditorLocalReferenceOption } from "./localGeneration";
@@ -529,6 +531,7 @@ export const EditorWorkspace = forwardRef<EditorWorkspaceHandle, EditorWorkspace
   const [extraReferenceDescription, setExtraReferenceDescription] = useState("");
   const [localMaskMode, setLocalMaskMode] = useState<LocalMaskMode>("brush");
   const [localMaskRadius, setLocalMaskRadius] = useState(36);
+  const [localMaskMargin, setLocalMaskMargin] = useState(defaultAreaMargin);
   const [localMaskStrokes, setLocalMaskStrokes] = useState<LocalMaskStroke[]>(() => initialMaskStrokes ?? []);
   const restoredMaskStrokesRef = useRef<LocalMaskStroke[] | null>(initialMaskStrokes ?? null);
   const [localMaskBrushPreview, setLocalMaskBrushPreview] = useState<{ radius: number; x: number; y: number } | null>(
@@ -2406,10 +2409,22 @@ export const EditorWorkspace = forwardRef<EditorWorkspaceHandle, EditorWorkspace
     if (activeTool === "local-generate") {
       const hasMask = hasLocalMaskPaint(localMaskStrokes);
       const canSubmitLocalGenerate = hasMask && !isRegenerating;
+      // Its fields already say what is missing.
+      const isTypingArea = localMaskStrokes.some((stroke) => stroke.points.length === 0);
 
       return (
         <Stack gap={1.75} data-testid="local-generate-controls">
           <LocalGenerateStep index={1} title="圈出要改的地方">
+            <LocalMaskAreaControls
+              canPlaceLandmarks={canShowLandmarkToggle}
+              image={{ height: stageHeight, width: stageWidth }}
+              isDetectingLandmarks={isDetectingLandmarks}
+              landmarks={currentLandmarks}
+              margin={localMaskMargin}
+              onMarginChange={setLocalMaskMargin}
+              onStrokesChange={setLocalMaskStrokes}
+              strokes={localMaskStrokes}
+            />
             <Group gap={0.75} wrap="wrap">
               <Button
                 data-testid="local-mask-mode-brush"
@@ -2449,9 +2464,9 @@ export const EditorWorkspace = forwardRef<EditorWorkspaceHandle, EditorWorkspace
                 {localMaskRadius}
               </Text>
             </Group>
-            {!hasMask ? (
+            {!hasMask && !isTypingArea ? (
               <Text c="red" size="xs">
-                在图片上涂抹要修改的区域。
+                请用按钮、数值或笔刷涂抹要修改的区域。
               </Text>
             ) : null}
           </LocalGenerateStep>
