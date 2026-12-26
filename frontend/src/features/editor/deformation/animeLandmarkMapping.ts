@@ -1,4 +1,4 @@
-import type { BrowLandmark, LandmarkPoint, ManualLandmarks } from "./landmarks";
+import { type BrowLandmark, imageAspect, type LandmarkPoint, type ManualLandmarks } from "./landmarks";
 
 export type FaceBox = {
   height: number;
@@ -373,6 +373,7 @@ export function mapAnimePointsToManualLandmarks(
     mouthRight: normalizePoint(mouth.right, imageWidth, imageHeight),
     eyeRegions,
     ...(brows ? { brows } : {}),
+    imageAspect: imageAspect(imageWidth, imageHeight),
   };
 }
 

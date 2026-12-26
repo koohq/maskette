@@ -56,6 +56,7 @@ describe("anime landmark mapping", () => {
         left: { radiusBottomY: 0.028, radiusTopY: 0.028, radiusX: 0.05, radiusY: 0.028 },
         right: { radiusBottomY: 0.028, radiusTopY: 0.028, radiusX: 0.05, radiusY: 0.028 },
       },
+      imageAspect: 0.8,
     });
   });
 
@@ -86,6 +87,7 @@ describe("anime landmark mapping", () => {
         left: { radiusBottomY: 0.072, radiusTopY: 0.072, radiusX: 0.05, radiusY: 0.072 },
         right: { radiusBottomY: 0.072, radiusTopY: 0.072, radiusX: 0.05, radiusY: 0.072 },
       },
+      imageAspect: 1,
     });
   });
 

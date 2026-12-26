@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createDefaultLandmarks, normalizeLandmarks } from "./landmarks";
+import {
+  createDefaultLandmarks,
+  createPlaceholderLandmarks,
+  normalizeLandmarks,
+  resolveBrowLandmarks,
+} from "./landmarks";
+import { createEmptyRecipe, normalizeEditRecipe } from "./recipe";
 
 describe("editor landmarks", () => {
   it("creates default face anchors from established editor proportions", () => {
@@ -44,5 +50,32 @@ describe("editor landmarks", () => {
     expect(normalized.chin).toEqual({ x: 0.5, y: 0.7 });
     expect(normalized.jawLeft).toEqual({ x: 0.39, y: 0.6 });
     expect(normalized.jawRight).toEqual({ x: 0.61, y: 0.6 });
+  });
+
+  it("estimates the brows at the same height over the eyes on any image shape", () => {
+    const heightInEyeDistances = (width: number, height: number) => {
+      const landmarks = createPlaceholderLandmarks(width, height);
+      const brow = resolveBrowLandmarks(landmarks).left.inner;
+      return ((landmarks.leftEye.y - brow.y) * height) / ((landmarks.rightEye.x - landmarks.leftEye.x) * width);
+    };
+
+    expect(heightInEyeDistances(800, 1100)).toBeCloseTo(0.45);
+    expect(heightInEyeDistances(1000, 1000)).toBeCloseTo(0.45);
+    expect(heightInEyeDistances(1536, 1024)).toBeCloseTo(0.45);
+  });
+
+  it("keeps the estimated brows of an edit saved without the image shape", () => {
+    const saved = createDefaultLandmarks(1, 1);
+    const reopened = normalizeEditRecipe({ ...createEmptyRecipe(), landmarks: saved }).landmarks!;
+
+    expect(reopened.imageAspect).toBeUndefined();
+    expect(resolveBrowLandmarks(reopened).left.inner.y).toBeCloseTo(0.42 - 0.16 * 0.45);
+  });
+
+  it("keeps the image shape when an edit is saved and reopened", () => {
+    const landmarks = createPlaceholderLandmarks(800, 1100);
+    const reopened = normalizeEditRecipe(JSON.parse(JSON.stringify({ ...createEmptyRecipe(), landmarks }))).landmarks!;
+
+    expect(reopened.imageAspect).toBe(1.375);
   });
 });

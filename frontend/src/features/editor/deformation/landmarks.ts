@@ -38,6 +38,11 @@ export type ManualLandmarks = {
         right: BrowLandmark;
       }
     | undefined;
+  /**
+   * Height over width of the image the points are shares of; the brow estimate needs it to turn a width into a height.
+   * Edits saved before it was recorded lack it, and their estimated brows stay where they were.
+   */
+  imageAspect?: number | undefined;
 };
 
 export type BrowLandmarkKey =
@@ -123,6 +128,16 @@ export function createDefaultLandmarks(width: number, height: number): ManualLan
   };
 }
 
+/** Starting points to drag into place when no face was found, as shares of the image. */
+export function createPlaceholderLandmarks(imageWidth: number, imageHeight: number): ManualLandmarks {
+  return { ...createDefaultLandmarks(1, 1), imageAspect: imageAspect(imageWidth, imageHeight) };
+}
+
+/** Height over width, as landmarks keep it. */
+export function imageAspect(imageWidth: number, imageHeight: number) {
+  return Number((Math.max(1, imageHeight) / Math.max(1, imageWidth)).toFixed(4));
+}
+
 export function completeLandmarks(landmarks: Partial<ManualLandmarks> | ManualLandmarks): ManualLandmarks {
   const defaults = createDefaultLandmarks(1, 1);
   const leftEye = landmarks.leftEye ?? defaults.leftEye;
@@ -153,6 +168,7 @@ export function completeLandmarks(landmarks: Partial<ManualLandmarks> | ManualLa
     mouthRight: landmarks.mouthRight ?? { x: mouthCenter.x + mouthHalfWidth, y: mouthCenter.y },
     eyeRegions: landmarks.eyeRegions,
     brows: landmarks.brows,
+    imageAspect: landmarks.imageAspect,
   };
 }
 
@@ -170,6 +186,7 @@ export function normalizeLandmarks(landmarks: ManualLandmarks, width: number, he
     mouthRight: normalizePoint(completed.mouthRight, width, height),
     eyeRegions: completed.eyeRegions,
     brows: completed.brows,
+    imageAspect: imageAspect(width, height),
   };
 }
 
@@ -181,16 +198,18 @@ export function resolveBrowLandmarks(landmarks: ManualLandmarks): { left: BrowLa
   if (landmarks.brows) return landmarks.brows;
 
   const eyeDistance = Math.max(0.02, Math.abs(landmarks.rightEye.x - landmarks.leftEye.x));
+  // The same distance as a share of the image height.
+  const eyeDistanceDown = eyeDistance / (landmarks.imageAspect ?? 1);
   const estimate = (eye: LandmarkPoint, otherEye: LandmarkPoint): BrowLandmark => {
     const inward = eye.x <= otherEye.x ? 1 : -1;
-    const y = eye.y - eyeDistance * 0.45;
+    const y = eye.y - eyeDistanceDown * 0.45;
     const halfLength = eyeDistance * 0.2;
     const centerX = eye.x + inward * eyeDistance * 0.04;
 
     return {
       inner: { x: centerX + inward * halfLength, y },
       outer: { x: centerX - inward * halfLength, y },
-      peak: { x: centerX - inward * halfLength * 0.3, y: y - eyeDistance * 0.02 },
+      peak: { x: centerX - inward * halfLength * 0.3, y: y - eyeDistanceDown * 0.02 },
     };
   };
 

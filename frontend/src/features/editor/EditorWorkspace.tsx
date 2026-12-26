@@ -63,7 +63,7 @@ import {
 } from "./deformation/animeLandmarkDetector";
 import { drawAnnotationsToCanvas } from "./deformation/annotationExport";
 import {
-  createDefaultLandmarks,
+  createPlaceholderLandmarks,
   type LandmarkPoint,
   type ManualLandmarkKey,
   type ManualLandmarks,
@@ -1153,12 +1153,13 @@ export const EditorWorkspace = forwardRef<EditorWorkspaceHandle, EditorWorkspace
       return;
     }
 
+    const image = baseImageRef.current;
     landmarkFallbackRef.current = true;
     setShowLandmarkControls(true);
     setRecipeWithoutHistory(
       {
         ...latestRecipeRef.current,
-        landmarks: createDefaultLandmarks(1, 1),
+        landmarks: createPlaceholderLandmarks(image?.naturalWidth ?? 1, image?.naturalHeight ?? 1),
       },
       { notify: options.notify },
     );
