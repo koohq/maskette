@@ -10,6 +10,7 @@
     "tauri": "tauri",
     "bundle": "node scripts/third-party-notices.ts && node scripts/build-signed.ts && node scripts/copy-installer.ts",
     "bundle:local": "node scripts/third-party-notices.ts && tauri build --config src-tauri/build-without-update-files.json && node scripts/copy-installer.ts",
+    "install:local": "node scripts/third-party-notices.ts && node scripts/install-local.ts",
     "notices": "node scripts/third-party-notices.ts",
     "release:copy": "node scripts/copy-installer.ts",
     "release:password": "node scripts/signing-password.ts",

@@ -3,12 +3,9 @@
 // (scripts/release/installers.ts): the NSIS setup.exe on Windows, the .dmg on macOS, the .deb on Linux.
 // latest.json is written for the Windows installer only: updates are not offered on the others yet. A .deb is
 // checked for the GStreamer plugin the third-party notices name (scripts/notices/gst-plugin.ts).
-// Cargo may put its build output outside the repository (a shared `target-dir` in the user's Cargo config),
-// so ask Cargo where that is instead of assuming src-tauri/target.
 //
 // Options:
 //   --notes <file>   release notes for latest.json (shown in the app's update dialog), as plain text
-import { execFileSync } from "node:child_process";
 import {
   copyFileSync,
   existsSync,
@@ -24,18 +21,10 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { GST_PLUGIN, pluginProblem, readPlugin } from "./notices/gst-plugin.ts";
-import { type BuiltFile, INSTALLER_KINDS, newestOfKind } from "./release/installers.ts";
+import { type BuiltFile, cargoTargetDirectory, INSTALLER_KINDS, newestOfKind } from "./release/installers.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const manifest = join(root, "src-tauri", "Cargo.toml");
 const { values: options } = parseArgs({ options: { notes: { type: "string" } } });
-
-const metadata = JSON.parse(
-  execFileSync("cargo", ["metadata", "--format-version", "1", "--no-deps", "--manifest-path", manifest], {
-    encoding: "utf8",
-    maxBuffer: 16 * 1024 * 1024,
-  }),
-) as { target_directory: string };
 
 const kinds = INSTALLER_KINDS[process.platform];
 if (!kinds) {
@@ -43,10 +32,11 @@ if (!kinds) {
   process.exit(1);
 }
 
+const targetDir = cargoTargetDirectory(root);
 const outDir = join(root, "release");
 const copied: { folder: string; file: BuiltFile; target: string }[] = [];
 for (const kind of kinds) {
-  const folder = join(metadata.target_directory, "release", "bundle", kind.folder);
+  const folder = join(targetDir, "release", "bundle", kind.folder);
   let files: BuiltFile[];
   try {
     files = readdirSync(folder).map((name) => ({ name, time: statSync(join(folder, name)).mtimeMs }));
