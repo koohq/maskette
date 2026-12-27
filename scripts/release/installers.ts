@@ -2,7 +2,7 @@
 // <Cargo's target directory>/release/bundle/ it leaves them in, and how their names end.
 
 import { execFileSync } from "node:child_process";
-import { readdirSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 export type InstallerKind = { folder: string; suffix: string };
@@ -46,7 +46,7 @@ export function oldInstallers(names: string[], published: string, keep: number):
   return names.filter((name) => dropped.has(versionOf(name))).sort();
 }
 
-/** Delete the old installers in `dir`, and say which are gone and which could not be deleted. */
+/** Delete the old installers in `dir`, if it exists, and say which are gone and which could not be deleted. */
 export function removeOldInstallers(
   dir: string,
   published: string,
@@ -54,7 +54,7 @@ export function removeOldInstallers(
 ): { removed: string[]; failed: string[] } {
   const removed: string[] = [];
   const failed: string[] = [];
-  for (const name of oldInstallers(readdirSync(dir), published, keep)) {
+  for (const name of oldInstallers(existsSync(dir) ? readdirSync(dir) : [], published, keep)) {
     try {
       rmSync(join(dir, name));
       removed.push(name);

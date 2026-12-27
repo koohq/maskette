@@ -53,6 +53,8 @@ test("only the old installers are deleted", (t) => {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const others = [
     "Maskette_0.1.1-local.gabc1234_x64-setup.exe",
+    // Cargo's build folder can be shared with other apps.
+    "Other App_0.1.1_x64-setup.exe",
     "latest.json",
     "notes-0.1.1.txt",
     "third-party-notices.txt",
@@ -61,5 +63,6 @@ test("only the old installers are deleted", (t) => {
     writeFileSync(join(dir, name), "");
   }
   assert.deepEqual(removeOldInstallers(dir, "0.1.4", 3), { removed: setup("0.1.1"), failed: [] });
+  assert.deepEqual(removeOldInstallers(join(dir, "none"), "0.1.4", 3), { removed: [], failed: [] });
   assert.deepEqual(readdirSync(dir).sort(), [...["0.1.2", "0.1.3", "0.1.4"].flatMap(setup), ...others].sort());
 });
