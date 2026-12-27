@@ -23,6 +23,12 @@ describe("draftNotes", () => {
         "- Keep the crop in place",
         "- Breaking: Ask before restarting",
         "",
+        "日本語",
+        "TODO: say in short, in Japanese, what is new.",
+        "",
+        "简体中文",
+        "TODO: say in short, in Simplified Chinese, what is new.",
+        "",
       ].join("\n"),
     );
   });
@@ -42,7 +48,14 @@ describe("draftNotes", () => {
 
   it("marks a commit whose body declares a breaking change", () => {
     const notes = draftNotes([commit("feat: store projects in one file", "BREAKING CHANGE: old exports do not open")]);
-    assert.equal(notes, "New\n- Breaking: Store projects in one file\n");
+    assert.match(notes, /^New\n- Breaking: Store projects in one file\n/);
+  });
+
+  it("asks for Japanese and Chinese only when something is new", () => {
+    const withFeature = draftNotes([commit("feat: add the eye close-up"), commit("fix: keep the crop in place")]);
+    assert.match(withFeature, /\n日本語\nTODO: .+\n\n简体中文\nTODO: .+\n$/);
+    assert.ok(hasTodo(withFeature));
+    assert.ok(!hasTodo(draftNotes([commit("fix: keep the crop in place")])));
   });
 
   it("drops a commit that a later commit reverted, together with the revert", () => {

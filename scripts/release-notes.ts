@@ -90,5 +90,5 @@ console.log(
     ? `Wrote ${shown(file)} from ${listed} commits since ${since}.`
     : `Wrote ${shown(file)}: there is no earlier release, so write the notes by hand.`,
 );
-if (hasTodo(notes)) console.log("Replace the TODO line before publishing; `pnpm release:publish` refuses it.");
+if (hasTodo(notes)) console.log("Replace the TODO lines before publishing; `pnpm release:publish` refuses them.");
 console.log(`Read and edit it, then: pnpm release:publish --notes ${shown(file)}`);

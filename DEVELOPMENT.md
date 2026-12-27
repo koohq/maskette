@@ -43,7 +43,7 @@ instead when it is set.
 | `pnpm install:local` | Build the app from this checkout and install it over the installed copy, to use a fix before it is released. Windows only. It needs no signing key and leaves `release/` alone. If Maskette is open, it waits until you close it; the data stays, and the app opens when it is done. The settings page shows its version as the next patch with the commit, such as `0.1.7-local.g1a2b3c4`, so the app offers the next release as an update, but not the one you already had. Run it from PowerShell |
 | `pnpm release:password` | Save the password of the updater's signing key in Windows Credential Manager, for you on this PC only, after checking it against the key, so that `pnpm bundle` signs without asking. Any program that runs as you can read it back, so the key is then as safe as your Windows account. `--delete` removes it |
 | `pnpm release:copy` | Copy the latest built installer to `release/` again (Cargo may build outside the repository); `--notes <file>` puts release notes into `latest.json` |
-| `pnpm release:notes` | Draft the release notes for the version in `tauri.conf.json` into `release/notes-<version>.txt`: the `feat:` commits since the last release under "New" and the `fix:` commits under "Fixes". `--since <ref>` starts after another tag or commit; `--force` drafts over an existing file |
+| `pnpm release:notes` | Draft the release notes for the version in `tauri.conf.json` into `release/notes-<version>.txt`: the `feat:` commits since the last release under "New" and the `fix:` commits under "Fixes". With something under "New", it also leaves a line to write in Japanese and in Chinese. `--since <ref>` starts after another tag or commit; `--force` drafts over an existing file |
 | `pnpm release:publish` | Publish the signed build, with the macOS and Linux builds of `bundle-other-os.yml`, as a GitHub release, after checking them, then wait until installed copies can find it (below) |
 | `pnpm lint` | Biome check |
 
@@ -68,7 +68,9 @@ installers signed with the key whose public half is `plugins.updater.pubkey`.
 3. Draft the release notes with `pnpm release:notes`, read and edit
    `release/notes-<version>.txt` (they are shown as they are in the app's
    update dialog and on the release page; the first release has no earlier
-   tag, so its draft only asks you to write them), and run
+   tag, so its draft only asks you to write them). A release with something
+   new also says it in short in Japanese and Chinese; have the wording of all
+   three languages reviewed before publishing. Then run
    `pnpm release:publish --notes release/notes-<version>.txt`. It refuses
    notes that still have a line starting with `TODO:`, writes
    `latest.json`, checks that the two versions agree, that `main` is pushed
