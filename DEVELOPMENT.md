@@ -83,9 +83,11 @@ installers signed with the key whose public half is `plugins.updater.pubkey`.
    publishing. Downloading the `.dmg` and the `.deb` takes a minute or more
    each; they are kept in `release/other-os/` and used again the next time, as
    long as they come from the same build.
-4. After publishing, `pnpm release:publish` waits (up to 15 minutes) until
-   `latest.json` at the updater's endpoint names the new version, and says
-   how long that took. GitHub can take a while to point the latest release
+4. After publishing, `pnpm release:publish` deletes the Windows installers in
+   `release/` that are older than the last three versions (they stay on their
+   GitHub releases; the notes stay in `release/` too). Then it waits (up to
+   15 minutes) until `latest.json` at the updater's endpoint names the new
+   version, and says how long that took. GitHub can take a while to point the latest release
    at it, and until then installed copies keep finding the previous version,
    so try the update from an installed copy after that.
 

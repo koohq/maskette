@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { signatureProblem } from "./minisign.ts";
 import { hasTodo, TODO_MARKER } from "./release/draft-notes.ts";
+import { removeOldInstallers } from "./release/installers.ts";
 import { dropArtifact, isKept, keepArtifact, type RunArtifact, soleArtifact } from "./release/kept-artifact.ts";
 import {
   artifactProblem,
@@ -246,6 +247,14 @@ const created = spawnSync(
 );
 if (created.status !== 0) fail("`gh release create` failed (see above).");
 console.log(`Published ${tag}.`);
+
+// Each release adds an installer to release/. The older ones are on their own releases on GitHub.
+const KEPT_INSTALLERS = 3;
+const { removed, failed } = removeOldInstallers(join(root, "release"), version, KEPT_INSTALLERS);
+if (removed.length > 0) {
+  console.log(`Deleted from release/, older than the last ${KEPT_INSTALLERS}: ${removed.join(", ")}`);
+}
+if (failed.length > 0) console.warn(`Could not delete from release/: ${failed.join(", ")}`);
 
 // GitHub can take a while to point releases/latest at the new release, and until it does, installed copies keep
 // finding the previous latest.json. Wait for the switch, so it is clear when the update can be tried.
