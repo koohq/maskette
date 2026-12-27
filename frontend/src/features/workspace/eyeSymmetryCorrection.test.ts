@@ -157,6 +157,13 @@ describe("eye symmetry correction", () => {
     await expect(correctEyeSymmetry({ imageUrl: "/source.png", role: "front" })).resolves.toBeNull();
   });
 
+  it("does not draw a second eye where one is hidden", async () => {
+    const hiddenRightEye = Object.fromEntries([17, 18, 19, 20, 21, 22].map((index) => [index, 0.72]));
+    detect(landmarks(unevenEyes), hiddenRightEye);
+
+    await expect(correctEyeSymmetry({ imageUrl: "/source.png", role: "design" })).resolves.toBeNull();
+  });
+
   it("leaves a tilted head alone, and corrects the same eyes on an upright one", async () => {
     // Eyes 11-16 and 17-22, mouth 24-27: the left eye 66 px higher than the right one, 128 px apart.
     const face = (mouthTilt: number, mouthX: number) => (index: number) => {

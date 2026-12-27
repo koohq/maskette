@@ -1,6 +1,6 @@
 // The eye-symmetry correction: measure a generated face's eye pair and, when it is uneven, rebuild it as one mirrored
 // pair from the better eye's own pixels. Ported from VSK (`eyeSymmetry.ts`, GPL-3.0-or-later); the guards that leave a
-// wink, a tilted head and two different iris colours alone are Maskette's.
+// wink, a hidden eye, a tilted head and two different iris colours alone are Maskette's.
 
 import { minTrustedScore } from "./animeLandmarkMapping";
 import type { EyeRegion, LandmarkPoint, ManualLandmarks } from "./landmarks";
@@ -57,8 +57,16 @@ export const eyeSymmetryThresholds = {
   heightDelta: 0.006,
   /** Off-centre pair, relative to the distance between the eyes. */
   spacingDelta: 0.15,
-  /** Landmarks the detector trusts less than this are guesses and never move pixels. */
+  /** Landmarks the detector trusts less than this are guesses: the face centreline is not read from them. */
   minConfidence: minTrustedScore,
+  /**
+   * Both eyes have to read at least this, or one of them is not there to be seen: the detector places an eye hidden
+   * under the bangs or an eye patch where it expects one and still scores it well above a guess, and mirroring the
+   * visible eye would then paint a second eye over the hair. Measured on generated pictures: 0.90 or more for the worse
+   * of two visible eyes, and 0.91 or more after one of them was moved by hand; 0.57-0.72 for an eye the design hides
+   * under the bangs, and 0.87 at most for an eye covered by hand with hair or an eye patch.
+   */
+  minEyeConfidence: 0.88,
   /**
    * An eye less than this share as open as the other (contour height over width) is closed: a wink or a one-sided
    * expression the design means, which a mirrored copy of the open eye would erase. Measured on a generated front view,
@@ -151,7 +159,7 @@ export function isHeadTilted(lean: FaceLean): boolean {
 /**
  * Reads one detected eye pair and returns the correction that makes it mirror-symmetric, or null when the pair is
  * already level and centred within tolerance, when one eye is closed on purpose, when the whole head is tilted, or when
- * an eye was not really found.
+ * an eye is hidden or was not really found.
  *
  * The master eye is the one a human would trust more: the more confidently detected one, or, without a clear
  * difference in confidence, the larger region - the other eye is usually the foreshortened or partly hidden one.
@@ -170,7 +178,7 @@ export function analyzeEyeSymmetry(
   const { leftEye, rightEye } = landmarks;
   const eyeDistance = Math.abs(rightEye.x - leftEye.x);
   if (!(eyeDistance > 0.02)) return null;
-  if (confidence && Math.min(confidence.left, confidence.right) < eyeSymmetryThresholds.minConfidence) return null;
+  if (confidence && Math.min(confidence.left, confidence.right) < eyeSymmetryThresholds.minEyeConfidence) return null;
   if (openness && isOneEyeClosed(openness)) return null;
 
   const heightDelta = Math.abs(leftEye.y - rightEye.y);

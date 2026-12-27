@@ -54,8 +54,8 @@ export type EyeSymmetryCorrection = {
 /**
  * Measures the generated image's eye pair and, when it is uneven, returns the pixels of a corrected copy whose eyes are
  * one mirrored pair. Returns null whenever there is nothing to fix, the eyes cannot be located confidently enough to
- * rewrite pixels (a wrong correction is worse than the asymmetry), or the two eyes are meant to differ: a wink, a
- * tilted head, or two iris colours.
+ * rewrite pixels (a wrong correction is worse than the asymmetry), or the two eyes are meant to differ: a wink, an eye
+ * hidden under the hair or an eye patch, a tilted head, or two iris colours.
  *
  * The correction is deterministic and costs no image generation.
  */

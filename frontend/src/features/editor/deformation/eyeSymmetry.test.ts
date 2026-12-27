@@ -119,7 +119,7 @@ describe("eye symmetry plan", () => {
       eyeRegions: { left: eyeRegion(0.0641, 0.037), right: region },
     });
 
-    const plan = analyzeEyeSymmetry(landmarks, { left: 0.5, right: 0.7 });
+    const plan = analyzeEyeSymmetry(landmarks, { left: 0.94, right: 0.95 });
 
     expect(plan).not.toBeNull();
     if (!plan) return;
@@ -135,8 +135,8 @@ describe("eye symmetry plan", () => {
   it("mirrors the eye the detector trusts most", () => {
     const landmarks = symmetricLandmarks({ leftEye: { x: 0.42, y: 0.4 }, rightEye: { x: 0.58, y: 0.46 } });
 
-    expect(analyzeEyeSymmetry(landmarks, { left: 0.75, right: 0.5 })?.master).toBe("left");
-    expect(analyzeEyeSymmetry(landmarks, { left: 0.5, right: 0.75 })?.master).toBe("right");
+    expect(analyzeEyeSymmetry(landmarks, { left: 0.98, right: 0.89 })?.master).toBe("left");
+    expect(analyzeEyeSymmetry(landmarks, { left: 0.89, right: 0.98 })?.master).toBe("right");
   });
 
   it("gives up when one eye is only a guess", () => {
@@ -146,6 +146,24 @@ describe("eye symmetry plan", () => {
     expect(analyzeEyeSymmetry(landmarks, { left: 0.89, right: 0.24 })).toBeNull();
   });
 
+  it("leaves a face alone when one eye is hidden under the bangs or an eye patch", () => {
+    // Measured on an 800x1100 generated design whose bangs cover the right eye: the visible eye was mirrored onto the
+    // hair. The openness reads like two open eyes.
+    const design = symmetricLandmarks({ leftEye: { x: 0.4457, y: 0.5229 }, rightEye: { x: 0.7058, y: 0.5312 } });
+    const openness = { left: 0.64, right: 0.73 };
+    expect(analyzeEyeSymmetry(design, { left: 0.97, right: 0.57 }, openness)).toBeNull();
+
+    // Its front view, 50 px apart in height.
+    const front = symmetricLandmarks({ leftEye: { x: 0.449, y: 0.5111 }, rightEye: { x: 0.7063, y: 0.5568 } });
+    expect(analyzeEyeSymmetry(front, { left: 0.97, right: 0.72 })).toBeNull();
+
+    // The best read of 133 eyes covered by hand, with hair or an eye patch.
+    expect(analyzeEyeSymmetry(design, { left: 0.95, right: 0.875 })).toBeNull();
+
+    // The same eyes, both seen, are an uneven pair; the worst read of 59 eyes moved by hand is still enough.
+    expect(analyzeEyeSymmetry(design, { left: 0.95, right: 0.914 }, openness)).not.toBeNull();
+  });
+
   it("mirrors the larger eye when the confidence says nothing", () => {
     const plan = analyzeEyeSymmetry(
       symmetricLandmarks({
@@ -153,7 +171,7 @@ describe("eye symmetry plan", () => {
         rightEye: { x: 0.58, y: 0.46 },
         eyeRegions: { left: eyeRegion(0.03, 0.03), right: eyeRegion(0.08, 0.08) },
       }),
-      { left: 0.5, right: 0.52 },
+      { left: 0.93, right: 0.95 },
     );
 
     expect(plan?.master).toBe("right");
