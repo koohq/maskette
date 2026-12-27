@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { animeFaceLandmarks, animeFaceSize } from "./deformation/fixtures/animeFace";
 import { createPlaceholderLandmarks, type ManualLandmarks, setManualLandmarkPoint } from "./deformation/landmarks";
-import { defaultAreaMargin, isPartLocated, type MaskArea, measurePartArea, parseMaskArea } from "./localMaskAreas";
+import {
+  defaultAreaMargin,
+  isPartLocated,
+  type MaskArea,
+  measurePartArea,
+  parseMaskArea,
+  stepPixels,
+} from "./localMaskAreas";
 
 const image = animeFaceSize;
 const point = (x: number, y: number) => ({ x: x / image.width, y: y / image.height });
@@ -121,6 +128,11 @@ describe("parseMaskArea", () => {
     expect(parse("225", "447", "360", "105").area).toEqual({ left: 225, top: 447, width: 360, height: 105 });
   });
 
+  it("reads full-width digits, and nothing with letters in it", () => {
+    expect(parse("２２５", " 447 ", "３60", "105").area).toEqual({ left: 225, top: 447, width: 360, height: 105 });
+    expect(parse("225px", "447", "3e2", "105").wrongFields).toEqual(["left", "width"]);
+  });
+
   it("names the fields that keep it from being an area", () => {
     expect(parse("225", "", "360", "1.5")).toEqual({
       area: null,
@@ -134,5 +146,18 @@ describe("parseMaskArea", () => {
       problem: "outside",
       wrongFields: ["width", "height"],
     });
+  });
+});
+
+describe("stepPixels", () => {
+  it("steps a number, and an empty field from 0", () => {
+    expect(stepPixels("225", 1)).toBe("226");
+    expect(stepPixels("２２５", -1)).toBe("224");
+    expect(stepPixels("", 1)).toBe("1");
+  });
+
+  it("leaves alone what is not a whole number", () => {
+    expect(stepPixels("1.5", 1)).toBeNull();
+    expect(stepPixels("abc", -1)).toBeNull();
   });
 });

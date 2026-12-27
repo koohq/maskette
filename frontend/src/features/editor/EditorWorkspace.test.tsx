@@ -465,7 +465,7 @@ describe("EditorWorkspace", { timeout: EDITOR_TEST_TIMEOUT_MS }, () => {
 
       fireEvent.click(screen.getByTestId("local-mask-clear"));
       expect(onDraftChange.mock.lastCall?.[0].maskStrokes).toEqual([]);
-      expect(screen.getByTestId("local-mask-area-left")).toHaveValue(null);
+      expect(screen.getByTestId("local-mask-area-left")).toHaveValue("");
     } finally {
       restoreImage();
       restoreCanvas();

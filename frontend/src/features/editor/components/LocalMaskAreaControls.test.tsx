@@ -146,6 +146,32 @@ describe("LocalMaskAreaControls", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("takes the numbers in text fields, and keeps showing what is not a number", () => {
+    renderControls();
+    // Tools that type through UI Automation look for a text field; a number field is a spin button to them.
+    expect(screen.getAllByRole("textbox")).toEqual(["left", "top", "width", "height"].map(field));
+    typeAll("２２５", "447", "360", "105");
+    expect(areas()).toEqual([{ left: 225, top: 447, width: 360, height: 105 }]);
+
+    type("left", "225px");
+    expect(shown()[0]).toBe("225px");
+    expect(areas()).toEqual([null]);
+    expect(field("left")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("steps a number with the arrow keys", () => {
+    renderControls();
+    typeAll("10", "20", "30", "40");
+    fireEvent.keyDown(field("left"), { key: "ArrowUp" });
+    fireEvent.keyDown(field("height"), { key: "ArrowDown" });
+    expect(areas()).toEqual([{ left: 11, top: 20, width: 30, height: 39 }]);
+
+    // Shift selects text, and an IME chooses among its candidates with the arrow keys.
+    fireEvent.keyDown(field("left"), { key: "ArrowUp", shiftKey: true });
+    fireEvent.keyDown(field("left"), { isComposing: true, key: "ArrowUp" });
+    expect(areas()[0]?.left).toBe(11);
+  });
+
   it("does not paint a rectangle that leaves the image", () => {
     renderControls();
     typeAll("225", "447", "360", "105");

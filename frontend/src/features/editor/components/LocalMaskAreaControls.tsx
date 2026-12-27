@@ -1,4 +1,4 @@
-import { type Dispatch, type SetStateAction, useRef, useState } from "react";
+import { type Dispatch, type KeyboardEvent, type SetStateAction, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { translateLiteralString } from "../../../i18n/literalTranslations";
 import { Button, Group, Slider, Text } from "../../../ui/mui";
@@ -15,6 +15,7 @@ import {
   maxAreaMargin,
   measurePartArea,
   parseMaskArea,
+  stepPixels,
 } from "../localMaskAreas";
 
 const partButtons: ReadonlyArray<{ label: string; part: MaskAreaPart }> = [
@@ -150,6 +151,16 @@ export function LocalMaskAreaControls({
     setTyped({ fields: nextFields, id });
   }
 
+  /** The arrow keys step the number, as they would in a number field. */
+  function stepField(key: keyof MaskArea, event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    // While an IME is composing, the arrow keys choose among its candidates.
+    if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    const text = stepPixels(fields[key], event.key === "ArrowUp" ? 1 : -1);
+    if (text !== null) changeField(key, text);
+  }
+
   function startAnother() {
     onStrokesChange(withoutUnfinished);
     setActiveId(null);
@@ -208,19 +219,21 @@ export function LocalMaskAreaControls({
           {areaFields.map(({ key, label }) => (
             <label htmlFor={`local-mask-area-${key}`} key={key}>
               <span>{translate(label)}</span>
+              {/* Not type="number": that drops letters without a word, changes when the panel is scrolled over it, and
+                  is a spin button to UI Automation, which some tools cannot type into. */}
               <input
                 aria-describedby={problem ? messageId : undefined}
                 aria-invalid={wrongFields.includes(key)}
+                autoComplete="off"
                 className="ide-input"
                 data-testid={`local-mask-area-${key}`}
                 // Also how UI Automation names the field, in any language.
                 id={`local-mask-area-${key}`}
+                inputMode="numeric"
                 onChange={(event) => changeField(key, event.currentTarget.value)}
-                // Scrolling the panel over a focused number field would change the number.
-                onWheel={(event) => event.currentTarget.blur()}
+                onKeyDown={(event) => stepField(key, event)}
                 ref={key === "left" ? firstFieldRef : undefined}
-                step={1}
-                type="number"
+                type="text"
                 value={fields[key]}
               />
             </label>

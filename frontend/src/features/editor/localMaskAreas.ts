@@ -105,14 +105,25 @@ export type ParsedMaskArea =
   | { area: MaskArea; problem: null; wrongFields: readonly [] }
   | { area: null; problem: MaskAreaProblem; wrongFields: ReadonlyArray<keyof MaskArea> };
 
+/** A whole number as typed, or NaN. Full-width digits, which a Japanese or Chinese IME types, count too. */
+function readPixels(text: string) {
+  const plain = text.normalize("NFKC").trim();
+  return /^-?\d+$/.test(plain) ? Number(plain) : Number.NaN;
+}
+
+/** What a field holds after a step up or down; an empty one counts from 0. Null when it holds no number to step. */
+export function stepPixels(text: string, by: number): string | null {
+  const pixels = text.trim() === "" ? 0 : readPixels(text);
+  return Number.isNaN(pixels) ? null : String(pixels + by);
+}
+
 /** Reads the four number fields as typed. An area counts only when all of it lies inside the picture. */
 export function parseMaskArea(fields: MaskAreaFields, image: ImageSize): ParsedMaskArea {
-  const read = (text: string) => (/^-?\d+$/.test(text.trim()) ? Number(text) : Number.NaN);
   const area: MaskArea = {
-    left: read(fields.left),
-    top: read(fields.top),
-    width: read(fields.width),
-    height: read(fields.height),
+    left: readPixels(fields.left),
+    top: readPixels(fields.top),
+    width: readPixels(fields.width),
+    height: readPixels(fields.height),
   };
   const wrong = (isWrong: (key: keyof MaskArea) => boolean) =>
     (["left", "top", "width", "height"] as const).filter(isWrong);

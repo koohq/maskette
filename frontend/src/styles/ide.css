@@ -968,15 +968,9 @@ body.agent-resizing {
   gap: 2px;
 }
 
-/* The step buttons would leave no room for four digits; the arrow keys still step the number. */
 .ide-mask-area .ide-input {
-  appearance: textfield;
   font-size: 12px;
   padding: 4px 6px;
-}
-
-.ide-mask-area .ide-input::-webkit-inner-spin-button {
-  appearance: none;
 }
 
 .ide-mask-area .ide-input[aria-invalid="true"] {
