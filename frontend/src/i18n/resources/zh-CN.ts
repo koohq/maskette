@@ -116,10 +116,10 @@ const zhCN = {
     },
     autoSymmetryNote: {
       height:
-        "自动修正：画面{{lower}}的眼睛比{{higher}}的低 {{px}} px。已把{{master}}的眼睛镜像后覆盖到{{target}}眼睛的位置，使两只眼睛高度一致。",
+        "自动修正：画面{{lower}}的眼睛比{{higher}}的低 {{px}} px。已把{{master}}的眼睛水平翻转后覆盖到{{target}}眼睛的位置，使两只眼睛高度一致。",
       centre:
-        "自动修正：两只眼睛整体向{{side}}偏离脸部中线 {{offset}} px。已把{{master}}的眼睛镜像后覆盖到{{target}}眼睛的位置，并把两只眼睛向{{back}}移动 {{offset}} px，对齐到脸部中线。",
-      both: "自动修正：画面{{lower}}的眼睛比{{higher}}的低 {{px}} px，两只眼睛还整体向{{side}}偏离脸部中线 {{offset}} px。已把{{master}}的眼睛镜像后覆盖到{{target}}眼睛的位置，使两只眼睛高度一致，并向{{back}}移动 {{offset}} px，对齐到脸部中线。",
+        "自动修正：两只眼睛整体向{{side}}偏离脸部中线 {{offset}} px。已把{{master}}的眼睛水平翻转后覆盖到{{target}}眼睛的位置，并把两只眼睛向{{back}}移动 {{offset}} px，对齐到脸部中线。",
+      both: "自动修正：画面{{lower}}的眼睛比{{higher}}的低 {{px}} px，两只眼睛还整体向{{side}}偏离脸部中线 {{offset}} px。已把{{master}}的眼睛水平翻转后覆盖到{{target}}眼睛的位置，使两只眼睛高度一致，并向{{back}}移动 {{offset}} px，对齐到脸部中线。",
     },
     eyeSide: { left: "左侧", right: "右侧" },
     autoSymmetryApplied: "已修正左右眼不对称，保存为新版本。",
@@ -400,7 +400,7 @@ const zhCN = {
     autoEyeSymmetrySection: "生成后的自动修正",
     autoEyeSymmetryLabel: "自动修正左右眼不对称",
     autoEyeSymmetryHint:
-      "AI 生成的设定图、正视图或四视图中，左右眼高低不一致或偏离脸部中线时，会把画得更好的一只眼镜像到另一侧，保存为新版本，原版本保留。眨眼、一只眼睛被刘海或眼罩遮住、左右眼颜色不同（异色瞳）以及整个头部倾斜的情况不会修正。四视图只修正正面那一格。保存在这台电脑上。",
+      "AI 生成的设定图、正视图或四视图中，左右眼高低不一致或偏离脸部中线时，会把画得更好的一只眼水平翻转后覆盖到另一只眼的位置，并保存为新版本。原版本保留。单眼眨眼、一只眼被刘海或眼罩遮住、左右眼颜色不同（异色瞳）以及整个头部倾斜的情况不会修正。四视图只修正正面那一格。保存在这台电脑上。",
     palettes: {
       mikan: "橘子（橙色）",
       sakura: "樱花（粉色）",
