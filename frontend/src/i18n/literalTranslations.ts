@@ -450,15 +450,16 @@ const en: Record<string, string> = {
   "点击图像添加标记点。": "Click the image to add a marker.",
   "选择一个标记点后填写说明。": "Select a marker, then add notes.",
   圈出要改的地方: "Mark the area to change",
-  "请用按钮、数值或笔刷涂抹要修改的区域。": "Paint the area to change with a button, numbers, or the brush.",
+  "请点击按钮、输入数值或用笔刷涂抹要修改的区域。":
+    "Press a button, enter numbers, or use the brush to paint the area to change.",
   双眼: "Both eyes",
   外侧余量: "Extra margin",
   "正在识别关键点，完成后即可使用这些按钮。": "Detecting landmarks. The buttons work once that is done.",
-  "没有识别到关键点的部分不能用按钮涂抹。请用数值或笔刷涂抹，或者在左侧的“眼睛”“嘴巴”中把关键点拖到正确的位置。":
-    "The buttons need landmarks, and some were not found. Paint with numbers or the brush, or drag the landmarks into place in “Eyes” and “Mouth” on the left.",
-  "这张图片不识别关键点，因此不能使用这些按钮。请用数值或笔刷涂抹。":
-    "Landmarks are not detected in this image, so the buttons are off. Paint with numbers or the brush.",
-  "用数值涂抹矩形（像素）": "Paint a rectangle by numbers (pixels)",
+  "没有识别到关键点的部分不能用按钮涂抹。请输入数值或用笔刷涂抹，或者在左侧的“眼睛”“嘴巴”中把关键点拖到正确的位置。":
+    "The buttons need landmarks, and some were not found. Enter numbers, paint with the brush, or drag the landmarks into place in “Eyes” and “Mouth” on the left.",
+  "这张图片不识别关键点，因此不能使用这些按钮。请输入数值或用笔刷涂抹。":
+    "Landmarks are not detected in this image, so the buttons are unavailable. Enter numbers or paint with the brush.",
+  "输入数值涂抹矩形（像素）": "Rectangle to paint (pixels)",
   左: "Left",
   上: "Top",
   宽: "Width",
@@ -935,15 +936,15 @@ const ja: Record<string, string> = {
   "点击图像添加标记点。": "画像をクリックしてマーカーを追加します。",
   "选择一个标记点后填写说明。": "マーカーを選択してから説明を入力してください。",
   圈出要改的地方: "直したい範囲を塗る",
-  "请用按钮、数值或笔刷涂抹要修改的区域。": "ボタン・数値・ブラシのいずれかで、直したい範囲を塗ってください。",
+  "请点击按钮、输入数值或用笔刷涂抹要修改的区域。": "ボタン・数値・ブラシのいずれかで、直したい範囲を塗ってください。",
   双眼: "両目",
   外侧余量: "外側の余裕",
   "正在识别关键点，完成后即可使用这些按钮。": "キーポイントを認識中です。終わるとボタンを使用できます。",
-  "没有识别到关键点的部分不能用按钮涂抹。请用数值或笔刷涂抹，或者在左侧的“眼睛”“嘴巴”中把关键点拖到正确的位置。":
-    "キーポイントを認識できなかった部分はボタンでは塗れません。数値かブラシで塗ってください。左端の「目」「口」でキーポイントを正しい位置へドラッグすると、ボタンでも塗れます。",
-  "这张图片不识别关键点，因此不能使用这些按钮。请用数值或笔刷涂抹。":
-    "この画像では数値かブラシで塗ってください。キーポイントを認識しないため、ボタンは使用できません。",
-  "用数值涂抹矩形（像素）": "数値で四角形を塗る（ピクセル）",
+  "没有识别到关键点的部分不能用按钮涂抹。请输入数值或用笔刷涂抹，或者在左侧的“眼睛”“嘴巴”中把关键点拖到正确的位置。":
+    "キーポイントを認識できなかった部分はボタンでは塗れません。数値を入力するかブラシで塗ってください。左端の「目」「口」でキーポイントを正しい位置へドラッグすると、ボタンでも塗れます。",
+  "这张图片不识别关键点，因此不能使用这些按钮。请输入数值或用笔刷涂抹。":
+    "この画像では数値を入力するかブラシで塗ってください。キーポイントを認識しないため、ボタンは使用できません。",
+  "输入数值涂抹矩形（像素）": "数値で四角形を塗る（ピクセル）",
   左: "左",
   上: "上",
   宽: "幅",

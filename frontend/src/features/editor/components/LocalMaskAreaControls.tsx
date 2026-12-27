@@ -179,8 +179,8 @@ export function LocalMaskAreaControls({
             ? // A finished search leaves landmarks, if only the starting points to drag into place.
               isDetectingLandmarks || !landmarks
               ? "正在识别关键点，完成后即可使用这些按钮。"
-              : "没有识别到关键点的部分不能用按钮涂抹。请用数值或笔刷涂抹，或者在左侧的“眼睛”“嘴巴”中把关键点拖到正确的位置。"
-            : "这张图片不识别关键点，因此不能使用这些按钮。请用数值或笔刷涂抹。"}
+              : "没有识别到关键点的部分不能用按钮涂抹。请输入数值或用笔刷涂抹，或者在左侧的“眼睛”“嘴巴”中把关键点拖到正确的位置。"
+            : "这张图片不识别关键点，因此不能使用这些按钮。请输入数值或用笔刷涂抹。"}
         </Text>
       ) : null}
       <Group align="center" gap={1} wrap="nowrap">
@@ -203,7 +203,7 @@ export function LocalMaskAreaControls({
         </Text>
       </Group>
       <fieldset className="ide-mask-area">
-        <legend>{translate("用数值涂抹矩形（像素）")}</legend>
+        <legend>{translate("输入数值涂抹矩形（像素）")}</legend>
         <div className="ide-mask-area-fields">
           {areaFields.map(({ key, label }) => (
             <label htmlFor={`local-mask-area-${key}`} key={key}>

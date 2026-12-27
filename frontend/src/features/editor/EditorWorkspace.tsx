@@ -2466,7 +2466,7 @@ export const EditorWorkspace = forwardRef<EditorWorkspaceHandle, EditorWorkspace
             </Group>
             {!hasMask && !isTypingArea ? (
               <Text c="red" size="xs">
-                请用按钮、数值或笔刷涂抹要修改的区域。
+                请点击按钮、输入数值或用笔刷涂抹要修改的区域。
               </Text>
             ) : null}
           </LocalGenerateStep>
