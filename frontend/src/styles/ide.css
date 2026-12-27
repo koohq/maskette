@@ -533,10 +533,32 @@
   margin-left: auto;
 }
 
-/* In a narrow canvas column this button shows its icon only, so the actions stay on one row. Its name is still read out
-  and shown on hover. */
+/* In a narrow canvas column these buttons show their icon only, so the actions stay on one row. Their names are still
+  read out and shown on hover. English runs out of room earlier: its labels are longer. */
 @container (max-width: 480px) {
   .ide-button-label-wide {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    width: 1px;
+  }
+
+  .ide-toolbar-actions {
+    gap: 2px;
+  }
+
+  .ide-toolbar-actions .ide-button {
+    padding: 0 8px;
+  }
+
+  .ide-toolbar-actions .ide-button:has(.ide-button-label-wide) {
+    padding: 0 6px;
+  }
+}
+
+@container (max-width: 620px) {
+  .ide-button-label-wide:lang(en) {
     clip-path: inset(50%);
     height: 1px;
     overflow: hidden;
@@ -1157,6 +1179,122 @@ body.agent-resizing {
 .ide-lightbox img {
   max-height: 100%;
   max-width: 100%;
+}
+
+/* A reference and a version side by side over the whole window (CompareView). */
+.ide-compare {
+  background: var(--ide-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  inset: 0;
+  padding: 10px 14px;
+  position: fixed;
+  z-index: 70;
+}
+
+.ide-compare:focus {
+  outline: none;
+}
+
+.ide-compare-bar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.ide-compare-bar h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ide-compare-bar label {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  font-size: 12px;
+  gap: 6px;
+}
+
+.ide-compare-presets,
+.ide-compare-zoom {
+  display: flex;
+  gap: 4px;
+}
+
+.ide-compare-presets .ide-button[aria-pressed="true"] {
+  background: var(--ide-accent-soft);
+  border-color: var(--ide-accent);
+}
+
+.ide-compare-close {
+  margin-left: auto;
+}
+
+.ide-compare-pickers,
+.ide-compare-panes {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.ide-compare-panes {
+  flex: 1;
+  min-height: 0;
+}
+
+.ide-compare-pane {
+  background: var(--ide-canvas);
+  border: 1px solid var(--ide-border);
+  border-radius: 8px;
+  cursor: grab;
+  overflow: hidden;
+  position: relative;
+  touch-action: none;
+  user-select: none;
+}
+
+.ide-compare-pane:active {
+  cursor: grabbing;
+}
+
+.ide-compare-pane:focus-visible {
+  border-color: var(--ide-accent);
+  outline: none;
+}
+
+/* From the middle of the pane; the transform puts the picture in its place from there. */
+.ide-compare-pane img {
+  height: auto;
+  left: 50%;
+  max-width: none;
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  transform-origin: 0 0;
+}
+
+.ide-compare-note {
+  background: color-mix(in srgb, var(--ide-panel) 92%, transparent);
+  border: 1px solid var(--ide-border);
+  border-radius: 8px;
+  bottom: 10px;
+  font-size: 12px;
+  left: 10px;
+  max-width: calc(100% - 20px);
+  padding: 4px 10px;
+  pointer-events: none;
+  position: absolute;
+}
+
+.ide-compare-note:empty {
+  display: none;
+}
+
+.ide-compare-hint {
+  color: var(--ide-text-muted);
+  font-size: 11px;
 }
 
 .ide-dropzone {

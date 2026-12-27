@@ -19,7 +19,7 @@ const conversation = {
   last_seq: 1,
   events: [],
   state: {
-    references: [],
+    references: [] as { file_name: string; id: string; key: string; kind: string; note: string; url: string }[],
     images: [] as Version[],
     current_design_id: null as string | null,
     approved_design_id: null as string | null,
@@ -88,6 +88,12 @@ vi.mock("../editor/EditorWorkspace", () => ({
 vi.mock("./AgentPanel", () => ({ AgentPanel: () => null }));
 
 vi.mock("./ExplorerPanel", () => ({ ExplorerPanel: () => null }));
+
+vi.mock("./CompareView", () => ({
+  CompareView: ({ initialVersionId, onClose }: { initialVersionId: string; onClose: () => void }) => (
+    <button onClick={onClose} type="button">{`comparing ${initialVersionId}`}</button>
+  ),
+}));
 
 /** The workspace tree, re-created on purpose: each rerender must see the conversation's current images. */
 function page() {
@@ -275,5 +281,42 @@ describe("WorkspacePage hair colour", () => {
     conversation.state.current_front_id = null;
     render(page());
     expect((await button()).hasAttribute("disabled")).toBe(true);
+  });
+});
+
+describe("WorkspacePage comparison", () => {
+  beforeAll(async () => {
+    await i18n.changeLanguage("ja");
+  });
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    conversation.state.images = [version("design-1", "design", "agent"), version("front-1", "front", "agent")];
+    conversation.state.current_front_id = "front-1";
+  });
+
+  afterEach(() => {
+    cleanup();
+    conversation.state.references = [];
+    conversation.state.images = [];
+    conversation.state.current_front_id = null;
+  });
+
+  const button = () => screen.findByRole("button", { name: "比較" });
+
+  it("compares the open version with the references and closes again", async () => {
+    conversation.state.references = [
+      { file_name: "front.png", id: "ref-1", key: "ref-1", kind: "front", note: "", url: "/refs/front.png" },
+    ];
+    render(page());
+    fireEvent.click(await button());
+    fireEvent.click(screen.getByRole("button", { name: "comparing front-1" }));
+    expect(screen.queryByRole("button", { name: "comparing front-1" })).toBeNull();
+  });
+
+  it("cannot be used without a reference, and says what is missing", async () => {
+    render(page());
+    expect(await button()).toBeDisabled();
+    expect(await button()).toHaveAttribute("title", "参考画像を追加すると使用できます");
   });
 });

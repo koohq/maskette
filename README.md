@@ -115,6 +115,25 @@ to use, and enter its API key.
   and “Image backend” (no API key needed). Respect each service's terms of
   use, and use it only on your own PC, for yourself.
 
+## Comparing with the original art
+
+Before you approve a design or a head shell front view, you can check it
+against your references. Press “Compare” next to the approve button in the
+chat: a reference and the generated image appear side by side, with the faces
+at about the same size, measured by the distance between the eyes. “Compare”
+above the canvas does the same for the version you have open, also after it
+was approved.
+
+- “Eyes” zooms in on both eyes. Small differences, such as the shape of the
+  pupils, the eyelids or where the highlights sit, only show up close.
+- Drag to move and use the wheel to zoom. Both images move together.
+- A tilted face in a reference is rotated so that both eyes are level. Turn
+  off “Level the eyes” to see the art as it was drawn.
+- If no face is found, or the sizes do not match, turn off “Move together”
+  and move one image on its own.
+
+The comparison runs on your PC and costs nothing.
+
 ## When the eyes do not match the art
 
 The generated head shell front view sometimes gets the eyes wrong: the irises

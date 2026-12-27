@@ -22,6 +22,7 @@ type AgentPanelProps = {
   onDeleteMessage: (seq: number) => void;
   onRegenerate: () => void;
   onRetryImage?: ((imageId: string) => void) | undefined;
+  onCompare?: ((imageId: string) => void) | undefined;
 };
 
 export function AgentPanel({
@@ -40,6 +41,7 @@ export function AgentPanel({
   onDeleteMessage,
   onRegenerate,
   onRetryImage,
+  onCompare,
 }: AgentPanelProps) {
   const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -73,6 +75,7 @@ export function AgentPanel({
             conversation={conversation}
             events={events}
             onApprove={onApprove}
+            onCompare={onCompare}
             onDeleteMessage={onDeleteMessage}
             onOpenImage={onOpenImage}
             onOpenVersion={onOpenVersion}

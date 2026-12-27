@@ -4,6 +4,7 @@ import {
   IconMessageCircle,
   IconPalette,
   IconPhoto,
+  IconPhotoSearch,
   IconSparkles,
 } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -59,6 +60,7 @@ import {
   readStoredAgentWidth,
 } from "./agentWidth";
 import { readAutoEyeSymmetry } from "./autoFixPreferences";
+import { CompareView } from "./CompareView";
 import { ExplorerPanel } from "./ExplorerPanel";
 import { correctEyeSymmetry, eyeSymmetryNote, supportsEyeSymmetryCorrection } from "./eyeSymmetryCorrection";
 import { HomeLink } from "./HomeLink";
@@ -97,6 +99,7 @@ export function WorkspacePage() {
   const [sendError, setSendError] = useState<string | null>(null);
   const [deletingReply, setDeletingReply] = useState<number | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [comparedVersionId, setComparedVersionId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; tone?: "error" } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -108,6 +111,7 @@ export function WorkspacePage() {
   const correctingEyesRef = useRef(false);
 
   const images = conversation?.state.images ?? [];
+  const references = conversation?.state.references ?? [];
   const activeVersion = images.find((image) => image.id === activeTabId) ?? null;
   const dirty = Boolean(editorStatus?.dirty);
   const hairDesign = hairColourDesign(images, conversation?.state.approved_design_id, activeVersion);
@@ -613,6 +617,16 @@ export function WorkspacePage() {
                       </span>
                     </button>
                   ) : null}
+                  <button
+                    className="ide-button"
+                    disabled={references.length === 0}
+                    onClick={() => setComparedVersionId(activeVersion.id)}
+                    title={t(references.length ? "workspace.compare.openHint" : "workspace.compare.needsReference")}
+                    type="button"
+                  >
+                    <IconPhotoSearch size={14} />
+                    <span className="ide-button-label-wide">{t("workspace.compare.open")}</span>
+                  </button>
                   <a
                     className="ide-icon-button"
                     download
@@ -703,6 +717,7 @@ export function WorkspacePage() {
                 const action = approveActionFor(images.find((image) => image.id === imageId)?.role);
                 if (action) void sendChat("", [], { action, imageId });
               }}
+              onCompare={references.length ? setComparedVersionId : undefined}
               onDeleteMessage={setDeletingReply}
               onFilesChange={setPendingFiles}
               onOpenImage={setLightboxUrl}
@@ -722,6 +737,16 @@ export function WorkspacePage() {
       </div>
 
       {lightboxUrl ? <ImageLightbox onClose={() => setLightboxUrl(null)} url={lightboxUrl} /> : null}
+      {comparedVersionId && projectId ? (
+        <CompareView
+          initialVersionId={comparedVersionId}
+          onClose={() => setComparedVersionId(null)}
+          projectId={projectId}
+          references={references}
+          unsavedVersionId={dirty ? activeTabId : null}
+          versions={images}
+        />
+      ) : null}
       {deletingReply !== null ? (
         <ConfirmDialog
           confirmLabel={t("agent.deleteMessage")}

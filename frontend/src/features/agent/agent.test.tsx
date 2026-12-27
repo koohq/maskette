@@ -124,6 +124,21 @@ describe("ChatTimeline", () => {
     }
   });
 
+  it("offers the comparison with the references next to the approve button only", () => {
+    const onCompare = vi.fn();
+    const older: AgentEvent = { ...frontImage, seq: 2, image_id: "front-0" };
+    const props = { events: [older, frontImage], onApprove: vi.fn(), onCompare, onOpenImage: vi.fn(), running: false };
+    const { rerender } = render(<ChatTimeline conversation={conversation()} {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "对比" }));
+    expect(onCompare).toHaveBeenCalledWith("front-1");
+
+    rerender(<ChatTimeline conversation={conversation("front-1")} {...props} />);
+    expect(screen.queryByRole("button", { name: "对比" })).toBeNull();
+    // Without references there is nothing to compare with.
+    rerender(<ChatTimeline conversation={conversation()} {...props} onCompare={undefined} />);
+    expect(screen.queryByRole("button", { name: "对比" })).toBeNull();
+  });
+
   it("offers approval on the newest version alone after an edit by hand", () => {
     const onApprove = vi.fn();
     const edited = { ...frontImage, seq: 4, image_id: "front-2", parent_id: "front-1", source: "manual" };

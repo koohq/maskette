@@ -4,6 +4,7 @@ import {
   IconExternalLink,
   IconLoader2,
   IconPhotoPlus,
+  IconPhotoSearch,
   IconRefresh,
   IconSparkles,
   IconTrash,
@@ -37,6 +38,8 @@ type TimelineProps = {
   onRegenerate?: () => void;
   /** Generate an image again from the same inputs, without the assistant. Offered on `state.retry_image_id` only. */
   onRetryImage?: ((imageId: string) => void) | undefined;
+  /** Compare a version with the references. Offered next to the approve buttons. */
+  onCompare?: ((imageId: string) => void) | undefined;
 };
 
 /** User messages that ran an action without the assistant; they have no reply to regenerate. */
@@ -67,6 +70,7 @@ export function ChatTimeline({
   onDeleteMessage,
   onRegenerate,
   onRetryImage,
+  onCompare,
 }: TimelineProps) {
   const { t } = useTranslation();
   const events = allEvents.filter((event) => !event["deleted"]);
@@ -138,6 +142,7 @@ export function ChatTimeline({
                 event={event}
                 key={event.seq}
                 onApprove={onApprove}
+                onCompare={onCompare}
                 onOpenImage={onOpenImage}
                 onOpenVersion={onOpenVersion}
                 onRetry={retryImageId && retryImageId === event["image_id"] ? onRetryImage : undefined}
@@ -377,6 +382,7 @@ function ImageCard({
   approved,
   approval,
   onApprove,
+  onCompare,
   onOpenImage,
   onOpenVersion,
   onRetry,
@@ -385,6 +391,7 @@ function ImageCard({
   approved: boolean;
   approval?: Approval | undefined;
   onApprove: (imageId: string) => void;
+  onCompare?: ((imageId: string) => void) | undefined;
   onOpenImage: (url: string) => void;
   onOpenVersion?: ((imageId: string) => void) | undefined;
   onRetry?: ((imageId: string) => void) | undefined;
@@ -438,6 +445,17 @@ function ImageCard({
           >
             <IconRefresh size={14} />
             {t("agent.retryImage")}
+          </button>
+        ) : null}
+        {approval && onCompare ? (
+          <button
+            className="agent-button"
+            onClick={() => onCompare(imageId)}
+            title={t("workspace.compare.openHint")}
+            type="button"
+          >
+            <IconPhotoSearch size={14} />
+            {t("workspace.compare.open")}
           </button>
         ) : null}
         {approval ? (

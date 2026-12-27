@@ -104,7 +104,7 @@ async function settle(page: Page) {
 }
 
 /** Checks the page for overflow, then compares it with the baseline `<name>.png`. Soft, so one test can check several. */
-async function inspect(page: Page, name: string, unanswered: string[]) {
+async function inspect(page: Page, name: string, unanswered: string[], coversEditor = false) {
   await settle(page);
   expect.soft(unanswered, `${name}: requests the fixtures do not answer`).toEqual([]);
 
@@ -120,7 +120,7 @@ async function inspect(page: Page, name: string, unanswered: string[]) {
   expect.soft(gone, `${name}: known overflow this screen no longer shows (update vrt/known-overflow.ts)`).toEqual([]);
 
   // The editor canvas is drawn by WebGL, which differs between GPUs; the screens are compared for layout.
-  await expect.soft(page).toHaveScreenshot(`${name}.png`, { mask: [page.locator("canvas")] });
+  await expect.soft(page).toHaveScreenshot(`${name}.png`, { mask: coversEditor ? [] : [page.locator("canvas")] });
 }
 
 // Every screen in the dark theme, at both sizes.
@@ -205,6 +205,8 @@ type Scene = {
   screen: Screen;
   /** Opens the dialog or menu. */
   act: (page: Page, text: Texts) => Promise<void>;
+  /** It lies over the whole editor, so the mask over the editor's canvas would only hide the scene itself. */
+  coversEditor?: boolean;
 };
 
 /** The menu of the second project card, the one with the long name. */
@@ -337,6 +339,16 @@ const SCENES: Scene[] = [
       await expect(page.getByRole("dialog")).toBeVisible();
     },
   },
+  {
+    // A reference next to the front view, opened from the button by the approve button.
+    name: "workspace-compare",
+    screen: WORKSPACE,
+    act: async (page, text) => {
+      await page.locator(".ide-agent").getByRole("button", { name: text.workspace.compare.open, exact: true }).click();
+      await expect(page.locator(".ide-compare-pane img")).toHaveCount(2, { timeout: 30_000 });
+    },
+    coversEditor: true,
+  },
 ];
 
 // Dialogs and menus, at the smaller size.
@@ -346,7 +358,7 @@ for (const scene of SCENES) {
     test(name, async ({ page }) => {
       const unanswered = await open(page, scene.screen, locale, MIN_SIZE);
       await scene.act(page, TEXTS[locale]);
-      await inspect(page, name, unanswered);
+      await inspect(page, name, unanswered, scene.coversEditor);
     });
   }
 }
