@@ -124,6 +124,38 @@ function deriveEyeCenter(points: readonly DetectedPoint[]) {
   };
 }
 
+/** The middle of the line through both eyes, or null when an eye has no points. */
+function middleOfEyes(points: readonly DetectedPoint[]) {
+  const [left, right] = [leftEyeContourIndexes, rightEyeContourIndexes].map((indexes) =>
+    indexes.map((index) => points[index]).filter(isDefined),
+  );
+  if (!left?.length || !right?.length) return null;
+  const leftEye = deriveEyeCenter(left);
+  const rightEye = deriveEyeCenter(right);
+  return { leftEye, rightEye, x: (leftEye.x + rightEye.x) / 2, y: (leftEye.y + rightEye.y) / 2 };
+}
+
+/** The chin sits below the eyes. Hair over the forehead can pass for a chin, and then it is read above them. */
+function isChinBelowEyes(points: readonly DetectedPoint[]) {
+  const eyes = middleOfEyes(points);
+  const chin = points[2];
+  return Boolean(eyes && chin && chin.y > eyes.y);
+}
+
+/**
+ * Whether the points read as a face the right way up: the left eye on the left, the mouth and the chin below the eyes.
+ *
+ * The landmark model also knows faces that are upside down. In a crop that sits too high it can take the rounded top of
+ * the hair for the chin and the ornaments on the forehead for the mouth, while the eyes still land on the eyes.
+ */
+export function isFaceUpright(points: readonly DetectedPoint[]): boolean {
+  const eyes = middleOfEyes(points);
+  const mouth = mouthContourIndexes.map((index) => points[index]).filter(isDefined);
+  if (!eyes || mouth.length === 0) return false;
+  const mouthY = mouth.reduce((sum, point) => sum + point.y, 0) / mouth.length;
+  return eyes.leftEye.x < eyes.rightEye.x && mouthY > eyes.y && isChinBelowEyes(points);
+}
+
 /**
  * How far three lines of the face lean, in degrees: the line through both eyes, the line through both mouth corners,
  * and the line from the middle of the eyes to the mouth (against the vertical). Positive is clockwise as the viewer
@@ -258,7 +290,9 @@ const mouthBelowEyes = 0.62;
  * A better face box for landmarks the crop cut off, or null when nothing was cut off or too little was found to tell.
  *
  * The face detector is made for photos and can box a drawn face too small or to one side. The chin or an eye then lies
- * outside the crop, but the eyes and the mouth that were found still say where the whole face is.
+ * outside the crop, but the eyes and the mouth that were found still say where the whole face is. A crop that sits low
+ * loses the brows the same way. A chin read above the eyes counts as cut off however sure the model is of it: it was read
+ * on the hair or on an ornament.
  */
 export function refitFaceBox(points: readonly DetectedPoint[]): FaceBox | null {
   if (points.length < animeLandmarkCount) return null;
@@ -266,10 +300,12 @@ export function refitFaceBox(points: readonly DetectedPoint[]): FaceBox | null {
     center: deriveEyeCenter(indexes.map((index) => points[index]).filter(isDefined)),
     trusted: meanScore(points, indexes) >= minTrustedScore,
   }));
-  const outlineFound = outlineIndexes.every((index) => (points[index]?.score ?? 0) >= minTrustedScore);
+  const wholeFaceFound =
+    isChinBelowEyes(points) &&
+    [...outlineIndexes, ...browGroupIndexes.flat()].every((index) => (points[index]?.score ?? 0) >= minTrustedScore);
   const trustedEyes = eyes.filter((eye) => eye.trusted).map((eye) => eye.center);
   const [first, second] = trustedEyes;
-  if (!first || (second && outlineFound)) return null;
+  if (!first || (second && wholeFaceFound)) return null;
 
   let center = { x: 0, y: 0 };
   let eyeDistance = 0;

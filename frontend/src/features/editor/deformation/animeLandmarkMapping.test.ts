@@ -6,6 +6,7 @@ import {
   eyeOpenness,
   faceAxisConfidences,
   faceLean,
+  isFaceUpright,
   mapAnimePointsToManualLandmarks,
   normalizeAnimeDetailPoints,
   refitFaceBox,
@@ -344,6 +345,71 @@ describe("face box refit", () => {
     // One eye alone does not say how large the face is.
     expect(refitFaceBox(measured((index) => (index >= 11 && index <= 16 ? 0.9 : 0.2)))).toBeNull();
     expect(refitFaceBox([])).toBeNull();
+  });
+});
+
+describe("a face read upside down", () => {
+  // Measured on a generated design with ornaments on the forehead. The crop sat too high: the parting of the hair was
+  // read as the chin (2), the forehead as the mouth (24-27) and the mouth as the brows (5-10), each eye as the other.
+  const turnedOver: Array<[number, number, number]> = [
+    [593, 643, 0.63],
+    [616, 499, 0.54],
+    [449, 303, 0.86],
+    [196, 482, 0.51],
+    [190, 625, 0.66],
+    [547, 740, 0.34],
+    [529, 752, 0.38],
+    [443, 574, 0.16],
+    [414, 835, 0.09],
+    [414, 769, 0.3],
+    [374, 781, 0.33],
+    [552, 660, 0.78],
+    [495, 683, 0.32],
+    [455, 631, 0.42],
+    [535, 637, 0.55],
+    [506, 620, 0.32],
+    [443, 585, 0.48],
+    [340, 666, 0.61],
+    [311, 620, 0.33],
+    [265, 654, 0.6],
+    [345, 625, 0.5],
+    [317, 620, 0.37],
+    [276, 631, 0.58],
+    [288, 545, 0.09],
+    [506, 418, 0.73],
+    [466, 395, 0.68],
+    [414, 378, 0.45],
+    [460, 378, 0.66],
+  ];
+  const points: DetectedPoint[] = turnedOver.map(([x, y, score]) => ({ score, x, y }));
+  /** The same face the right way up, as if the model had turned it back around the middle of its eyes. */
+  const upright = points.map((point) => ({ ...point, x: 808 - point.x, y: 1272 - point.y }));
+
+  it("is told from one the right way up", () => {
+    expect(isFaceUpright(points)).toBe(false);
+    expect(isFaceUpright(upright)).toBe(true);
+    expect(isFaceUpright([])).toBe(false);
+  });
+
+  it("is not upright when only the chin was read above the eyes", () => {
+    expect(isFaceUpright(upright.map((point, index) => (index === 2 ? { ...point, y: 356 } : point)))).toBe(false);
+  });
+
+  it("still says where the face is by its eyes, although every point of the outline was trusted", () => {
+    const box = refitFaceBox(points);
+    expect(box).not.toBeNull();
+    if (!box) return;
+    // The face is drawn from the brows at about 570 down to the chin at 839, centred on 405.
+    const crop = expandFaceBox(box, 800, 1100);
+    expect(Math.abs(crop.x + crop.width / 2 - 405)).toBeLessThan(10);
+    expect(crop.y).toBeLessThan(560);
+    expect(crop.y + crop.height).toBeGreaterThan(850);
+  });
+
+  it("refits a face whose chin alone was read above the eyes", () => {
+    const trusted = upright.map((point) => ({ ...point, score: 0.9 }));
+    expect(refitFaceBox(trusted)).toBeNull();
+    expect(refitFaceBox(trusted.map((point, index) => (index === 2 ? { ...point, y: 356 } : point)))).not.toBeNull();
   });
 });
 

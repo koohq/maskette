@@ -95,12 +95,17 @@ it("two separate faces that both fit well stay ambiguous", async () => {
   mock.run.mockResolvedValue(heatmaps(0.95));
   await expect(detectAnimeLandmarks(image, new AbortController().signal, true)).resolves.toBeNull();
 });
-/** Heat maps of a face with its eyes 20 cells apart; every point but the chin (2) peaks at `peak`. */
-const faceHeatmaps = (peak: number, chin: number) => {
+/**
+ * Heat maps of a face with its eyes 20 cells apart and the mouth and the chin (2) below them; every point but the chin
+ * peaks at `peak`. Turned over, the eyes swap sides and the mouth and the chin are above them.
+ */
+const faceHeatmaps = (peak: number, chin: number, turnedOver = false) => {
   const data = new Float32Array(28 * 64 * 64);
+  const way = turnedOver ? -1 : 1;
   for (let joint = 0; joint < 28; joint += 1) {
-    const x = joint >= 11 && joint <= 16 ? 22 : joint >= 17 && joint <= 22 ? 42 : 32;
-    data[joint * 64 * 64 + 28 * 64 + x] = joint === 2 ? chin : peak;
+    const x = 32 + way * (joint >= 11 && joint <= 16 ? -10 : joint >= 17 && joint <= 22 ? 10 : 0);
+    const y = 28 + way * (joint === 2 ? 20 : joint >= 24 ? 12 : 0);
+    data[joint * 64 * 64 + y * 64 + x] = joint === 2 ? chin : peak;
   }
   return { output: { data } };
 };
@@ -189,6 +194,62 @@ it("the editor stops at the first box that fits", async () => {
   mock.run.mockResolvedValue(faceHeatmaps(0.9, 0.9));
   await detectAnimeLandmarks(image);
   expect(mock.run).toHaveBeenCalledTimes(1);
+});
+it("a box that fits only so-so does not keep the editor from trying the others", async () => {
+  const { image, detectAnimeLandmarks } = await prepare([...hairBoxes, face]);
+  stubCanvas();
+  for (const quality of [0.5, 0.2, 0.9]) mock.run.mockResolvedValueOnce(faceHeatmaps(quality, quality));
+  const result = await detectAnimeLandmarks(image);
+  expect(mock.run).toHaveBeenCalledTimes(3);
+  // The largest box is tried first; the last one fits.
+  expect(result?.debug.faceBox).toMatchObject({ x: 400, y: 10, width: 120 });
+});
+it("a so-so fit still counts when no other box fits better", async () => {
+  const { image, detectAnimeLandmarks } = await prepare([face]);
+  stubCanvas();
+  mock.run.mockResolvedValue(faceHeatmaps(0.2, 0.2)).mockResolvedValueOnce(faceHeatmaps(0.5, 0.5));
+  const result = await detectAnimeLandmarks(image);
+  expect(result?.debug.faceBox).toMatchObject({ x: 180, y: 80, width: 240 });
+});
+for (const singleFace of [true, false]) {
+  const mode = singleFace ? "single-face mode" : "the editor";
+  it(`hair read as an upside-down face loses to a weaker upright one in ${mode}`, async () => {
+    const { image, detectAnimeLandmarks } = await prepare([face]);
+    stubCanvas();
+    mock.run
+      .mockResolvedValue(faceHeatmaps(0.1, 0.1))
+      .mockResolvedValueOnce(faceHeatmaps(0.5, 0.5, true))
+      // Fitted again around the eyes, which finds nothing here; then the middle of the picture.
+      .mockResolvedValueOnce(faceHeatmaps(0.1, 0.1))
+      .mockResolvedValueOnce(faceHeatmaps(0.48, 0.48));
+    const result = await detectAnimeLandmarks(image, new AbortController().signal, singleFace);
+    expect(result?.controls.chin.y).toBeGreaterThan(result?.controls.leftEye.y ?? 1);
+  });
+  it(`an upside-down face that fits only so-so is no face in ${mode}`, async () => {
+    const { image, detectAnimeLandmarks } = await prepare([face]);
+    stubCanvas();
+    mock.run.mockResolvedValue(faceHeatmaps(0.5, 0.5, true));
+    await expect(detectAnimeLandmarks(image, new AbortController().signal, singleFace)).resolves.toBeNull();
+  });
+}
+it("a picture that really is upside down keeps its face", async () => {
+  const { image, detectAnimeLandmarks } = await prepare([face]);
+  stubCanvas();
+  mock.run.mockResolvedValue(faceHeatmaps(0.85, 0.85, true));
+  const result = await detectAnimeLandmarks(image);
+  expect(result?.controls.chin.y).toBeLessThan(result?.controls.leftEye.y ?? 0);
+});
+it("a face read upside down is fitted again around its eyes, and turns upright even when the fit is a little weaker", async () => {
+  const { image, detectAnimeLandmarks } = await prepare([face]);
+  stubCanvas();
+  mock.run
+    .mockResolvedValue(faceHeatmaps(0.1, 0.1))
+    .mockResolvedValueOnce(faceHeatmaps(0.5, 0.5, true))
+    .mockResolvedValueOnce(faceHeatmaps(0.48, 0.48));
+  const result = await detectAnimeLandmarks(image);
+  expect(result?.controls.chin.y).toBeGreaterThan(result?.controls.leftEye.y ?? 1);
+  // Twice the distance between the eyes: 20 of the 64 cells of a 354 px crop.
+  expect(result?.debug.faceBox.width).toBeCloseTo(2 * (20 / 64) * 354, 0);
 });
 it("points that fit nowhere are no face, in single-face mode and in the editor", async () => {
   const { image, detectAnimeLandmarks } = await prepare(hairBoxes);

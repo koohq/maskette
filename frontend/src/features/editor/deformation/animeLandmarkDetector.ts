@@ -7,6 +7,7 @@ import {
   decodeHrnetHeatmaps,
   expandFaceBox,
   type FaceBox,
+  isFaceUpright,
   mapAnimePointsToManualLandmarks,
   normalizeAnimeDetailPoints,
   refitFaceBox,
@@ -23,6 +24,11 @@ const modelSize = 256;
  */
 const maxFaceCandidates = 4;
 const minLandmarkQuality = 0.45;
+/**
+ * From here on a fit is clear: no other box is tried, and an upside-down face is believed. Hair read as an upside-down
+ * face reached 0.51 at most, and pictures that really were turned over mostly 0.7-0.9.
+ */
+const clearLandmarkQuality = 0.6;
 const ambiguousQuality = 0.8;
 /** The first refit can still cut the chin off when an eye was read a little to one side; the second one corrects that. */
 const maxRefits = 2;
@@ -130,12 +136,13 @@ type CentredBoxShape = { centreY: number; height: number; width: number };
 
 /**
  * Centred boxes for when the detector finds no face, best guess first; the sizes and the centre are shares of the
- * picture. Tall hair and ribbons push the face below the middle of the head, and a large crop then takes them in and
- * reads a ribbon as an eye. On 15 generated heads the detector had missed, the first box fitted every one (0.86 or
- * more), the second one only some (0.36-0.93); it stays for a face that fills more of the picture.
+ * picture. Tall hair and ribbons push the face below the middle of the head, and a crop that sits too high takes them
+ * in: it reads a ribbon as an eye, or the whole face upside down. The first box is where the faces of 142 generated
+ * heads were: centred 60% down, 53% of the width and 38% of the height. The second one stays for a face that fills more
+ * of the picture.
  */
 const centredBoxShapes: readonly [CentredBoxShape, ...CentredBoxShape[]] = [
-  { centreY: 0.5, height: 0.54, width: 0.62 },
+  { centreY: 0.6, height: 0.46, width: 0.55 },
   { centreY: 0.43, height: 0.68, width: 0.78 },
 ];
 
@@ -380,13 +387,19 @@ export async function detectAnimeLandmarksWithModel(
 
   type LandmarkFit = NonNullable<Awaited<ReturnType<typeof fitLandmarks>>>;
 
+  const isFace = ({ points, quality }: LandmarkFit) =>
+    quality >= (isFaceUpright(points) ? minLandmarkQuality : clearLandmarkQuality);
+  /** A face beats points that are none, such as hair read upside down, even when the model is surer of those. */
+  const fitsBetter = (fit: LandmarkFit, other: LandmarkFit) =>
+    isFace(fit) === isFace(other) ? fit.quality > other.quality : isFace(fit);
+
   /** Fits again around the landmarks that were found when the crop cut others off, for as long as that fits better. */
   async function refitLandmarks(first: LandmarkFit): Promise<LandmarkFit> {
     let fit = first;
     for (let round = 0; round < maxRefits; round += 1) {
       const box = refitFaceBox(fit.points);
       const refit = box && (await fitLandmarks({ box, score: fit.detectorScore }));
-      if (!refit || refit.quality <= fit.quality) break;
+      if (!refit || !fitsBetter(refit, fit)) break;
       fit = refit;
     }
     return fit;
@@ -395,27 +408,27 @@ export async function detectAnimeLandmarksWithModel(
   const attempts: LandmarkFit[] = [];
   async function tryFaceBox(entry: { box: FaceBox; score: number }) {
     const fit = await fitLandmarks(entry);
-    if (fit) attempts.push(fit);
+    if (fit) attempts.push(await refitLandmarks(fit));
   }
-  const foundFace = () => attempts.some((fit) => fit.quality >= minLandmarkQuality);
+  const foundClearFace = () => attempts.some((fit) => fit.quality >= clearLandmarkQuality);
 
   for (const entry of distinctFaceBoxes(ranked)) {
     await tryFaceBox(entry);
-    // The editor takes the first box that fits; single-face mode looks at all of them for a second face.
-    if (!requireSingleFace && foundFace()) break;
+    // The editor takes the first box that clearly fits; single-face mode looks at all of them for a second face.
+    if (!requireSingleFace && foundClearFace()) break;
   }
   // The generated heads are centred, so the middle of the picture is the last guess when every box sits on hair. A
   // region of interest (a four-view sheet holds four heads) has its own middle.
   if (!requireSingleFace || ranked.length > 0) {
     const area = regionOfInterest ?? { height, width, x: 0, y: 0 };
     for (const shape of centredBoxShapes) {
-      if (foundFace()) break;
+      if (foundClearFace()) break;
       await tryFaceBox(createCentredFaceBox(area, shape));
     }
   }
 
   const best = attempts.reduce<LandmarkFit | null>(
-    (leader, attempt) => (!leader || attempt.quality > leader.quality ? attempt : leader),
+    (leader, attempt) => (!leader || fitsBetter(attempt, leader) ? attempt : leader),
     null,
   );
   if (!best) return null;
@@ -431,23 +444,22 @@ export async function detectAnimeLandmarksWithModel(
     )
   )
     return null;
-  const chosen = await refitLandmarks(best);
   // Points that fit nowhere are no face. The editor then starts from placeholders and says that it found none.
-  if (chosen.quality < minLandmarkQuality) return null;
+  if (!isFace(best)) return null;
 
   return {
-    controls: chosen.controls,
+    controls: best.controls,
     debug: {
       detectionMs: Math.round(performance.now() - startedAt),
-      faceBox: { ...chosen.box, score: chosen.detectorScore },
-      hrnetBox: chosen.hrnetBox,
+      faceBox: { ...best.box, score: best.detectorScore },
+      hrnetBox: best.hrnetBox,
       hrnetProvider: hrnetRuntime.provider,
       imageHeight: height,
       imageWidth: width,
-      points: chosen.points.map((point, index) => ({ ...point, index })),
+      points: best.points.map((point, index) => ({ ...point, index })),
       candidates: attempts.map(({ box, detectorScore, quality }) => ({ box, detectorScore, quality })),
     },
-    details: normalizeAnimeDetailPoints(chosen.points, width, height),
+    details: normalizeAnimeDetailPoints(best.points, width, height),
   };
 }
 
