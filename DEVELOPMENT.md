@@ -80,7 +80,9 @@ installers signed with the key whose public half is `plugins.updater.pubkey`.
    release `v<version>` with the installer, its `.sig`, `latest.json`, the
    `.dmg`, the `.deb` and each system's third-party notices
    (`third-party-notices-<system>.txt`) (through `gh`). `--dry-run` stops before
-   publishing.
+   publishing. Downloading the `.dmg` and the `.deb` takes a minute or more
+   each; they are kept in `release/other-os/` and used again the next time, as
+   long as they come from the same build.
 4. After publishing, `pnpm release:publish` waits (up to 15 minutes) until
    `latest.json` at the updater's endpoint names the new version, and says
    how long that took. GitHub can take a while to point the latest release

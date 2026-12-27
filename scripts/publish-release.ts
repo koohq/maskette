@@ -12,7 +12,7 @@
 //   --dry-run       check and show everything, but publish nothing
 //   --yes           publish without asking
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { signatureProblem } from "./minisign.ts";
 import { hasTodo, TODO_MARKER } from "./release/draft-notes.ts";
+import { dropArtifact, isKept, keepArtifact, type RunArtifact, soleArtifact } from "./release/kept-artifact.ts";
 import {
   artifactProblem,
   BUNDLE_WORKFLOW,
@@ -123,6 +124,7 @@ if (problem) fail(`the installer's signature does not check out with the updater
 
 // The macOS and Linux installers, from the newest run of bundle-other-os.yml on a commit with the same app as this
 // one, so a later commit to the README or the docs needs no new build. Each comes with the notices of its build.
+// They stay in release/other-os/, so running this again does not download them again (release/kept-artifact.ts).
 const sameApp = (sha: string): boolean =>
   spawnSync("git", ["cat-file", "-e", `${sha}^{commit}`], { cwd: root }).status === 0 &&
   spawnSync("git", ["diff", "--quiet", sha, head, "--", ...appPaths], { cwd: root }).status === 0;
@@ -150,32 +152,48 @@ if (!bundleRun) {
 }
 const windowsNotices = join(root, "release", noticesName("windows"));
 copyFileSync(noticesFile, windowsNotices);
+const { artifacts } = JSON.parse(
+  run("gh", ["api", `repos/${repo}/actions/runs/${bundleRun.databaseId}/artifacts`]),
+) as {
+  artifacts: RunArtifact[];
+};
+const mib = (bytes: number): string => `${(bytes / 1024 / 1024).toFixed(2)} MiB`;
 const otherFiles: string[] = [];
 for (const target of OTHER_SYSTEMS) {
   const dir = join(root, "release", "other-os", target.system);
-  rmSync(dir, { recursive: true, force: true });
-  const downloaded = spawnSync(
-    "gh",
-    ["run", "download", String(bundleRun.databaseId), "--repo", repo, "--name", target.artifact, "--dir", dir],
-    { cwd: root, stdio: "inherit" },
-  );
-  if (downloaded.status !== 0) fail(`could not download ${target.artifact} from run ${bundleRun.databaseId}.`);
+  const artifact = soleArtifact(artifacts, target.artifact);
+  const kept = artifact !== undefined && isKept(dir, artifact.id);
+  if (kept) {
+    console.log(`Using ${target.artifact} from the earlier download.`);
+  } else {
+    dropArtifact(dir);
+    const size = artifact ? ` (${mib(artifact.size_in_bytes)})` : "";
+    console.log(`Downloading ${target.artifact}${size} from GitHub. This can take a minute or more.`);
+    const startedAt = Date.now();
+    const downloaded = spawnSync(
+      "gh",
+      ["run", "download", String(bundleRun.databaseId), "--repo", repo, "--name", target.artifact, "--dir", dir],
+      { cwd: root, stdio: "inherit" },
+    );
+    if (downloaded.status !== 0) fail(`could not download ${target.artifact} from run ${bundleRun.databaseId}.`);
+    console.log(`Downloaded in ${formatDuration(Date.now() - startedAt)}.`);
+  }
   const files = readdirSync(dir);
   const noticesPath = join(dir, "third-party-notices.txt");
   const notices = existsSync(noticesPath) ? readFileSync(noticesPath, "utf8") : undefined;
   const problem = artifactProblem(target, version, files, notices);
   if (problem) fail(`${problem}. Run ${BUNDLE_WORKFLOW} again on main.`);
+  if (artifact && !kept) keepArtifact(dir, artifact.id);
   const renamed = join(root, "release", noticesName(target.system));
   copyFileSync(noticesPath, renamed);
   otherFiles.push(join(dir, target.installer(version)), renamed);
 }
 
-const mib = (file: string): string => `${(statSync(file).size / 1024 / 1024).toFixed(2)} MiB`;
 const shownFiles = [
-  `${installerName} (${mib(installer)}), ${installerName}.sig, latest.json, ${noticesName("windows")}`,
+  `${installerName} (${mib(statSync(installer).size)}), ${installerName}.sig, latest.json, ${noticesName("windows")}`,
   ...OTHER_SYSTEMS.map((target, index) => {
     const file = otherFiles[index * 2] ?? "";
-    return `${target.installer(version)} (${mib(file)}), ${noticesName(target.system)}`;
+    return `${target.installer(version)} (${mib(statSync(file).size)}), ${noticesName(target.system)}`;
   }),
 ];
 console.log(`
