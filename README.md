@@ -192,8 +192,29 @@ or more vivid than in the design. Open a version of the front view and press
 the design and saves the result as a new version. The original version stays,
 so you can compare the two. This does not cost any image generation.
 
-It adjusts the color that covers most of the hair. To change parts in another
-color, such as inner color or tips, use Local gen in the editor.
+It adjusts the color that covers most of the hair. Parts in another color,
+such as inner color or tips, can be matched as described next.
+
+## Matching the color of the eyes, ornaments and other parts
+
+When the eyes, lashes or ornaments come out in another color than in the
+design, open a version of the front view and press “Match part colors” (the
+eyedropper) at the top right. The design appears on the left and the front
+view on the right. This does not cost any image generation.
+
+1. On the design, click the color you want.
+2. On the front view, paint the part to change. Only colors similar to the
+   one your stroke starts on will change, so paint a little over the edge.
+3. Adjust “Color match” and “Brightness match” while watching the result. The
+   higher the value, the closer the part gets to the color you picked. If a
+   neighboring part changes too, lower “Color range”; if some of the painted
+   part does not change, raise it. To change another part, start again from
+   step 1.
+4. Press “Save as new version”. The original version stays.
+
+One color is matched at a time. If a part has several colors, match them one
+after another. Matching the color does not bring back a missing pattern or
+shape; use Local gen in the editor for that.
 
 ## Eye close-up
 

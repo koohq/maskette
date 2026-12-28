@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DesignImage } from "../agent/agentApi";
 import { detectAnimeLandmarks } from "../editor/deformation/animeLandmarkDetector";
-import { hairColourDesign, matchHairColour } from "./hairColourMatch";
+import { frontViewDesign, matchHairColour } from "./hairColourMatch";
 
 vi.mock("../editor/deformation/animeLandmarkDetector", () => ({ detectAnimeLandmarks: vi.fn() }));
 
@@ -19,7 +19,7 @@ describe("the design a front view is matched to", () => {
     version("sheet-1", "design_turnaround", "design-2"),
   ];
   const find = (id: string, approved: string | null) =>
-    hairColourDesign(images, approved, images.find((image) => image.id === id) ?? null)?.id;
+    frontViewDesign(images, approved, images.find((image) => image.id === id) ?? null)?.id;
 
   it("is the one it was made from, also after an edit and after another design was approved", () => {
     expect(find("front-1", "design-2")).toBe("design-1");
@@ -34,7 +34,7 @@ describe("the design a front view is matched to", () => {
 
   it("is none for a version that is no front view", () => {
     expect(find("design-2", "design-2")).toBeUndefined();
-    expect(hairColourDesign(images, "design-2", null)).toBeNull();
+    expect(frontViewDesign(images, "design-2", null)).toBeNull();
   });
 });
 

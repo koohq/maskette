@@ -535,9 +535,27 @@
 }
 
 /* In a narrow canvas column these buttons show their icon only, so the actions stay on one row. Their names are still
-  read out and shown on hover. English runs out of room earlier: its labels are longer. */
+  read out and shown on hover. The widest labels go first, and with them all of the English ones, which are longer. The
+  last to go is that of the annotation button, and only Japanese has to give it up. */
+@container (max-width: 620px) {
+  .ide-button-label-widest,
+  .ide-button-label-wide:lang(en) {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    width: 1px;
+  }
+
+  .ide-toolbar-actions .ide-button:has(.ide-button-label-widest),
+  .ide-toolbar-actions .ide-button:has(.ide-button-label-wide):lang(en) {
+    padding: 0 6px;
+  }
+}
+
 @container (max-width: 480px) {
-  .ide-button-label-wide {
+  .ide-button-label-wide,
+  .ide-button-label-last:lang(ja) {
     clip-path: inset(50%);
     height: 1px;
     overflow: hidden;
@@ -553,18 +571,9 @@
     padding: 0 8px;
   }
 
-  .ide-toolbar-actions .ide-button:has(.ide-button-label-wide) {
+  .ide-toolbar-actions .ide-button:has(.ide-button-label-wide),
+  .ide-toolbar-actions .ide-button:has(.ide-button-label-last):lang(ja) {
     padding: 0 6px;
-  }
-}
-
-@container (max-width: 620px) {
-  .ide-button-label-wide:lang(en) {
-    clip-path: inset(50%);
-    height: 1px;
-    overflow: hidden;
-    position: absolute;
-    width: 1px;
   }
 }
 
@@ -1266,7 +1275,9 @@ body.agent-resizing {
 }
 
 /* From the middle of the pane; the transform puts the picture in its place from there. */
-.ide-compare-pane img {
+.ide-compare-pane img,
+.ide-compare-pane canvas,
+.ide-compare-pane svg {
   height: auto;
   left: 50%;
   max-width: none;
@@ -1274,6 +1285,97 @@ body.agent-resizing {
   position: absolute;
   top: 50%;
   transform-origin: 0 0;
+}
+
+/* Where Enter picks or paints, for a pane that is used with the keyboard. */
+.ide-compare-pane[data-aim] {
+  cursor: crosshair;
+}
+
+.ide-compare-pane[data-aim]:focus-visible::after {
+  background:
+    linear-gradient(var(--ide-accent), var(--ide-accent)) center / 1px 100% no-repeat,
+    linear-gradient(var(--ide-accent), var(--ide-accent)) center / 100% 1px no-repeat;
+  content: "";
+  height: 21px;
+  left: 50%;
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 21px;
+}
+
+/* Matching the colour of painted parts (PartColourView). */
+.ide-compare-pane polyline {
+  fill: none;
+  opacity: 0.5;
+  stroke: var(--ide-accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A dark line next to a light one shows on every colour. */
+.ide-part-brush,
+.ide-part-mark {
+  border: 1px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #000;
+  left: 50%;
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+}
+
+.ide-part-mark {
+  height: 13px;
+  width: 13px;
+}
+
+.ide-part-controls {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12px;
+  gap: 6px 20px;
+}
+
+.ide-part-colour,
+.ide-part-level,
+.ide-part-step {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+
+.ide-part-swatch {
+  border: 1px solid var(--ide-border);
+  border-radius: 4px;
+  height: 20px;
+  width: 36px;
+}
+
+.ide-part-range {
+  accent-color: var(--ide-accent);
+  width: 120px;
+}
+
+.ide-part-level output {
+  min-width: 36px;
+}
+
+.ide-part-step {
+  color: var(--ide-text-muted);
+  font-size: 12px;
+}
+
+.ide-part-step[data-current] {
+  color: var(--ide-text);
+  font-weight: 600;
+}
+
+.ide-compare + .ide-dialog-backdrop {
+  z-index: 75;
 }
 
 .ide-compare-note {

@@ -18,7 +18,7 @@ import { canvasToPngBlob, loadImageElement } from "./versionPixels";
  * The design a front view was made from: the nearest one among the versions it came from, else the approved one (a
  * front view made straight from the references has none among them). Null for every other role.
  */
-export function hairColourDesign(
+export function frontViewDesign(
   images: readonly DesignImage[],
   approvedDesignId: string | null | undefined,
   version: DesignImage | null,

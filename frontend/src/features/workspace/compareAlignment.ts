@@ -75,6 +75,9 @@ export function frameFromArea(area: Rect): Frame {
   };
 }
 
+/** Stands in for a version that is still loading or cannot be shown: a picture of the size the app generates. */
+export const typicalFrame = frameFromArea({ height: 1100, width: 800, x: 0, y: 0 });
+
 function rotate(point: Point, angle: number): Point {
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
@@ -114,6 +117,12 @@ export function imageTransform(frame: Frame, view: View, level: boolean): string
     `scale(${scale})`,
     `translate(${-frame.anchor.x}px, ${-frame.anchor.y}px)`,
   ].join(" ");
+}
+
+/** The image pixel at a place of the pane, given from the pane's middle; the inverse of imageTransform. */
+export function imagePoint(frame: Frame, view: View, at: Point, level: boolean): Point {
+  const reach = rotate({ x: view.x + at.x / view.scale, y: view.y + at.y / view.scale }, level ? frame.lean : 0);
+  return { x: frame.anchor.x + reach.x * frame.unit, y: frame.anchor.y + reach.y * frame.unit };
 }
 
 /** Moves both pictures by a distance on the screen. */

@@ -4,6 +4,7 @@ import {
   faceArea,
   frameFromArea,
   frameFromEyes,
+  imagePoint,
   type Point,
   panFrame,
   panView,
@@ -124,6 +125,10 @@ describe("moving and zooming", () => {
       x: pointer.x + (before.x - pointer.x) * 2,
       y: pointer.y + (before.y - pointer.y) * 2,
     });
+  });
+
+  it.each([true, false])("finds the pixel under a place of the pane (levelled: %s)", (level) => {
+    expectPoint(imagePoint(drawing, view, onScreen(drawing, view, drawingEyes.right, level), level), drawingEyes.right);
   });
 
   it("stops at a smallest and a largest size without drifting away", () => {

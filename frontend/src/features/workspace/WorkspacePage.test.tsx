@@ -47,6 +47,8 @@ const refresh = vi.fn(async () => undefined);
 const saveManualVersion = vi.fn();
 const correctEyeSymmetry = vi.fn();
 const matchHairColour = vi.fn();
+const painted = new Blob(["painted"], { type: "image/png" });
+type SavePicture = (image: Blob) => Promise<void>;
 const discardDraft = vi.fn();
 
 vi.mock("../agent/useConversation", () => ({
@@ -93,6 +95,18 @@ vi.mock("./CompareView", () => ({
   CompareView: ({ initialVersionId, onClose }: { initialVersionId: string; onClose: () => void }) => (
     <button onClick={onClose} type="button">{`comparing ${initialVersionId}`}</button>
   ),
+}));
+
+vi.mock("./PartColourView", () => ({
+  PartColourView: ({
+    design,
+    front,
+    onSave,
+  }: {
+    design: { id: string };
+    front: { id: string };
+    onSave: SavePicture;
+  }) => <button onClick={() => void onSave(painted)} type="button">{`painting ${front.id} from ${design.id}`}</button>,
 }));
 
 /** The workspace tree, re-created on purpose: each rerender must see the conversation's current images. */
@@ -281,6 +295,67 @@ describe("WorkspacePage hair colour", () => {
     conversation.state.current_front_id = null;
     render(page());
     expect((await button()).hasAttribute("disabled")).toBe(true);
+  });
+});
+
+describe("WorkspacePage part colours", () => {
+  beforeAll(async () => {
+    await i18n.changeLanguage("ja");
+  });
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    conversation.state.images = [
+      version("design-1", "design", "agent"),
+      { ...version("front-1", "front", "agent"), parent_id: "design-1" },
+    ];
+    conversation.state.current_front_id = "front-1";
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+    conversation.state.images = [];
+    conversation.state.current_front_id = null;
+  });
+
+  const button = () => screen.findByRole("button", { name: "塗って色を合わせる" });
+  const view = () => screen.queryByRole("button", { name: "painting front-1 from design-1" });
+
+  it("saves the painted front view as a new version and closes the view", async () => {
+    saveManualVersion.mockImplementation(async () => {
+      conversation.state.images = [...conversation.state.images, version("front-2", "front", "manual")];
+      return conversation;
+    });
+    render(page());
+    fireEvent.click(await button());
+    fireEvent.click(view() as HTMLElement);
+
+    await screen.findByText("新しいバージョンとして保存しました");
+    expect(saveManualVersion).toHaveBeenCalledWith("p1", {
+      baseImageId: "front-1",
+      image: painted,
+      note: "塗った部分の色を設定画（design-1）に合わせました。",
+      recipe: {},
+    });
+    expect(view()).toBeNull();
+  });
+
+  it("keeps the painting when saving fails", async () => {
+    saveManualVersion.mockRejectedValue(new Error("offline"));
+    render(page());
+    fireEvent.click(await button());
+    fireEvent.click(view() as HTMLElement);
+
+    await screen.findByRole("status");
+    expect(view()).not.toBeNull();
+  });
+
+  it("cannot be used on a design", async () => {
+    conversation.state.images = [version("design-1", "design", "agent")];
+    conversation.state.current_front_id = null;
+    render(page());
+    expect(await button()).toBeDisabled();
   });
 });
 

@@ -1,4 +1,5 @@
 import {
+  IconColorPicker,
   IconDeviceFloppy,
   IconDownload,
   IconMessageCircle,
@@ -64,7 +65,8 @@ import { CompareView } from "./CompareView";
 import { ExplorerPanel } from "./ExplorerPanel";
 import { correctEyeSymmetry, eyeSymmetryNote, supportsEyeSymmetryCorrection } from "./eyeSymmetryCorrection";
 import { HomeLink } from "./HomeLink";
-import { hairColourDesign, matchHairColour } from "./hairColourMatch";
+import { frontViewDesign, matchHairColour } from "./hairColourMatch";
+import { PartColourView } from "./PartColourView";
 import { ThemeToggle } from "./ThemeToggle";
 import { useEditorDrafts } from "./useEditorDrafts";
 import { AgentResizeHandle, EditorTab, ImageLightbox } from "./WorkspaceChrome";
@@ -105,6 +107,7 @@ export function WorkspacePage() {
   const [saving, setSaving] = useState(false);
   const [correctingEyes, setCorrectingEyes] = useState(false);
   const [matchingHair, setMatchingHair] = useState(false);
+  const [matchingParts, setMatchingParts] = useState(false);
   const editorRef = useRef<EditorWorkspaceHandle | null>(null);
   const seenImageIds = useRef<Set<string> | null>(null);
   const symmetryCheckedIds = useRef<Set<string> | null>(null);
@@ -114,7 +117,7 @@ export function WorkspacePage() {
   const references = conversation?.state.references ?? [];
   const activeVersion = images.find((image) => image.id === activeTabId) ?? null;
   const dirty = Boolean(editorStatus?.dirty);
-  const hairDesign = hairColourDesign(images, conversation?.state.approved_design_id, activeVersion);
+  const frontDesign = frontViewDesign(images, conversation?.state.approved_design_id, activeVersion);
   // The face tools find a face; a four-view sheet or an eye close-up has none to find.
   const limitedToolsNote = isTurnaroundRole(activeVersion?.role)
     ? "workspace.turnaroundTools"
@@ -142,6 +145,7 @@ export function WorkspacePage() {
     symmetryCheckedIds.current = null;
     correctingEyesRef.current = false;
     setCorrectingEyes(false);
+    setMatchingParts(false);
   }, [projectId]);
 
   const openVersion = useCallback((imageId: string) => {
@@ -370,11 +374,11 @@ export function WorkspacePage() {
   }
 
   async function matchHair() {
-    if (!projectId || !activeVersion || !hairDesign) return;
+    if (!projectId || !activeVersion || !frontDesign) return;
     setMatchingHair(true);
     try {
       const match = await matchHairColour({
-        designUrl: versionSourceUrl(projectId, hairDesign.id),
+        designUrl: versionSourceUrl(projectId, frontDesign.id),
         frontUrl: versionSourceUrl(projectId, activeVersion.id),
       });
       if (match.status !== "matched") {
@@ -384,7 +388,7 @@ export function WorkspacePage() {
       const updated = await saveManualVersion(projectId, {
         baseImageId: activeVersion.id,
         image: match.blob,
-        note: t("workspace.hairColour.note", { design: hairDesign.id }),
+        note: t("workspace.hairColour.note", { design: frontDesign.id }),
         recipe: {},
       });
       // Edits begun on the front view while it was being matched are not in the new version: their draft stays.
@@ -394,6 +398,23 @@ export function WorkspacePage() {
       reportError(error);
     } finally {
       setMatchingHair(false);
+    }
+  }
+
+  async function savePartColours(image: Blob) {
+    if (!projectId || !activeVersion || !frontDesign) return;
+    try {
+      const updated = await saveManualVersion(projectId, {
+        baseImageId: activeVersion.id,
+        image,
+        note: t("workspace.partColour.note", { design: frontDesign.id }),
+        recipe: {},
+      });
+      setMatchingParts(false);
+      await openSavedVersion(updated);
+      setToast({ text: t("workspace.savedVersion") });
+    } catch (error) {
+      reportError(error);
     }
   }
 
@@ -593,21 +614,21 @@ export function WorkspacePage() {
                       type="button"
                     >
                       <IconSparkles size={14} />
-                      {t("workspace.regenerateFromAnnotations")}
+                      <span className="ide-button-label-last">{t("workspace.regenerateFromAnnotations")}</span>
                     </button>
                   ) : null}
                   {/* Also there on a design, where it cannot be used: coming and going, it would move its neighbours. */}
                   {activeVersion.role === "front" || activeVersion.role === "design" ? (
                     <button
                       className="ide-button"
-                      disabled={!hairDesign || dirty || running || saving || correctingEyes || matchingHair}
+                      disabled={!frontDesign || dirty || running || saving || correctingEyes || matchingHair}
                       onClick={() => void matchHair()}
                       title={
-                        !hairDesign
+                        !frontDesign
                           ? t("workspace.hairColour.frontOnly")
                           : dirty
                             ? t("workspace.hairColour.saveFirst")
-                            : t("workspace.hairColour.hint", { design: hairDesign.id })
+                            : t("workspace.hairColour.hint", { design: frontDesign.id })
                       }
                       type="button"
                     >
@@ -615,6 +636,24 @@ export function WorkspacePage() {
                       <span className="ide-button-label-wide">
                         {matchingHair ? t("workspace.hairColour.busy") : t("workspace.hairColour.match")}
                       </span>
+                    </button>
+                  ) : null}
+                  {activeVersion.role === "front" || activeVersion.role === "design" ? (
+                    <button
+                      className="ide-button"
+                      disabled={!frontDesign || dirty || running || saving || correctingEyes || matchingHair}
+                      onClick={() => setMatchingParts(true)}
+                      title={
+                        !frontDesign
+                          ? t("workspace.hairColour.frontOnly")
+                          : dirty
+                            ? t("workspace.hairColour.saveFirst")
+                            : t("workspace.partColour.openHint", { design: frontDesign.id })
+                      }
+                      type="button"
+                    >
+                      <IconColorPicker size={14} />
+                      <span className="ide-button-label-widest">{t("workspace.partColour.open")}</span>
                     </button>
                   ) : null}
                   <button
@@ -625,7 +664,7 @@ export function WorkspacePage() {
                     type="button"
                   >
                     <IconPhotoSearch size={14} />
-                    <span className="ide-button-label-wide">{t("workspace.compare.open")}</span>
+                    <span className="ide-button-label-widest">{t("workspace.compare.open")}</span>
                   </button>
                   <a
                     className="ide-icon-button"
@@ -745,6 +784,16 @@ export function WorkspacePage() {
           references={references}
           unsavedVersionId={dirty ? activeTabId : null}
           versions={images}
+        />
+      ) : null}
+      {matchingParts && projectId && activeVersion && frontDesign ? (
+        <PartColourView
+          design={frontDesign}
+          front={activeVersion}
+          key={activeVersion.id}
+          onClose={() => setMatchingParts(false)}
+          onSave={savePartColours}
+          projectId={projectId}
         />
       ) : null}
       {deletingReply !== null ? (

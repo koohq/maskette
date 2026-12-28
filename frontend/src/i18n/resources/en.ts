@@ -118,6 +118,27 @@ const en: TranslationResource = {
       unreadable:
         "Could not read the hair color. In the editor, open “Local gen”, paint over the hair, describe the color you want and regenerate.",
     },
+    partColour: {
+      open: "Match part colors",
+      openHint: "Paint lashes, ornaments and other parts to match their color to the design ({{design}})",
+      title: "Match part colors",
+      pickStep: "On the design, click the color you want",
+      paintStep: "On the front view, paint the part to change",
+      colour: "Color to match",
+      notPicked: "Not picked yet",
+      brush: "Brush size",
+      range: "Color range",
+      tint: "Color match",
+      light: "Brightness match",
+      undo: "Undo",
+      redo: "Redo",
+      hint: "Within the painted area, only colors similar to the one your stroke starts on will change. Drag the design to move both images; use the wheel to zoom.",
+      failed: "Could not load the images. Close this view and open it again.",
+      discardTitle: "Close without saving",
+      discardMessage: "Your painting has not been saved yet. It will be lost if you close this view.",
+      discard: "Close without saving",
+      note: "Matched the color of the painted parts to the design ({{design}}).",
+    },
     autoSymmetryNote: {
       height:
         "Automatic correction: the eye on the {{lower}} sat {{px}} px lower than the one on the {{higher}}. The eye on the {{master}} was mirrored over the one on the {{target}}, so both eyes are now level.",

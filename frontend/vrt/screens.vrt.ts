@@ -349,6 +349,26 @@ const SCENES: Scene[] = [
     },
     coversEditor: true,
   },
+  {
+    // The design next to the front view, with a color picked and a stroke painted.
+    name: "workspace-part-colour",
+    screen: WORKSPACE,
+    act: async (page, text) => {
+      await page.getByRole("button", { name: text.workspace.partColour.open, exact: true }).click();
+      const panes = page.locator(".ide-compare-pane");
+      const picture = panes.last().locator("canvas");
+      await expect(picture).toBeVisible({ timeout: 30_000 });
+      await panes.first().click();
+      const box = await picture.boundingBox();
+      if (!box) throw new Error("the front view is not on the screen");
+      await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5, { steps: 4 });
+      await page.mouse.up();
+      await expect(page.locator(".ide-compare .ide-button-primary")).toBeEnabled();
+    },
+    coversEditor: true,
+  },
 ];
 
 // Dialogs and menus, at the smaller size.
