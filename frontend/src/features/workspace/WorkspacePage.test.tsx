@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { forwardRef } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../../i18n";
+import { AgentApiError } from "../agent/agentApi";
 import { writeAutoEyeSymmetry } from "./autoFixPreferences";
 import { WorkspacePage } from "./WorkspacePage";
 
@@ -47,6 +48,7 @@ const refresh = vi.fn(async () => undefined);
 const saveManualVersion = vi.fn();
 const correctEyeSymmetry = vi.fn();
 const matchHairColour = vi.fn();
+const readPictureFile = vi.fn();
 const sendMessage = vi.fn(async (..._args: unknown[]) => undefined);
 const painted = new Blob(["painted"], { type: "image/png" });
 type SavePicture = (image: Blob) => Promise<void>;
@@ -80,6 +82,8 @@ vi.mock("./hairColourMatch", async (importOriginal) => ({
   matchHairColour: (...args: unknown[]) => matchHairColour(...args),
 }));
 
+vi.mock("./pictureFile", () => ({ readPictureFile: (...args: unknown[]) => readPictureFile(...args) }));
+
 vi.mock("./useEditorDrafts", () => ({
   useEditorDrafts: () => ({ draftIds: new Set<string>(), discard: discardDraft, loaded: null, schedule: vi.fn() }),
 }));
@@ -92,10 +96,21 @@ vi.mock("../editor/EditorWorkspace", () => ({
 vi.mock("./AgentPanel", () => ({ AgentPanel: () => null }));
 
 vi.mock("./ExplorerPanel", () => ({
-  ExplorerPanel: ({ onApprove }: { onApprove: (imageId: string) => void }) => (
-    <button onClick={() => onApprove("design-1")} type="button">
-      approve design-1
-    </button>
+  ExplorerPanel: ({
+    onApprove,
+    onImportVersion,
+  }: {
+    onApprove: (imageId: string) => void;
+    onImportVersion: (file: File) => void;
+  }) => (
+    <>
+      <button onClick={() => onApprove("design-1")} type="button">
+        approve design-1
+      </button>
+      <button onClick={() => onImportVersion(new File(["x"], "edited.png", { type: "image/png" }))} type="button">
+        import edited.png
+      </button>
+    </>
   ),
 }));
 
@@ -303,6 +318,79 @@ describe("WorkspacePage hair colour", () => {
     conversation.state.current_front_id = null;
     render(page());
     expect((await button()).hasAttribute("disabled")).toBe(true);
+  });
+});
+
+describe("WorkspacePage importing a picture", () => {
+  beforeAll(async () => {
+    await i18n.changeLanguage("ja");
+  });
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    conversation.state.images = [version("design-1", "design", "agent")];
+    conversation.state.current_design_id = "design-1";
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+    conversation.state.images = [];
+    conversation.state.current_design_id = null;
+  });
+
+  const image = new Blob(["edited"], { type: "image/png" });
+  const choose = async () => fireEvent.click(await screen.findByRole("button", { name: "import edited.png" }));
+
+  it("saves the file as a new version of the open one, after a question, and leaves its eyes alone", async () => {
+    readPictureFile.mockResolvedValue({ height: 1100, image, width: 800 });
+    saveManualVersion.mockImplementation(async () => {
+      conversation.state.images = [...conversation.state.images, version("design-2", "design", "imported")];
+      return conversation;
+    });
+    const { rerender } = render(page());
+    await choose();
+
+    const dialog = await screen.findByRole("dialog", { name: "画像をインポート" });
+    expect(dialog).toHaveTextContent("「edited.png」を design-1（設定画）の新しいバージョンとしてインポートします。");
+    expect(within(dialog).queryByRole("note")).toBeNull();
+    expect(saveManualVersion).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "インポート" }));
+
+    await screen.findByText("新しいバージョンとして保存しました");
+    expect(saveManualVersion).toHaveBeenCalledWith("p1", {
+      baseImageId: "design-1",
+      image,
+      note: "",
+      recipe: {},
+      source: "imported",
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    rerender(page());
+    await settle();
+    expect(correctEyeSymmetry).not.toHaveBeenCalled();
+  });
+
+  it("points out another size, and shows in the dialog why a file was not saved", async () => {
+    readPictureFile.mockResolvedValue({ height: 1536, image, width: 1024 });
+    saveManualVersion.mockRejectedValue(new AgentApiError("image_too_large", 400));
+    render(page());
+    await choose();
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("note")).toHaveTextContent(
+      "画像の大きさが design-1 と異なります（design-1 は 800×1100、選んだ画像は 1024×1536）。",
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "インポート" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("画像が大きすぎます（上限 20 MB）。");
+  });
+
+  it("says so when the file is no picture", async () => {
+    readPictureFile.mockRejectedValue(new AgentApiError("image_invalid", 400));
+    render(page());
+    await choose();
+    await screen.findByText(/^画像として読み取れませんでした。/);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 

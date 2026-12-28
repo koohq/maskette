@@ -162,6 +162,41 @@ pub fn apply(image: &mut RgbImage) {
     }
 }
 
+/// How far a channel may be from the label and still count as the label: a
+/// picture saved as JPEG on the way comes back slightly off.
+const COPY_TOLERANCE: u8 = 40;
+
+/// Takes the label out of a picture edited from the labelled copy of `clean`,
+/// so that it does not reach later jobs or get a second label on top.
+///
+/// Only pixels that still look like the label get the ones of `clean` back;
+/// what the user painted over it stays. A picture of another size is left
+/// alone: its label is somewhere else.
+pub fn remove_copied(image: &mut RgbImage, clean: &RgbImage) {
+    if image.dimensions() != clean.dimensions() {
+        return;
+    }
+    let mut labelled = clean.clone();
+    apply(&mut labelled);
+    let distance = |a: &Rgb<u8>, b: &Rgb<u8>| {
+        a.0.iter()
+            .zip(b.0)
+            .map(|(a, b)| a.abs_diff(b))
+            .max()
+            .unwrap_or(0)
+    };
+    for ((pixel, label), original) in image
+        .pixels_mut()
+        .zip(labelled.pixels())
+        .zip(clean.pixels())
+    {
+        let to_label = distance(pixel, label);
+        if label != original && to_label <= COPY_TOLERANCE && to_label < distance(pixel, original) {
+            *pixel = *original;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,6 +219,44 @@ mod tests {
         assert!(image.pixels().any(|pixel| pixel.0[0] < 60));
         // The rest of the picture is left as it was.
         assert_eq!(changed(false), 0);
+    }
+
+    #[test]
+    fn a_copied_label_comes_out_and_edits_stay() {
+        let clean = RgbImage::from_fn(800, 1100, |x, y| Rgb([(x / 4) as u8, (y / 5) as u8, 90]));
+        let mut labelled = clean.clone();
+        apply(&mut labelled);
+
+        let mut untouched = labelled.clone();
+        remove_copied(&mut untouched, &clean);
+        assert!(untouched == clean);
+
+        // An edit elsewhere, and one painted over a part of the label.
+        let (eye, corner) = ((400, 500), (60, 1050));
+        let red = Rgb([220, 0, 0]);
+        let paint = |image: &mut RgbImage| {
+            for (left, top) in [eye, corner] {
+                for (x, y) in (0..40).flat_map(|x| (0..40).map(move |y| (left + x, top + y))) {
+                    image.put_pixel(x, y, red);
+                }
+            }
+        };
+        let (mut edited, mut expected) = (labelled.clone(), clean.clone());
+        paint(&mut edited);
+        paint(&mut expected);
+        remove_copied(&mut edited, &clean);
+        assert!(edited == expected);
+
+        // Edited from the pixels without a label: nothing to take out.
+        let mut from_clean = expected.clone();
+        remove_copied(&mut from_clean, &clean);
+        assert!(from_clean == expected);
+
+        // Another size: the label is not where this one would be.
+        let mut larger = RgbImage::from_pixel(1600, 2200, Rgb([255, 255, 255]));
+        let before = larger.clone();
+        remove_copied(&mut larger, &clean);
+        assert!(larger == before);
     }
 
     #[test]

@@ -65,6 +65,7 @@ describe("ExplorerPanel", () => {
         disabled={false}
         onAddReferences={vi.fn()}
         onApprove={vi.fn()}
+        onImportVersion={vi.fn()}
         onOpenImage={vi.fn()}
         onOpenVersion={onOpenVersion}
         onTagReference={vi.fn()}
@@ -97,6 +98,7 @@ describe("ExplorerPanel", () => {
       },
       disabled: false,
       onAddReferences: vi.fn(),
+      onImportVersion: vi.fn(),
       onApprove,
       onOpenImage: vi.fn(),
       onOpenVersion: vi.fn(),
@@ -132,6 +134,7 @@ describe("ExplorerPanel", () => {
         disabled={false}
         onAddReferences={onAddReferences}
         onApprove={vi.fn()}
+        onImportVersion={vi.fn()}
         onOpenImage={vi.fn()}
         onOpenVersion={vi.fn()}
         onTagReference={vi.fn()}
@@ -141,6 +144,31 @@ describe("ExplorerPanel", () => {
     const file = new File(["x"], "a.png", { type: "image/png" });
     fireEvent.change(input, { target: { files: [file] } });
     expect(onAddReferences).toHaveBeenCalledWith([file]);
+  });
+
+  it("imports a picture file as a new version of the open one", () => {
+    const onImportVersion = vi.fn();
+    const props = {
+      conversation,
+      disabled: false,
+      onAddReferences: vi.fn(),
+      onApprove: vi.fn(),
+      onImportVersion,
+      onOpenImage: vi.fn(),
+      onOpenVersion: vi.fn(),
+      onTagReference: vi.fn(),
+    };
+    const { rerender } = render(<ExplorerPanel {...props} activeVersionId="front-1" />);
+    expect(screen.getByRole("button", { name: "将图片文件导入为 front-1 的新版本" })).toBeEnabled();
+    const file = new File(["x"], "edited.png", { type: "image/png" });
+    fireEvent.change(screen.getByTestId("import-version-file"), { target: { files: [file] } });
+    expect(onImportVersion.mock.calls).toEqual([[file]]);
+
+    rerender(<ExplorerPanel {...props} activeVersionId="front-1" disabled />);
+    expect(screen.getByRole("button", { name: "将图片文件导入为 front-1 的新版本" })).toBeDisabled();
+    // Without an open version there is nothing the picture could be a version of.
+    rerender(<ExplorerPanel {...props} activeVersionId={null} />);
+    expect(screen.getByRole("button", { name: "导入图片文件（请先打开一个版本）" })).toBeDisabled();
   });
 
   it("tags references with what they show and notes the views the AI will guess", () => {
@@ -163,6 +191,7 @@ describe("ExplorerPanel", () => {
         disabled={false}
         onAddReferences={vi.fn()}
         onApprove={vi.fn()}
+        onImportVersion={vi.fn()}
         onOpenImage={vi.fn()}
         onOpenVersion={vi.fn()}
         onTagReference={onTagReference}
@@ -184,6 +213,7 @@ describe("ExplorerPanel", () => {
       activeVersionId: null,
       disabled: false,
       onAddReferences: vi.fn(),
+      onImportVersion: vi.fn(),
       onApprove: vi.fn(),
       onOpenImage: vi.fn(),
       onOpenVersion: vi.fn(),

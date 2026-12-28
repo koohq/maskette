@@ -228,6 +228,26 @@ One color is matched at a time. If a part has several colors, match them one
 after another. Matching the color does not bring back a missing pattern or
 shape; use Local gen in the editor for that.
 
+## Using an image edited in another app
+
+You can fix details such as the corners of the eyes or a hair ornament in a
+paint app and import the result as a new version. This does not cost any image
+generation.
+
+1. In “Images” on the left, open the version you want to fix and save it with
+   the download button at the top right.
+2. Edit the image in your paint app and save it as PNG, JPEG or WebP. Keep the
+   image the same size in pixels; otherwise the “Maskette AI generated” label
+   at the bottom left may show up twice.
+3. Back in Maskette, open the original version, press the import button (the
+   upward arrow) to the right of the “Versions” heading in the list on the
+   left, and choose the edited image.
+4. Check that the dialog names the original version and press “Import”.
+
+The imported image becomes a new version of the same kind as the one that was
+open (a design stays a design), and you can compare and approve it like any
+other version. The original version stays. Transparent areas become white.
+
 ## Eye close-up
 
 The eyes are small in the head shell front view, so their design can be hard

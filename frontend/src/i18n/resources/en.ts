@@ -51,7 +51,7 @@ const en: TranslationResource = {
     versions: "Versions",
     noVersions:
       "No versions yet. Send reference images to the assistant on the right to create the first character design.",
-    sources: { agent: "AI", manual: "Manual", local_revision: "Local", auto_symmetry: "Eye fix" },
+    sources: { agent: "AI", manual: "Manual", local_revision: "Local", auto_symmetry: "Eye fix", imported: "Import" },
     roles: {
       design: "Design",
       design_turnaround: "Design four-view",
@@ -89,6 +89,14 @@ const en: TranslationResource = {
     toggleTheme: "Toggle theme",
     busy: "The assistant is working, please try again shortly.",
     savedVersion: "Saved as a new version",
+    importVersion: {
+      open: "Import an image file as a new version of {{base}}",
+      needsVersion: "Import an image file (open a version first)",
+      title: "Import image",
+      message: "“{{file}}” will be imported as a new version of {{base}} ({{role}}).",
+      sizeDiffers: "The image is not the same size as {{base}} ({{base}} is {{baseSize}}, this image is {{size}}).",
+      confirm: "Import",
+    },
     compare: {
       open: "Compare",
       openHint: "Compare side by side with a reference",

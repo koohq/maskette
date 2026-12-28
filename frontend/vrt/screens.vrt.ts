@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 import type { EditorTool } from "../src/features/editor/components/EditorToolRail";
 import en from "../src/i18n/resources/en";
@@ -10,6 +11,9 @@ import { findOverflow } from "./overflow";
 import { movedWhilePressed } from "./press";
 
 const TEXTS = { ja, en, "zh-CN": zhCN } as const;
+
+/** A real picture file, 256×256. */
+const LOGO = fileURLToPath(new URL("../public/logo.png", import.meta.url));
 
 // Keys the app keeps in localStorage (i18n/locales.ts, app/theme.ts, features/workspace/autoFixPreferences.ts).
 const LOCALE_KEY = "maskette.locale.v1";
@@ -329,6 +333,17 @@ const SCENES: Scene[] = [
       await page.locator(".ide-tree-item").first().click();
       await page.locator(".ide-tree-action").getByRole("button", { name: text.agent.approveDesign }).click();
       await expect(page.getByRole("dialog")).toBeVisible();
+    },
+    coversEditor: true,
+  },
+  {
+    // A picture file of another size, about to become a new version of the open one.
+    name: "workspace-import-version",
+    screen: WORKSPACE,
+    act: async (page, text) => {
+      await page.getByTestId("import-version-file").setInputFiles(LOGO);
+      const dialog = page.getByRole("dialog", { name: text.workspace.importVersion.title });
+      await expect(dialog.getByRole("note")).toContainText("256×256");
     },
     coversEditor: true,
   },

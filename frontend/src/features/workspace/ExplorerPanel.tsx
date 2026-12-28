@@ -1,4 +1,4 @@
-import { IconCheck, IconPlus } from "@tabler/icons-react";
+import { IconCheck, IconPlus, IconUpload } from "@tabler/icons-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -18,6 +18,8 @@ type ExplorerPanelProps = {
   onOpenVersion: (imageId: string) => void;
   onOpenImage: (url: string) => void;
   onAddReferences: (files: File[]) => void;
+  /** A picture edited in another app, to become a new version of the open one. */
+  onImportVersion: (file: File) => void;
   onTagReference: (referenceId: string, kind: ReferenceTag) => void;
 };
 
@@ -33,16 +35,22 @@ export function ExplorerPanel({
   onOpenVersion,
   onOpenImage,
   onAddReferences,
+  onImportVersion,
   onTagReference,
 }: ExplorerPanelProps) {
   const { t } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const versionInputRef = useRef<HTMLInputElement | null>(null);
   const references = conversation?.state.references ?? [];
   const missingViews = conversation?.state.missing_views ?? [];
   const images = conversation?.state.images ?? [];
   const state = conversation?.state;
   const approvedIds = new Set([state?.approved_design_id, state?.approved_front_id].filter(Boolean) as string[]);
   const currentIds = new Set([state?.current_design_id, state?.current_front_id].filter(Boolean) as string[]);
+  const openVersion = images.find((image) => image.id === activeVersionId);
+  const importLabel = openVersion
+    ? t("workspace.importVersion.open", { base: openVersion.id })
+    : t("workspace.importVersion.needsVersion");
 
   if (!conversation) {
     // Not read yet: empty sections would show "none" and then be pushed down as the ones above them fill.
@@ -133,6 +141,29 @@ export function ExplorerPanel({
 
         <div className="ide-section-title" style={{ marginTop: 18 }}>
           <span>{t("workspace.versions")}</span>
+          <span className="ide-spacer" />
+          <button
+            aria-label={importLabel}
+            className="ide-icon-button"
+            disabled={disabled || !openVersion}
+            onClick={() => versionInputRef.current?.click()}
+            title={importLabel}
+            type="button"
+          >
+            <IconUpload size={14} />
+          </button>
+          <input
+            accept="image/png,image/jpeg,image/webp"
+            className="hidden"
+            data-testid="import-version-file"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) onImportVersion(file);
+            }}
+            ref={versionInputRef}
+            type="file"
+          />
         </div>
         {images.length === 0 ? (
           <p className="ide-empty">{t("workspace.noVersions")}</p>

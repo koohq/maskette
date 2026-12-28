@@ -67,6 +67,7 @@ import { correctEyeSymmetry, eyeSymmetryNote, supportsEyeSymmetryCorrection } fr
 import { HomeLink } from "./HomeLink";
 import { frontViewDesign, matchHairColour } from "./hairColourMatch";
 import { PartColourView } from "./PartColourView";
+import { type PictureFile, readPictureFile } from "./pictureFile";
 import { ThemeToggle } from "./ThemeToggle";
 import { useEditorDrafts } from "./useEditorDrafts";
 import { AgentResizeHandle, EditorTab, ImageLightbox } from "./WorkspaceChrome";
@@ -75,6 +76,9 @@ type Activity = "explorer" | EditorTool;
 
 /** Approving `imageId` in place of the version of the same stage that is approved now. */
 type ApprovalChange = { action: ApproveAction; approvedId: string; imageId: string };
+
+/** A picture file about to become a new version of `base`. */
+type VersionImport = { base: DesignImage; fileName: string; picture: PictureFile };
 
 const SHEET_TOOLS: [EditorTool, ...EditorTool[]] = ["annotation", "liquify", "local-generate"];
 
@@ -104,6 +108,7 @@ export function WorkspacePage() {
   const [sendError, setSendError] = useState<string | null>(null);
   const [deletingReply, setDeletingReply] = useState<number | null>(null);
   const [replacingApproval, setReplacingApproval] = useState<ApprovalChange | null>(null);
+  const [importing, setImporting] = useState<VersionImport | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [comparedVersionId, setComparedVersionId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; tone?: "error" } | null>(null);
@@ -150,6 +155,7 @@ export function WorkspacePage() {
     correctingEyesRef.current = false;
     setCorrectingEyes(false);
     setMatchingParts(false);
+    setImporting(null);
   }, [projectId]);
 
   const openVersion = useCallback((imageId: string) => {
@@ -448,6 +454,34 @@ export function WorkspacePage() {
     }
   }
 
+  async function chooseImport(file: File) {
+    if (!activeVersion) return;
+    try {
+      setImporting({ base: activeVersion, fileName: file.name, picture: await readPictureFile(file) });
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  async function importVersion({ base, picture }: VersionImport) {
+    if (!projectId) return;
+    // Shown by the dialog when it fails, so the same file can be tried again.
+    const updated = await saveManualVersion(projectId, {
+      baseImageId: base.id,
+      image: picture.image,
+      note: "",
+      recipe: {},
+      source: "imported",
+    });
+    setImporting(null);
+    try {
+      await openSavedVersion(updated);
+      setToast({ text: t("workspace.savedVersion") });
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
   async function handleLocalGenerate(payload: EditorLocalGeneratePayload) {
     if (!projectId || !activeVersion) return;
     try {
@@ -586,6 +620,7 @@ export function WorkspacePage() {
                 disabled={running}
                 onAddReferences={(files) => void addReferences(files)}
                 onApprove={approveFromList}
+                onImportVersion={(file) => void chooseImport(file)}
                 onOpenImage={setLightboxUrl}
                 onOpenVersion={(id) => openVersion(id)}
                 onTagReference={(referenceId, kind) => void retagReference(referenceId, kind)}
@@ -834,6 +869,32 @@ export function WorkspacePage() {
           }}
           title={t("workspace.replaceApproval.title")}
         />
+      ) : null}
+      {importing ? (
+        <ConfirmDialog
+          confirmLabel={t("workspace.importVersion.confirm")}
+          disabled={running || saving || correctingEyes}
+          errorMessage={agentErrorText}
+          message={t("workspace.importVersion.message", {
+            base: importing.base.id,
+            file: importing.fileName,
+            role: t(`workspace.roles.${importing.base.role}`),
+          })}
+          onCancel={() => setImporting(null)}
+          onConfirm={() => importVersion(importing)}
+          title={t("workspace.importVersion.title")}
+        >
+          {importing.picture.width === importing.base.width &&
+          importing.picture.height === importing.base.height ? null : (
+            <p className="text-sm" role="note">
+              {t("workspace.importVersion.sizeDiffers", {
+                base: importing.base.id,
+                baseSize: `${importing.base.width}×${importing.base.height}`,
+                size: `${importing.picture.width}×${importing.picture.height}`,
+              })}
+            </p>
+          )}
+        </ConfirmDialog>
       ) : null}
       {deletingReply !== null ? (
         <ConfirmDialog

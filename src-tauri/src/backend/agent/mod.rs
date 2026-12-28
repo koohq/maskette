@@ -1017,15 +1017,15 @@ fn parse_recipe(raw: &str) -> Result<Option<Value>, ApiError> {
 }
 
 /// Where a version posted from the screen came from: the user's own edit in
-/// the editor, or the screen's automatic eye-symmetry correction of a
-/// generated version.
-const SCREEN_VERSION_SOURCES: [&str; 2] = ["manual", "auto_symmetry"];
+/// the editor, the screen's automatic eye-symmetry correction of a generated
+/// version, or a picture file the user edited in another app.
+const SCREEN_VERSION_SOURCES: [&str; 3] = ["manual", "auto_symmetry", "imported"];
 
-/// Stores an image edited in the editor as a new version of `base_image_id`.
+/// Stores an image from the screen as a new version of `base_image_id`.
 ///
-/// `source` is `manual` (the default) for an edit, or `auto_symmetry` for the
-/// screen's eye correction, which the assistant is told about in its own
-/// words.
+/// `source` is `manual` (the default) for an edit in the editor,
+/// `auto_symmetry` for the screen's eye correction or `imported` for a
+/// picture file; the assistant is told about each in its own words.
 async fn save_manual_version(
     State(state): State<SharedState>,
     UrlPath(id): UrlPath<String>,
@@ -1066,12 +1066,19 @@ async fn save_manual_version(
         &public_relative,
     )
     .ok_or_else(|| ApiError::internal("version_not_saved: bad session id"))?;
+    // A downloaded version carries the label, and so does the file edited from it.
+    let labelled_from = (source == "imported")
+        .then(|| tools::reference_path(&state.data_dir, &base.reference_key))
+        .flatten();
     let (width, height) = {
         let clean_path = clean_path.clone();
         blocking(move || -> Result<(u32, u32), ApiError> {
             let decoded = image::load_from_memory(&upload.bytes)
                 .map_err(|_| ApiError::bad_request("image_invalid"))?;
-            let clean = decoded.to_rgb8();
+            let mut clean = decoded.to_rgb8();
+            if let Some(base) = labelled_from.and_then(|path| image::open(path).ok()) {
+                generation::watermark::remove_copied(&mut clean, &base.to_rgb8());
+            }
             let save = || -> Result<(), String> {
                 std::fs::create_dir_all(&workspace).map_err(|error| error.to_string())?;
                 clean
@@ -1112,16 +1119,19 @@ async fn save_manual_version(
         },
     )
     .map_err(|error| ApiError::internal(format!("version_not_saved: {error}")))?;
-    let mut content = if source == "auto_symmetry" {
-        format!(
+    let mut content = match source {
+        "auto_symmetry" => format!(
             "[app action] the app found uneven eyes in {} and saved a corrected, mirror-symmetric version as {}",
             base.id, version.id
-        )
-    } else {
-        format!(
+        ),
+        "imported" => format!(
+            "[app action] the user edited {} in another app and imported the picture as {}",
+            base.id, version.id
+        ),
+        _ => format!(
             "[editor action] saved a manual edit of {} as {}",
             base.id, version.id
-        )
+        ),
     };
     if !note.is_empty() {
         content.push_str(&format!(": {note}"));

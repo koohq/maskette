@@ -50,7 +50,13 @@ const ja: TranslationResource = {
     },
     versions: "バージョン",
     noVersions: "まだバージョンがありません。右のアシスタントに参考画像を送って、最初の設定画を作りましょう。",
-    sources: { agent: "AI", manual: "手動", local_revision: "部分再生成", auto_symmetry: "目の補正" },
+    sources: {
+      agent: "AI",
+      manual: "手動",
+      local_revision: "部分再生成",
+      auto_symmetry: "目の補正",
+      imported: "インポート",
+    },
     roles: {
       design: "設定画",
       design_turnaround: "設定画（四面図）",
@@ -88,6 +94,14 @@ const ja: TranslationResource = {
     toggleTheme: "テーマ切り替え",
     busy: "アシスタントが作業中です。終わってから、もう一度試してください。",
     savedVersion: "新しいバージョンとして保存しました",
+    importVersion: {
+      open: "画像ファイルを {{base}} の新しいバージョンとしてインポート",
+      needsVersion: "画像ファイルをインポート（バージョンを開くと使用できます）",
+      title: "画像をインポート",
+      message: "「{{file}}」を {{base}}（{{role}}）の新しいバージョンとしてインポートします。",
+      sizeDiffers: "画像の大きさが {{base}} と異なります（{{base}} は {{baseSize}}、選んだ画像は {{size}}）。",
+      confirm: "インポート",
+    },
     compare: {
       open: "比較",
       openHint: "参考画像と並べて比較",

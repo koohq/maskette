@@ -48,7 +48,7 @@ const zhCN = {
     },
     versions: "版本",
     noVersions: "还没有版本。把参考图发给右侧的助手，先生成第一张设定图。",
-    sources: { agent: "AI", manual: "手动", local_revision: "局部", auto_symmetry: "眼睛修正" },
+    sources: { agent: "AI", manual: "手动", local_revision: "局部", auto_symmetry: "眼睛修正", imported: "导入" },
     roles: {
       design: "设定图",
       design_turnaround: "设定四视图",
@@ -86,6 +86,14 @@ const zhCN = {
     toggleTheme: "切换主题",
     busy: "助手正在处理，请稍后再试。",
     savedVersion: "已保存为新版本",
+    importVersion: {
+      open: "将图片文件导入为 {{base}} 的新版本",
+      needsVersion: "导入图片文件（请先打开一个版本）",
+      title: "导入图片",
+      message: "将“{{file}}”导入为 {{base}}（{{role}}）的新版本。",
+      sizeDiffers: "图片尺寸与 {{base}} 不同（{{base}} 为 {{baseSize}}，所选图片为 {{size}}）。",
+      confirm: "导入",
+    },
     compare: {
       open: "对比",
       openHint: "与参考图并排对比",

@@ -1702,7 +1702,7 @@ async fn an_eye_correction_is_its_own_version_and_the_assistant_hears_of_it() {
     assert!(said.starts_with("[app action]"), "{said}");
     assert!(said.contains("mirror-symmetric version"), "{said}");
 
-    // The screen may only claim its own two sources.
+    // The screen may only claim its own sources.
     let claimed = setup
         .form(
             &format!("/api/agent/conversations/{id}/versions"),
@@ -1715,6 +1715,61 @@ async fn an_eye_correction_is_its_own_version_and_the_assistant_hears_of_it() {
         .await;
     assert_eq!(claimed.status(), StatusCode::BAD_REQUEST);
     assert_eq!(json_body(claimed).await["detail"], "unknown_version_source");
+}
+
+#[tokio::test]
+async fn an_imported_picture_is_a_version_without_the_label_it_was_downloaded_with() {
+    let setup = setup(auto_design).await;
+    let id = setup.start().await;
+    setup.send(&id, "", 1, &[]).await;
+    let version = |image_id: &str, what: &str| {
+        format!("/api/agent/conversations/{id}/versions/{image_id}/{what}")
+    };
+    let pixels = async |url: String| {
+        image::load_from_memory(&bytes(setup.get(&url).await).await)
+            .unwrap()
+            .to_rgb8()
+    };
+    // The fixture draws no label; a version saved from the screen gets one.
+    setup.save_version(&id, "design-1", "").await;
+    let clean = pixels(version("design-2", "source")).await;
+    let mut picture = pixels(version("design-2", "download")).await;
+    assert!(picture != clean, "the download carries the label");
+    let edited = image::Rgb([10, 200, 30]);
+    picture.put_pixel(40, 30, edited);
+    let mut file = std::io::Cursor::new(Vec::new());
+    picture
+        .write_to(&mut file, image::ImageFormat::Png)
+        .unwrap();
+
+    let response = setup
+        .form(
+            &format!("/api/agent/conversations/{id}/versions"),
+            &[
+                Part::text("base_image_id", "design-2"),
+                Part::text("recipe", "{}"),
+                Part::text("source", "imported"),
+                Part::file("image", "edit.png", "image/png", file.into_inner()),
+            ],
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = json_body(response).await;
+    let imported = images(&body).last().unwrap().clone();
+    assert_eq!(imported["id"], "design-3");
+    assert_eq!(imported["role"], "design");
+    assert_eq!(imported["source"], "imported");
+    assert_eq!(imported["parent_id"], "design-2");
+    assert_eq!(body["state"]["current_design_id"], "design-3");
+
+    let mut expected = clean;
+    expected.put_pixel(40, 30, edited);
+    assert!(pixels(version("design-3", "source")).await == expected);
+    let said = setup.transcript(&id).last().unwrap()["content"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(said.contains("imported the picture as design-3"), "{said}");
 }
 
 #[tokio::test]

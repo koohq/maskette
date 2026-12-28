@@ -35,7 +35,7 @@ const designImageSchema = z.object({
   height: z.number(),
   instructions: z.string().default(""),
   parent_id: z.string().nullable().default(null),
-  source: z.enum(["agent", "manual", "local_revision", "auto_symmetry"]).default("agent"),
+  source: z.enum(["agent", "manual", "local_revision", "auto_symmetry", "imported"]).default("agent"),
 });
 
 export type ApproveAction = "approve_design" | "approve_front";
@@ -181,8 +181,9 @@ export function versionDownloadUrl(id: string, imageId: string) {
 }
 
 /**
- * Stores pixels made on this screen as a new version of `baseImageId`: the user's own edit (`manual`), or the
- * automatic eye-symmetry correction of a generated version (`auto_symmetry`).
+ * Stores pixels from this screen as a new version of `baseImageId`: the user's own edit (`manual`), the automatic
+ * eye-symmetry correction of a generated version (`auto_symmetry`), or a picture file edited in another app
+ * (`imported`).
  */
 export function saveManualVersion(
   id: string,
@@ -192,7 +193,13 @@ export function saveManualVersion(
     note,
     recipe,
     source = "manual",
-  }: { baseImageId: string; image: Blob; note: string; recipe: unknown; source?: "manual" | "auto_symmetry" },
+  }: {
+    baseImageId: string;
+    image: Blob;
+    note: string;
+    recipe: unknown;
+    source?: "manual" | "auto_symmetry" | "imported";
+  },
 ) {
   const form = new FormData();
   form.append("base_image_id", baseImageId);
