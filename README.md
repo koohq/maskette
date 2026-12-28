@@ -235,9 +235,9 @@ to read.
 
 After you approve the head shell front view and the four-view sheet is made,
 the assistant asks whether to make an eye close-up too. If you ask for it, it
-redraws both eyes and brows of the approved front view, large and clear (one
-image generation). You can also ask for it in the chat: “Make an eye
-close-up.”
+redraws both eyes and brows of the approved front view, large and clear
+(generating an image may incur a charge). You can also ask for it in the chat:
+“Make an eye close-up.”
 
 ![The sample's eye close-up in the editor and in the assistant panel](.github/readme/eye-closeup-en.webp)
 
