@@ -62,6 +62,13 @@ const ja: TranslationResource = {
     stageHint: "クリックでこの段階のバージョンを開く",
     approved: "確定済み",
     current: "現在",
+    replaceApproval: {
+      title: "確定するバージョンを変更",
+      approve_design:
+        "確定済みの設定画を {{approved}} から {{version}} に変更し、マスク正面図を新しく生成します（画像 1 枚分の生成です）。生成済みの画像は残ります。",
+      approve_front:
+        "確定済みの正面図を {{approved}} から {{version}} に変更し、四面図を新しく生成します（画像 1 枚分の生成です）。生成済みの画像は残ります。",
+    },
     openVersionFirst: "まず左の「画像」からバージョンを開いてください。",
     turnaroundTools: "四面図では注釈・ゆがみ・部分再生成のみ使用できます。",
     eyeDetailTools: "目の拡大図では注釈・ゆがみ・部分再生成のみ使用できます。",

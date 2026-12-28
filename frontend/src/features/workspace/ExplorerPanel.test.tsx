@@ -12,7 +12,7 @@ beforeAll(async () => {
 
 function image(
   id: string,
-  role: "front" | "turnaround",
+  role: "design" | "front" | "turnaround",
   parent: string | null,
   source: "agent" | "manual" | "local_revision",
 ) {
@@ -64,6 +64,7 @@ describe("ExplorerPanel", () => {
         conversation={conversation}
         disabled={false}
         onAddReferences={vi.fn()}
+        onApprove={vi.fn()}
         onOpenImage={vi.fn()}
         onOpenVersion={onOpenVersion}
         onTagReference={vi.fn()}
@@ -80,6 +81,48 @@ describe("ExplorerPanel", () => {
     expect(onOpenVersion).toHaveBeenCalledWith("turnaround-1");
   });
 
+  it("offers to approve the open version, older ones too, unless it is approved or has nothing to approve", () => {
+    const onApprove = vi.fn();
+    const props = {
+      conversation: {
+        ...conversation,
+        state: {
+          ...conversation.state,
+          images: [
+            image("design-1", "design", null, "agent"),
+            image("design-2", "design", "design-1", "local_revision"),
+            ...conversation.state.images,
+          ],
+        },
+      },
+      disabled: false,
+      onAddReferences: vi.fn(),
+      onApprove,
+      onOpenImage: vi.fn(),
+      onOpenVersion: vi.fn(),
+      onTagReference: vi.fn(),
+    };
+    const { rerender } = render(<ExplorerPanel {...props} activeVersionId="design-1" />);
+    // Only under the open version, so the press cannot be meant for another one.
+    const design = screen.getByRole("button", { name: "确认设定图" });
+    expect(design.closest("li")).toBe(screen.getByText("design-1").closest("li"));
+    fireEvent.click(design);
+    expect(onApprove.mock.calls).toEqual([["design-1"]]);
+
+    rerender(<ExplorerPanel {...props} activeVersionId="front-1" />);
+    expect(screen.queryByRole("button", { name: "确认设定图" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "确认正视图" }));
+    expect(onApprove).toHaveBeenLastCalledWith("front-1");
+
+    rerender(<ExplorerPanel {...props} activeVersionId="front-1" disabled />);
+    expect(screen.getByRole("button", { name: "确认正视图" })).toBeDisabled();
+
+    for (const id of ["front-2", "turnaround-1"]) {
+      rerender(<ExplorerPanel {...props} activeVersionId={id} />);
+      expect(screen.queryByRole("button", { name: /^确认/ })).toBeNull();
+    }
+  });
+
   it("uploads references from the explorer", () => {
     const onAddReferences = vi.fn();
     const { container } = render(
@@ -88,6 +131,7 @@ describe("ExplorerPanel", () => {
         conversation={conversation}
         disabled={false}
         onAddReferences={onAddReferences}
+        onApprove={vi.fn()}
         onOpenImage={vi.fn()}
         onOpenVersion={vi.fn()}
         onTagReference={vi.fn()}
@@ -118,6 +162,7 @@ describe("ExplorerPanel", () => {
         conversation={tagged}
         disabled={false}
         onAddReferences={vi.fn()}
+        onApprove={vi.fn()}
         onOpenImage={vi.fn()}
         onOpenVersion={vi.fn()}
         onTagReference={onTagReference}
@@ -139,6 +184,7 @@ describe("ExplorerPanel", () => {
       activeVersionId: null,
       disabled: false,
       onAddReferences: vi.fn(),
+      onApprove: vi.fn(),
       onOpenImage: vi.fn(),
       onOpenVersion: vi.fn(),
       onTagReference: vi.fn(),

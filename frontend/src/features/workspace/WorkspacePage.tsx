@@ -73,6 +73,9 @@ import { AgentResizeHandle, EditorTab, ImageLightbox } from "./WorkspaceChrome";
 
 type Activity = "explorer" | EditorTool;
 
+/** Approving `imageId` in place of the version of the same stage that is approved now. */
+type ApprovalChange = { action: ApproveAction; approvedId: string; imageId: string };
+
 const SHEET_TOOLS: [EditorTool, ...EditorTool[]] = ["annotation", "liquify", "local-generate"];
 
 /** The version a project opens on: the current front view, else the current design, else the newest. */
@@ -100,6 +103,7 @@ export function WorkspacePage() {
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [sendError, setSendError] = useState<string | null>(null);
   const [deletingReply, setDeletingReply] = useState<number | null>(null);
+  const [replacingApproval, setReplacingApproval] = useState<ApprovalChange | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [comparedVersionId, setComparedVersionId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; tone?: "error" } | null>(null);
@@ -283,6 +287,32 @@ export function WorkspacePage() {
       setSendError(apiErrorText(t, error));
       return false;
     }
+  }
+
+  function approve(imageId: string) {
+    if (correctingEyesRef.current) {
+      // The corrected version has to exist before the stage is approved, or the next stage starts from the uneven
+      // eyes again.
+      setToast({ text: t("workspace.autoSymmetryBusy") });
+      return;
+    }
+    const action = approveActionFor(images.find((image) => image.id === imageId)?.role);
+    if (action) void sendChat("", [], { action, imageId });
+  }
+
+  /** The list offers every version, so one can be picked after another was approved and the next stage made from it. */
+  function approveFromList(imageId: string) {
+    const action = approveActionFor(images.find((image) => image.id === imageId)?.role);
+    if (!action) return;
+    const state = conversation?.state;
+    const approvedId = action === "approve_design" ? state?.approved_design_id : state?.approved_front_id;
+    if (approvedId) {
+      setReplacingApproval({ action, approvedId, imageId });
+      return;
+    }
+    // The next stage and any error show up in the chat.
+    setAgentOpen(true);
+    approve(imageId);
   }
 
   function agentErrorText(error: unknown) {
@@ -555,6 +585,7 @@ export function WorkspacePage() {
                 conversation={conversation}
                 disabled={running}
                 onAddReferences={(files) => void addReferences(files)}
+                onApprove={approveFromList}
                 onOpenImage={setLightboxUrl}
                 onOpenVersion={(id) => openVersion(id)}
                 onTagReference={(referenceId, kind) => void retagReference(referenceId, kind)}
@@ -746,16 +777,7 @@ export function WorkspacePage() {
             <AgentPanel
               conversation={conversation}
               events={events}
-              onApprove={(imageId) => {
-                if (correctingEyesRef.current) {
-                  // The corrected version has to exist before the stage is approved, or the next stage starts from
-                  // the uneven eyes again.
-                  setToast({ text: t("workspace.autoSymmetryBusy") });
-                  return;
-                }
-                const action = approveActionFor(images.find((image) => image.id === imageId)?.role);
-                if (action) void sendChat("", [], { action, imageId });
-              }}
+              onApprove={approve}
               onCompare={references.length ? setComparedVersionId : undefined}
               onDeleteMessage={setDeletingReply}
               onFilesChange={setPendingFiles}
@@ -794,6 +816,23 @@ export function WorkspacePage() {
           onClose={() => setMatchingParts(false)}
           onSave={savePartColours}
           projectId={projectId}
+        />
+      ) : null}
+      {replacingApproval ? (
+        <ConfirmDialog
+          confirmLabel={t(replacingApproval.action === "approve_design" ? "agent.approveDesign" : "agent.approve")}
+          disabled={running}
+          message={t(`workspace.replaceApproval.${replacingApproval.action}`, {
+            approved: replacingApproval.approvedId,
+            version: replacingApproval.imageId,
+          })}
+          onCancel={() => setReplacingApproval(null)}
+          onConfirm={() => {
+            setReplacingApproval(null);
+            setAgentOpen(true);
+            approve(replacingApproval.imageId);
+          }}
+          title={t("workspace.replaceApproval.title")}
         />
       ) : null}
       {deletingReply !== null ? (

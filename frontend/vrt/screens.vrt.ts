@@ -322,6 +322,17 @@ const SCENES: Scene[] = [
     },
   },
   {
+    // An older design, picked from the list after a newer one was approved: its approve button, then the question.
+    name: "workspace-replace-approval",
+    screen: WORKSPACE,
+    act: async (page, text) => {
+      await page.locator(".ide-tree-item").first().click();
+      await page.locator(".ide-tree-action").getByRole("button", { name: text.agent.approveDesign }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+    },
+    coversEditor: true,
+  },
+  {
     // The design notes card, in the notes' language (Japanese) whatever the screen's.
     name: "workspace-design-notes",
     screen: WORKSPACE,

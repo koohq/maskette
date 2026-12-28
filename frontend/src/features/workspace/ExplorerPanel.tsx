@@ -1,12 +1,20 @@
-import { IconPlus } from "@tabler/icons-react";
+import { IconCheck, IconPlus } from "@tabler/icons-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { type Conversation, type DesignImage, REFERENCE_TAGS, type ReferenceTag } from "../agent/agentApi";
+import {
+  approveActionFor,
+  type Conversation,
+  type DesignImage,
+  REFERENCE_TAGS,
+  type ReferenceTag,
+} from "../agent/agentApi";
 
 type ExplorerPanelProps = {
   conversation: Conversation | null;
   activeVersionId: string | null;
   disabled: boolean;
+  /** Approve the open version, whichever one it is: the chat offers only the newest. */
+  onApprove: (imageId: string) => void;
   onOpenVersion: (imageId: string) => void;
   onOpenImage: (url: string) => void;
   onAddReferences: (files: File[]) => void;
@@ -21,6 +29,7 @@ export function ExplorerPanel({
   conversation,
   activeVersionId,
   disabled,
+  onApprove,
   onOpenVersion,
   onOpenImage,
   onAddReferences,
@@ -132,7 +141,9 @@ export function ExplorerPanel({
             activeVersionId={activeVersionId}
             approvedIds={approvedIds}
             currentIds={currentIds}
+            disabled={disabled}
             images={images}
+            onApprove={onApprove}
             onOpenVersion={onOpenVersion}
           />
         )}
@@ -141,17 +152,24 @@ export function ExplorerPanel({
   );
 }
 
+/** A row's picture and the gap after it (`.ide-tree-item` in ide.css). */
+const THUMBNAIL_WIDTH = 42;
+
 function VersionTree({
   images,
   activeVersionId,
   approvedIds,
   currentIds,
+  disabled,
+  onApprove,
   onOpenVersion,
 }: {
   images: DesignImage[];
   activeVersionId: string | null;
   approvedIds: Set<string>;
   currentIds: Set<string>;
+  disabled: boolean;
+  onApprove: (imageId: string) => void;
   onOpenVersion: (imageId: string) => void;
 }) {
   const { t } = useTranslation();
@@ -166,13 +184,16 @@ function VersionTree({
 
   function renderNode(image: DesignImage, depth: number) {
     const kids = children.get(image.id) ?? [];
+    const active = image.id === activeVersionId;
+    const approveAction = active && !approvedIds.has(image.id) ? approveActionFor(image.role) : null;
+    const paddingLeft = 6 + depth * 14;
     return (
       <li key={image.id}>
         <button
           className="ide-tree-item"
-          data-active={image.id === activeVersionId}
+          data-active={active}
           onClick={() => onOpenVersion(image.id)}
-          style={{ paddingLeft: 6 + depth * 14 }}
+          style={{ paddingLeft }}
           title={image.instructions || image.id}
           type="button"
         >
@@ -197,6 +218,15 @@ function VersionTree({
             </span>
           </span>
         </button>
+        {approveAction ? (
+          <div className="ide-tree-action">
+            <span aria-hidden style={{ flexBasis: paddingLeft + THUMBNAIL_WIDTH }} />
+            <button className="agent-button" disabled={disabled} onClick={() => onApprove(image.id)} type="button">
+              <IconCheck size={14} />
+              {t(approveAction === "approve_design" ? "agent.approveDesign" : "agent.approve")}
+            </button>
+          </div>
+        ) : null}
         {kids.length ? <ul>{kids.map((kid) => renderNode(kid, depth + 1))}</ul> : null}
       </li>
     );

@@ -63,6 +63,13 @@ const en: TranslationResource = {
     stageHint: "Click to open this stage's version",
     approved: "Approved",
     current: "Current",
+    replaceApproval: {
+      title: "Change the approved version",
+      approve_design:
+        "{{version}} will be approved instead of {{approved}}, and a new head shell front view will be generated from {{version}} (one image generation). The images you already have are kept.",
+      approve_front:
+        "{{version}} will be approved instead of {{approved}}, and a new four-view sheet will be generated from {{version}} (one image generation). The images you already have are kept.",
+    },
     openVersionFirst: "Open a version from Images on the left first.",
     turnaroundTools: "Four-view sheets support annotation, liquify, and local generation only.",
     eyeDetailTools: "Eye close-ups support annotation, liquify, and local generation only.",

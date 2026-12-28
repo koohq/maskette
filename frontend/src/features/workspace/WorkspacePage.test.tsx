@@ -47,6 +47,7 @@ const refresh = vi.fn(async () => undefined);
 const saveManualVersion = vi.fn();
 const correctEyeSymmetry = vi.fn();
 const matchHairColour = vi.fn();
+const sendMessage = vi.fn(async (..._args: unknown[]) => undefined);
 const painted = new Blob(["painted"], { type: "image/png" });
 type SavePicture = (image: Blob) => Promise<void>;
 const discardDraft = vi.fn();
@@ -66,6 +67,7 @@ vi.mock("../agent/useConversation", () => ({
 vi.mock("../agent/agentApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../agent/agentApi")>()),
   saveManualVersion: (...args: unknown[]) => saveManualVersion(...args),
+  sendMessage: (...args: unknown[]) => sendMessage(...args),
 }));
 
 vi.mock("./eyeSymmetryCorrection", async (importOriginal) => ({
@@ -89,7 +91,13 @@ vi.mock("../editor/EditorWorkspace", () => ({
 
 vi.mock("./AgentPanel", () => ({ AgentPanel: () => null }));
 
-vi.mock("./ExplorerPanel", () => ({ ExplorerPanel: () => null }));
+vi.mock("./ExplorerPanel", () => ({
+  ExplorerPanel: ({ onApprove }: { onApprove: (imageId: string) => void }) => (
+    <button onClick={() => onApprove("design-1")} type="button">
+      approve design-1
+    </button>
+  ),
+}));
 
 vi.mock("./CompareView", () => ({
   CompareView: ({ initialVersionId, onClose }: { initialVersionId: string; onClose: () => void }) => (
@@ -356,6 +364,54 @@ describe("WorkspacePage part colours", () => {
     conversation.state.current_front_id = null;
     render(page());
     expect(await button()).toBeDisabled();
+  });
+});
+
+describe("WorkspacePage approval from the list of versions", () => {
+  beforeAll(async () => {
+    await i18n.changeLanguage("ja");
+  });
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    sendMessage.mockClear();
+    conversation.state.images = [
+      version("design-1", "design", "agent"),
+      version("design-2", "design", "local_revision"),
+    ];
+    conversation.state.current_design_id = "design-2";
+  });
+
+  afterEach(() => {
+    cleanup();
+    conversation.state.images = [];
+    conversation.state.current_design_id = null;
+    conversation.state.approved_design_id = null;
+  });
+
+  const approval = ["p1", { action: "approve_design", files: [], imageId: "design-1", text: "" }];
+
+  it("approves an older version at once while none is approved", async () => {
+    render(page());
+    fireEvent.click(await screen.findByRole("button", { name: "approve design-1" }));
+    await waitFor(() => expect(sendMessage.mock.calls).toEqual([approval]));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("asks before it replaces an approved version", async () => {
+    conversation.state.approved_design_id = "design-2";
+    render(page());
+    const approve = await screen.findByRole("button", { name: "approve design-1" });
+    fireEvent.click(approve);
+    expect(screen.getByRole("dialog").textContent).toContain("design-2 から design-1 に変更");
+    fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
+    await settle();
+    expect(sendMessage).not.toHaveBeenCalled();
+
+    fireEvent.click(approve);
+    fireEvent.click(screen.getByRole("button", { name: "設定画を確定" }));
+    await waitFor(() => expect(sendMessage.mock.calls).toEqual([approval]));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 

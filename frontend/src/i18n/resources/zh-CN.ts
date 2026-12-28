@@ -60,6 +60,13 @@ const zhCN = {
     stageHint: "点击打开该阶段的版本",
     approved: "已确认",
     current: "当前",
+    replaceApproval: {
+      title: "更换已确认的版本",
+      approve_design:
+        "已确认的设定图将从 {{approved}} 换成 {{version}}，并重新生成头壳正视图（需要生成 1 张图片）。已生成的图片会保留。",
+      approve_front:
+        "已确认的正视图将从 {{approved}} 换成 {{version}}，并重新生成四视图（需要生成 1 张图片）。已生成的图片会保留。",
+    },
     openVersionFirst: "先在左侧的“图片”中打开一个版本。",
     turnaroundTools: "四视图只支持标注、液化和局部生成。",
     eyeDetailTools: "眼部特写只支持标注、液化和局部生成。",

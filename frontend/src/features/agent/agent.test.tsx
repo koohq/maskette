@@ -139,6 +139,39 @@ describe("ChatTimeline", () => {
     expect(screen.queryByRole("button", { name: "对比" })).toBeNull();
   });
 
+  it("stops offering the newest version once an older one was approved after it, until there is a newer one", () => {
+    const newest = { ...frontImage, seq: 4, image_id: "front-2", parent_id: "front-1", source: "local_revision" };
+    const approved: AgentEvent = { seq: 6, type: "front_approved", image_id: "front-1" };
+    const props = { conversation: conversation("front-1"), onApprove: vi.fn(), onOpenImage: vi.fn(), running: false };
+    const { rerender } = render(<ChatTimeline {...props} events={[frontImage, newest, approved]} />);
+    expect(screen.queryByRole("button", { name: /确认正视图/ })).toBeNull();
+
+    const revised = { ...frontImage, seq: 8, image_id: "front-3", parent_id: "front-1" };
+    rerender(<ChatTimeline {...props} events={[frontImage, newest, approved, revised]} />);
+    fireEvent.click(screen.getByRole("button", { name: /确认正视图/ }));
+    expect(props.onApprove).toHaveBeenCalledWith("front-3");
+  });
+
+  it("names the version an approval was for", () => {
+    const approval: AgentEvent = {
+      seq: 5,
+      type: "user_message",
+      text: "",
+      action: "approve_design",
+      image_id: "design-1",
+    };
+    render(
+      <ChatTimeline
+        conversation={conversation()}
+        events={[approval]}
+        onApprove={vi.fn()}
+        onOpenImage={vi.fn()}
+        running={false}
+      />,
+    );
+    expect(screen.getByText("确认设定图 · design-1")).toBeTruthy();
+  });
+
   it("offers approval on the newest version alone after an edit by hand", () => {
     const onApprove = vi.fn();
     const edited = { ...frontImage, seq: 4, image_id: "front-2", parent_id: "front-1", source: "manual" };

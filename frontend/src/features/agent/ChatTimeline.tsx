@@ -15,6 +15,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   type AgentEvent,
+  type ApproveAction,
   approveActionFor,
   type Conversation,
   isDesignRole,
@@ -243,7 +244,15 @@ function UserMessage({ event, onOpenImage }: { event: AgentEvent; onOpenImage: (
       : action === "approve_design"
         ? t("agent.approveDesignMessage")
         : "");
-  const actionLabel = action && DIRECT_ACTIONS.has(action) ? t(`agent.actions.${action}`) : null;
+  // An approval names its version too: it need not be the newest one.
+  const actionLabel =
+    action === "approve_front"
+      ? t("agent.approve")
+      : action === "approve_design"
+        ? t("agent.approveDesign")
+        : action && DIRECT_ACTIONS.has(action)
+          ? t(`agent.actions.${action}`)
+          : null;
   return (
     <li className="flex flex-col items-end gap-1.5">
       {attachments.length ? <Thumbnails attachments={attachments} onOpenImage={onOpenImage} /> : null}
@@ -358,16 +367,22 @@ type Approval = "suggested" | "original";
 /**
  * The images that offer the approve button. Only the newest one of each approvable stage does, and, when that is an
  * automatic eye correction, the version it was made from too: the correction can be wrong, and the original is then the
- * one to go on with. Once either of the two is approved, the choice is made and both buttons go.
+ * one to go on with. Once either of the two is approved, the choice is made and both buttons go. So does the button of
+ * a newest version that was passed over: an older one was approved, from the list of versions or in words, after it was
+ * made. The list still offers it.
  */
 function approvableImages(events: AgentEvent[], approvedIds: ReadonlySet<string>): Map<string, Approval> {
-  const newest = new Map<string, AgentEvent>();
+  const newest = new Map<ApproveAction, AgentEvent>();
+  const approvedSeq = new Map<ApproveAction, number>();
   for (const event of events) {
     const action = event.type === "image" ? approveActionFor(event["role"] as string) : null;
     if (action) newest.set(action, event);
+    if (event.type === "design_approved") approvedSeq.set("approve_design", event.seq);
+    if (event.type === "front_approved") approvedSeq.set("approve_front", event.seq);
   }
   const approvable = new Map<string, Approval>();
-  for (const event of newest.values()) {
+  for (const [action, event] of newest) {
+    if ((approvedSeq.get(action) ?? 0) > event.seq) continue;
     const imageId = event["image_id"] as string;
     const original = event["source"] === "auto_symmetry" ? (event["parent_id"] as string | null | undefined) : null;
     if (approvedIds.has(imageId) || (original && approvedIds.has(original))) continue;

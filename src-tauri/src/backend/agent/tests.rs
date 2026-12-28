@@ -2372,6 +2372,43 @@ async fn the_original_of_an_eye_correction_can_be_approved_instead() {
 }
 
 #[tokio::test]
+async fn an_older_design_can_be_approved_before_and_after_a_newer_one() {
+    let setup = setup(auto_design).await;
+    let id = setup.start().await;
+    setup.send(&id, "", 1, &[]).await;
+    let body = setup.save_version(&id, "design-1", "manual").await;
+    assert_eq!(body["state"]["current_design_id"], "design-2");
+
+    setup.llm.set(|messages| {
+        if last_is_user(messages) {
+            call("", "generate_front_view", json!({}))
+        } else {
+            say("头壳正视图好了。")
+        }
+    });
+    // Whichever version is approved last is the one the next stage starts from.
+    for (approved, front) in [
+        ("design-1", "front-1"),
+        ("design-2", "front-2"),
+        ("design-1", "front-3"),
+    ] {
+        let body = setup
+            .send(
+                &id,
+                "",
+                0,
+                &[("action", "approve_design"), ("image_id", approved)],
+            )
+            .await;
+        assert_eq!(body["state"]["approved_design_id"], approved);
+        assert_eq!(body["state"]["current_design_id"], approved);
+        let newest = images(&body).last().unwrap().clone();
+        assert_eq!(newest["id"], front);
+        assert_eq!(newest["parent_id"], approved);
+    }
+}
+
+#[tokio::test]
 async fn the_turnaround_and_eye_close_up_retry_from_the_approved_front_view() {
     let setup = setup(auto_front).await;
     let id = setup.start().await;
