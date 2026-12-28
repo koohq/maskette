@@ -142,8 +142,9 @@ in the list. The next image (the head shell front view or the four-view
 sheet) is made from the version you approved.
 
 You can still change your mind after approving another version. Maskette asks
-first, then makes a new front view or four-view sheet from that version (one
-image generation). The images you already have are kept.
+you to confirm first, then makes a new front view or four-view sheet from the
+newly approved version (generating an image may incur a charge). The images you
+already have are kept.
 
 ## When the eyes do not match the art
 
