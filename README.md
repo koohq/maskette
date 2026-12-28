@@ -178,9 +178,9 @@ editor.
      upper lids, so describe the arc of the upper lids and the lift of the
      lower lids too.
 4. Under “Reference image (optional)”, use “Choose an existing reference” to
-   pick the character's original art (front), then press “Submit to AI to
-   redo only this area”. Do not pick a picture cropped to the eyes alone
-   (it gets pasted in as drawn, in the art's style).
+   pick the character's original art (front), then press the “Local
+   Generate” button at the bottom. Do not pick a picture cropped to the eyes
+   alone (it gets pasted in as drawn, in the art's style).
 
 The redrawn picture appears as a new version in the assistant panel on the
 right. The iris color may not match the art in one go. If that happens, run
