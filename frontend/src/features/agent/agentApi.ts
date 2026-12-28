@@ -38,6 +38,11 @@ const designImageSchema = z.object({
   source: z.enum(["agent", "manual", "local_revision", "auto_symmetry", "imported"]).default("agent"),
 });
 
+export type ReferenceImage = z.infer<typeof referenceSchema>;
+
+/** A reference as the chat shows it where it was added; one deleted since has no picture left. */
+export type Attachment = { id: string; kind: string; url?: string; deleted?: boolean };
+
 export type ApproveAction = "approve_design" | "approve_front";
 
 /** Stage 1 roles are 2D character designs; stage 2 roles are the physical head shell. */
@@ -168,6 +173,11 @@ export function tagReference(id: string, referenceId: string, kind: ReferenceTag
     headers: { "Content-Type": "application/json" },
     method: "PATCH",
   });
+}
+
+/** Delete a reference and its file. The front can only go last (`front_reference_required`). */
+export function deleteReference(id: string, referenceId: string) {
+  return request(`/conversations/${id}/references/${referenceId}`, conversationSchema, { method: "DELETE" });
 }
 
 /** Unwatermarked pixels of a version: the editor works on these so watermarks never stack. */

@@ -1,5 +1,5 @@
-import { IconCheck, IconPlus, IconUpload } from "@tabler/icons-react";
-import { useRef } from "react";
+import { IconCheck, IconPlus, IconTrash, IconUpload } from "@tabler/icons-react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   approveActionFor,
@@ -21,6 +21,8 @@ type ExplorerPanelProps = {
   /** A picture edited in another app, to become a new version of the open one. */
   onImportVersion: (file: File) => void;
   onTagReference: (referenceId: string, kind: ReferenceTag) => void;
+  /** Asks before it deletes. */
+  onDeleteReference: (referenceId: string) => void;
 };
 
 function isReferenceTag(value: string): value is ReferenceTag {
@@ -37,11 +39,15 @@ export function ExplorerPanel({
   onAddReferences,
   onImportVersion,
   onTagReference,
+  onDeleteReference,
 }: ExplorerPanelProps) {
   const { t } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const versionInputRef = useRef<HTMLInputElement | null>(null);
+  const addReferenceRef = useRef<HTMLButtonElement | null>(null);
   const references = conversation?.state.references ?? [];
+  const referenceCount = references.length;
+  const lastReferenceCount = useRef(referenceCount);
   const missingViews = conversation?.state.missing_views ?? [];
   const images = conversation?.state.images ?? [];
   const state = conversation?.state;
@@ -51,6 +57,14 @@ export function ExplorerPanel({
   const importLabel = openVersion
     ? t("workspace.importVersion.open", { base: openVersion.id })
     : t("workspace.importVersion.needsVersion");
+
+  useEffect(() => {
+    // The delete button had the focus and went with its image: stay in the list instead of at the top of the page.
+    if (referenceCount < lastReferenceCount.current && document.activeElement === document.body) {
+      addReferenceRef.current?.focus();
+    }
+    lastReferenceCount.current = referenceCount;
+  }, [referenceCount]);
 
   if (!conversation) {
     // Not read yet: empty sections would show "none" and then be pushed down as the ones above them fill.
@@ -74,6 +88,7 @@ export function ExplorerPanel({
             className="ide-icon-button"
             disabled={disabled}
             onClick={() => fileInputRef.current?.click()}
+            ref={addReferenceRef}
             title={t("workspace.addReference")}
             type="button"
           >
@@ -99,17 +114,30 @@ export function ExplorerPanel({
             {references.map((reference) => {
               // The front keeps its tag until another image is made the front.
               const isFront = reference.kind === "front";
+              const deleteLabel = t("workspace.deleteReference.open", { name: reference.file_name });
               return (
                 <div className="ide-ref-cell" key={reference.id}>
-                  <button
-                    className="ide-ref-thumb"
-                    data-front={isFront}
-                    onClick={() => onOpenImage(reference.url)}
-                    title={reference.file_name}
-                    type="button"
-                  >
-                    <img alt={reference.file_name} src={reference.url} />
-                  </button>
+                  <div className="ide-ref-picture">
+                    <button
+                      className="ide-ref-thumb"
+                      data-front={isFront}
+                      onClick={() => onOpenImage(reference.url)}
+                      title={reference.file_name}
+                      type="button"
+                    >
+                      <img alt={reference.file_name} src={reference.url} />
+                    </button>
+                    <button
+                      aria-label={deleteLabel}
+                      className="ide-ref-delete"
+                      disabled={disabled}
+                      onClick={() => onDeleteReference(reference.id)}
+                      title={deleteLabel}
+                      type="button"
+                    >
+                      <IconTrash size={13} />
+                    </button>
+                  </div>
                   <select
                     aria-label={t("workspace.referenceTagFor", { name: reference.file_name })}
                     className="ide-ref-tag"

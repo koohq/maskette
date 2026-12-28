@@ -188,6 +188,32 @@ describe("ChatTimeline", () => {
     expect(onApprove).toHaveBeenCalledWith("front-2");
   });
 
+  it("keeps the place of a deleted reference, with no picture to open", () => {
+    const onOpenImage = vi.fn();
+    const attachments = [
+      { id: "ref-1", kind: "front", url: "/a.png" },
+      { id: "ref-2", kind: "expression", deleted: true },
+    ];
+    const { container } = render(
+      <ChatTimeline
+        conversation={conversation()}
+        events={[
+          { seq: 1, type: "user_message", text: "", attachments },
+          { seq: 2, type: "references_added", attachments },
+        ]}
+        onApprove={vi.fn()}
+        onOpenImage={onOpenImage}
+        running={false}
+      />,
+    );
+    expect(screen.getAllByRole("img", { name: "已删除的参考图" })).toHaveLength(2);
+    expect(container.querySelectorAll("img")).toHaveLength(2);
+    const kept = screen.getAllByRole("button", { name: "正面" });
+    expect(kept).toHaveLength(2);
+    fireEvent.click(kept[0] as HTMLElement);
+    expect(onOpenImage.mock.calls).toEqual([["/a.png"]]);
+  });
+
   it("shows an eye close-up full width, named, and with nothing to approve", () => {
     const eyes: AgentEvent = {
       seq: 5,

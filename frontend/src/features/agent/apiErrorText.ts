@@ -44,6 +44,7 @@ export const DETAIL_CODES = new Set([
   "settings_not_saved",
   "version_not_saved",
   "reference_not_saved",
+  "reference_not_deleted",
   "token_rejected",
   "dev_backend_not_running",
   "dev_backend_no_answer",
@@ -64,6 +65,7 @@ const VALUE_PARAMS: Record<string, "key" | "service" | "detail"> = {
   settings_not_saved: "detail",
   version_not_saved: "detail",
   reference_not_saved: "detail",
+  reference_not_deleted: "detail",
   update_check_failed: "detail",
 };
 

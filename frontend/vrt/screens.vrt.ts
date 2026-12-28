@@ -348,6 +348,17 @@ const SCENES: Scene[] = [
     coversEditor: true,
   },
   {
+    // A reference about to be deleted: which one it is, and what stays.
+    name: "workspace-delete-reference",
+    screen: WORKSPACE,
+    act: async (page, text) => {
+      await page.locator(".ide-ref-delete").last().click();
+      const dialog = page.getByRole("dialog", { name: text.workspace.deleteReference.title });
+      await expect(dialog.getByRole("button", { name: text.common.delete, exact: true })).toBeEnabled();
+    },
+    coversEditor: true,
+  },
+  {
     // The design notes card, in the notes' language (Japanese) whatever the screen's.
     name: "workspace-design-notes",
     screen: WORKSPACE,

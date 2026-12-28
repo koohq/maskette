@@ -49,6 +49,7 @@ const saveManualVersion = vi.fn();
 const correctEyeSymmetry = vi.fn();
 const matchHairColour = vi.fn();
 const readPictureFile = vi.fn();
+const deleteReference = vi.fn(async (..._args: unknown[]) => undefined);
 const sendMessage = vi.fn(async (..._args: unknown[]) => undefined);
 const painted = new Blob(["painted"], { type: "image/png" });
 type SavePicture = (image: Blob) => Promise<void>;
@@ -68,6 +69,7 @@ vi.mock("../agent/useConversation", () => ({
 
 vi.mock("../agent/agentApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../agent/agentApi")>()),
+  deleteReference: (...args: unknown[]) => deleteReference(...args),
   saveManualVersion: (...args: unknown[]) => saveManualVersion(...args),
   sendMessage: (...args: unknown[]) => sendMessage(...args),
 }));
@@ -98,9 +100,11 @@ vi.mock("./AgentPanel", () => ({ AgentPanel: () => null }));
 vi.mock("./ExplorerPanel", () => ({
   ExplorerPanel: ({
     onApprove,
+    onDeleteReference,
     onImportVersion,
   }: {
     onApprove: (imageId: string) => void;
+    onDeleteReference: (referenceId: string) => void;
     onImportVersion: (file: File) => void;
   }) => (
     <>
@@ -109,6 +113,9 @@ vi.mock("./ExplorerPanel", () => ({
       </button>
       <button onClick={() => onImportVersion(new File(["x"], "edited.png", { type: "image/png" }))} type="button">
         import edited.png
+      </button>
+      <button onClick={() => onDeleteReference("ref-1")} type="button">
+        delete ref-1
       </button>
     </>
   ),
@@ -454,6 +461,85 @@ describe("WorkspacePage part colours", () => {
     conversation.state.current_front_id = null;
     render(page());
     expect(await button()).toBeDisabled();
+  });
+});
+
+describe("WorkspacePage deleting a reference", () => {
+  beforeAll(async () => {
+    await i18n.changeLanguage("ja");
+  });
+
+  const reference = (id: string, kind: string) => ({
+    file_name: `${id}.png`,
+    id,
+    key: id,
+    kind,
+    note: "",
+    url: `/refs/${id}.png`,
+  });
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    deleteReference.mockReset();
+    refresh.mockClear();
+  });
+
+  afterEach(() => {
+    cleanup();
+    conversation.state.references = [];
+  });
+
+  const open = async () => fireEvent.click(await screen.findByRole("button", { name: "delete ref-1" }));
+  const dialog = () => screen.queryByRole("dialog", { name: "参考画像を削除" });
+
+  it("shows which image it is, asks, and deletes it", async () => {
+    conversation.state.references = [reference("ref-0", "front"), reference("ref-1", "expression")];
+    deleteReference.mockImplementation(async () => {
+      conversation.state.references = [reference("ref-0", "front")];
+    });
+    render(page());
+    await open();
+    expect(dialog()?.textContent).toContain("「ref-1.png」をこのプロジェクトから削除しますか？");
+    expect(dialog()?.querySelector("img")).toHaveAttribute("src", "/refs/ref-1.png");
+    fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(deleteReference).not.toHaveBeenCalled();
+
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "削除" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(deleteReference.mock.calls).toEqual([["p1", "ref-1"]]);
+    expect(dialog()).toBeNull();
+  });
+
+  it("asks for another front image first while other references are left", async () => {
+    conversation.state.references = [reference("ref-1", "front"), reference("ref-2", "expression")];
+    const view = render(page());
+    await open();
+    expect(dialog()?.textContent).toContain("先に別の画像の用途を「正面」にしてください。");
+    expect(screen.queryByRole("button", { name: "削除" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+    expect(dialog()).toBeNull();
+
+    // The last one can go as it is.
+    conversation.state.references = [reference("ref-1", "front")];
+    view.rerender(page());
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "削除" }));
+    await waitFor(() => expect(deleteReference.mock.calls).toEqual([["p1", "ref-1"]]));
+  });
+
+  it("stays open with the reason when it fails", async () => {
+    conversation.state.references = [reference("ref-1", "front")];
+    deleteReference.mockRejectedValue(new AgentApiError("reference_not_deleted: in use", 500));
+    render(page());
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "削除" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("参考画像を削除できませんでした。");
+    expect(alert.textContent).toContain("in use");
+    expect(dialog()).not.toBeNull();
   });
 });
 

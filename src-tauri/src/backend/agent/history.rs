@@ -82,6 +82,36 @@ pub fn delete_reply(
     Ok(())
 }
 
+/// Marks a deleted reference image where the timeline shows it as an
+/// attachment, and drops its URL (the file is gone, and the URL names it).
+pub fn mark_attachment_deleted(entry: &Entry, conversation: &mut Conversation, reference_id: &str) {
+    let is_it = |item: &Value| item.get("id").and_then(Value::as_str) == Some(reference_id);
+    let patches: Vec<(u64, Value)> = conversation
+        .events
+        .iter()
+        .filter_map(|event| {
+            let attachments = event.get("attachments")?.as_array()?;
+            if !attachments.iter().any(is_it) {
+                return None;
+            }
+            let marked: Vec<Value> = attachments
+                .iter()
+                .map(|item| {
+                    if is_it(item) {
+                        json!({"id": item["id"], "kind": item["kind"], "deleted": true})
+                    } else {
+                        item.clone()
+                    }
+                })
+                .collect();
+            Some((event_seq(event), json!({"attachments": marked})))
+        })
+        .collect();
+    for (seq, patch) in patches {
+        entry.replace_event(conversation, seq, patch);
+    }
+}
+
 /// Rewinds the transcript to the last user message and hides that turn's
 /// replies; the caller starts the run. `Err` is the `detail` for a 409.
 pub fn prepare_regenerate(

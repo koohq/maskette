@@ -65,6 +65,7 @@ describe("ExplorerPanel", () => {
         disabled={false}
         onAddReferences={vi.fn()}
         onApprove={vi.fn()}
+        onDeleteReference={vi.fn()}
         onImportVersion={vi.fn()}
         onOpenImage={vi.fn()}
         onOpenVersion={onOpenVersion}
@@ -100,6 +101,7 @@ describe("ExplorerPanel", () => {
       onAddReferences: vi.fn(),
       onImportVersion: vi.fn(),
       onApprove,
+      onDeleteReference: vi.fn(),
       onOpenImage: vi.fn(),
       onOpenVersion: vi.fn(),
       onTagReference: vi.fn(),
@@ -134,6 +136,7 @@ describe("ExplorerPanel", () => {
         disabled={false}
         onAddReferences={onAddReferences}
         onApprove={vi.fn()}
+        onDeleteReference={vi.fn()}
         onImportVersion={vi.fn()}
         onOpenImage={vi.fn()}
         onOpenVersion={vi.fn()}
@@ -153,6 +156,7 @@ describe("ExplorerPanel", () => {
       disabled: false,
       onAddReferences: vi.fn(),
       onApprove: vi.fn(),
+      onDeleteReference: vi.fn(),
       onImportVersion,
       onOpenImage: vi.fn(),
       onOpenVersion: vi.fn(),
@@ -191,6 +195,7 @@ describe("ExplorerPanel", () => {
         disabled={false}
         onAddReferences={vi.fn()}
         onApprove={vi.fn()}
+        onDeleteReference={vi.fn()}
         onImportVersion={vi.fn()}
         onOpenImage={vi.fn()}
         onOpenVersion={vi.fn()}
@@ -208,6 +213,48 @@ describe("ExplorerPanel", () => {
     expect(screen.getByRole("note").textContent).toContain("没有侧面和背面的参考图");
   });
 
+  it("offers to delete each reference, and keeps the focus in the list when one is gone", () => {
+    const onDeleteReference = vi.fn();
+    const props = {
+      activeVersionId: null,
+      disabled: false,
+      onAddReferences: vi.fn(),
+      onApprove: vi.fn(),
+      onDeleteReference,
+      onImportVersion: vi.fn(),
+      onOpenImage: vi.fn(),
+      onOpenVersion: vi.fn(),
+      onTagReference: vi.fn(),
+    };
+    const withReferences = (...ids: string[]): Conversation => ({
+      ...conversation,
+      state: {
+        ...conversation.state,
+        references: ids.map((id, index) => ({
+          id,
+          key: id,
+          kind: index ? "supplemental" : "front",
+          url: `/${id}.png`,
+          file_name: `${id}.png`,
+          note: "",
+        })),
+      },
+    });
+    const { rerender } = render(<ExplorerPanel {...props} conversation={withReferences("a", "b")} />);
+    // The front has the button too: the page says what to do first.
+    expect(screen.getByRole("button", { name: "删除 a.png" })).toBeEnabled();
+    const second = screen.getByRole("button", { name: "删除 b.png" });
+    second.focus();
+    fireEvent.click(second);
+    expect(onDeleteReference.mock.calls).toEqual([["b"]]);
+
+    rerender(<ExplorerPanel {...props} conversation={withReferences("a")} />);
+    expect(screen.getByRole("button", { name: "添加参考图" })).toHaveFocus();
+
+    rerender(<ExplorerPanel {...props} conversation={withReferences("a")} disabled />);
+    expect(screen.getByRole("button", { name: "删除 a.png" })).toBeDisabled();
+  });
+
   it("shows no sections while the project is still being read", () => {
     const props = {
       activeVersionId: null,
@@ -215,6 +262,7 @@ describe("ExplorerPanel", () => {
       onAddReferences: vi.fn(),
       onImportVersion: vi.fn(),
       onApprove: vi.fn(),
+      onDeleteReference: vi.fn(),
       onOpenImage: vi.fn(),
       onOpenVersion: vi.fn(),
       onTagReference: vi.fn(),

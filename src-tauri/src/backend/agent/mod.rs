@@ -121,7 +121,7 @@ pub fn routes() -> Router<SharedState> {
         )
         .route(
             "/api/agent/conversations/{id}/references/{reference_id}",
-            axum::routing::patch(update_reference),
+            axum::routing::patch(update_reference).delete(delete_reference),
         )
         .route(
             "/api/agent/conversations/{id}/versions",
@@ -865,6 +865,48 @@ async fn update_reference(
         kind.clone_into(&mut references[index].kind);
         entry.save(&conversation);
     }
+    Ok(out(&state, &conversation))
+}
+
+/// Deletes a reference image from the project, its file included, so an
+/// export no longer carries it. The front goes last: while other references
+/// are left, one of them has to be tagged `front` first, so none becomes the
+/// main reference unasked.
+///
+/// The versions made with it stay. An analysis that read it is dropped, or
+/// its details would still be locked into the next image.
+async fn delete_reference(
+    State(state): State<SharedState>,
+    UrlPath((id, reference_id)): UrlPath<(String, String)>,
+) -> Result<Json<Value>, ApiError> {
+    let entry = require(&state, &id)?;
+    ensure_idle(&state, &id)?;
+    let mut conversation = entry.lock();
+    let references = &conversation.state.references;
+    let index = references
+        .iter()
+        .position(|reference| reference.id == reference_id)
+        .ok_or_else(|| not_found("reference_not_found"))?;
+    if references[index].kind == "front" && references.len() > 1 {
+        return Err(ApiError::bad_request("front_reference_required"));
+    }
+    // Only a file of this project's own: an imported project file could name
+    // any other key.
+    let own = tools::conversation_references(&state.data_dir, &id);
+    let file = tools::reference_path(&state.data_dir, &references[index].key)
+        .filter(|path| path.starts_with(&own));
+    let removed = match file.map(std::fs::remove_file) {
+        Some(Err(error)) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    };
+    // When it fails, the image stays in the list and can be tried again.
+    removed.map_err(|error| ApiError::internal(format!("reference_not_deleted: {error}")))?;
+    conversation.state.references.remove(index);
+    if tools::analysis_read(&conversation.state, &reference_id) {
+        conversation.state.analysis = None;
+    }
+    history::mark_attachment_deleted(&entry, &mut conversation, &reference_id);
+    entry.save(&conversation);
     Ok(out(&state, &conversation))
 }
 

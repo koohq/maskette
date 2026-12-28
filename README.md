@@ -115,6 +115,19 @@ to use, and enter its API key.
   and “Image backend” (no API key needed). Respect each service's terms of
   use, and use it only on your own PC, for yourself.
 
+## Deleting a reference image
+
+You can delete a reference you added by mistake or want to replace. In
+“Images” on the left, press the trash button at the top right of the image.
+This cannot be undone. Images already generated and the original file on your
+PC are kept.
+
+- To delete the image tagged “Front”, set another image to “Front” first. If
+  it is the only reference, you can delete it as it is.
+- If the image was already analyzed, the results of that analysis are no
+  longer used. The assistant analyzes the remaining references again before it
+  generates the next image (the analysis may incur a charge).
+
 ## Comparing with the original art
 
 Before you approve a design or a head shell front view, you can check it

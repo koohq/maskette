@@ -282,13 +282,20 @@
   min-width: 0;
 }
 
+.ide-ref-picture {
+  position: relative;
+}
+
 .ide-ref-thumb {
   aspect-ratio: 1;
+  display: block;
   background: var(--ide-canvas);
   border: 1px solid var(--ide-border);
   border-radius: 6px;
   overflow: hidden;
   position: relative;
+  /* Its full size before the picture has loaded, or the list moves down when it does. */
+  width: 100%;
 }
 
 .ide-ref-thumb img {
@@ -299,6 +306,32 @@
 
 .ide-ref-thumb[data-front="true"] {
   border-color: var(--ide-accent);
+}
+
+/* Always there, not only under the pointer: a reference added by mistake has to show how it goes away. */
+.ide-ref-delete {
+  align-items: center;
+  background: var(--ide-panel);
+  border: 1px solid var(--ide-border);
+  border-radius: 5px;
+  color: var(--ide-text);
+  display: inline-flex;
+  height: 22px;
+  justify-content: center;
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  width: 22px;
+}
+
+.ide-ref-delete:disabled {
+  color: var(--ide-text-faint);
+  cursor: not-allowed;
+}
+
+.ide-ref-delete:hover:not(:disabled) {
+  background: var(--ide-hover);
+  color: var(--ide-danger);
 }
 
 .ide-ref-tag {
@@ -1187,6 +1220,16 @@ body.agent-resizing {
   width: min(420px, calc(100vw - 32px));
 }
 
+.ide-dialog-picture {
+  align-self: center;
+  background: var(--ide-canvas);
+  border: 1px solid var(--ide-border);
+  border-radius: 6px;
+  height: 140px;
+  max-width: 100%;
+  object-fit: contain;
+}
+
 .ide-lightbox {
   align-items: center;
   background: rgba(0, 0, 0, 0.8);
@@ -1813,6 +1856,15 @@ li:hover > div > .agent-message-actions {
   height: 100%;
   object-fit: cover;
   width: 100%;
+}
+
+/* A reference deleted since it was added: there is no picture to open. */
+.agent-thumb-deleted {
+  align-items: center;
+  border-style: dashed;
+  color: var(--ide-text-faint);
+  display: inline-flex;
+  justify-content: center;
 }
 
 .agent-thumb-tag {

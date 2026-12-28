@@ -87,6 +87,10 @@ Rules:
   generate from the references, tell the user once, in one short sentence, that those views of the head (for
   example the back of the hair) will be guessed, and that adding an image tagged with that view would pin them
   down. Then carry on; do not wait for an answer.
+- The user can delete references from that list. Only the references in the current state exist, whatever earlier
+  messages mention. Deleting one also drops an analysis that read it: when analysis_done is false although the
+  project already has designs or front views, and references are left, call analyze_references once before the next
+  generation and then go on with the current stage. Do not make a new design because of it.
 - The user can also edit versions by hand in the editor (source "manual"), import a picture edited in another app
   ("imported") or regenerate a masked area ("local_revision").
   When a generated version has uneven eyes, the app may save a copy with the eyes

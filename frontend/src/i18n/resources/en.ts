@@ -18,6 +18,7 @@ const en: TranslationResource = {
     projectNamePlaceholder: "Project name, e.g. black twin-tail head",
     create: "Create",
     cancel: "Cancel",
+    close: "Close",
     emptyProjects: "No projects yet. Create one and upload character references to start.",
     loadProjectsFailed: "Could not load the project list.",
     versionCount: "{{count}} versions",
@@ -42,6 +43,13 @@ const en: TranslationResource = {
     },
     referenceTagFor: "What {{name}} shows",
     referenceFrontHint: "There is one front image. Set another image to Front to swap them.",
+    deleteReference: {
+      open: "Delete {{name}}",
+      title: "Delete reference image",
+      message:
+        "Delete “{{name}}” from this project? This cannot be undone. Images already generated and the original file on your computer will be kept.",
+      frontFirst: "A project needs one front image. To delete “{{name}}”, set another image to Front first.",
+    },
     missingViews: {
       side_back:
         "There are no side or back references, so the AI will guess the sides and back of the four-view sheet (ears, back hair…). If you have side or back images, set them to Side or Back.",
@@ -212,6 +220,7 @@ const en: TranslationResource = {
     approveMessage: "This head shell front view works, go ahead with the four-view sheet.",
     approveDesignMessage: "This design works, go ahead with the head shell.",
     referenceMain: "Front",
+    referenceDeleted: "Deleted reference image",
     tools: {
       analyze_references: "Analyzing references",
       generate_design: "Drawing character design",
@@ -327,6 +336,8 @@ const en: TranslationResource = {
       dev_backend_no_answer: "The Maskette app did not answer. Check that it is still running.",
       backend_unreachable: "The request got no answer. Restart the app and try again.",
       reference_not_saved: "The reference image could not be saved. Check the free disk space and write permissions.",
+      reference_not_deleted:
+        "The reference image could not be deleted. If the copy saved by Maskette is open in another app, close it there and try again.",
       update_check_failed: "Could not check for a new version. Check your network connection.",
       update_in_progress: "An update is already under way. Wait for it to finish.",
       load: "Failed to load the chat: {{message}}",

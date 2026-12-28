@@ -18,6 +18,7 @@ const ja: TranslationResource = {
     projectNamePlaceholder: "プロジェクト名（例：黒ツインテールのマスク）",
     create: "作成",
     cancel: "キャンセル",
+    close: "閉じる",
     emptyProjects: "まだプロジェクトがありません。作成して、キャラクターの画像を追加してください。",
     loadProjectsFailed: "プロジェクトの一覧を読み込めませんでした。",
     versionCount: "{{count}} バージョン",
@@ -42,6 +43,13 @@ const ja: TranslationResource = {
     },
     referenceTagFor: "{{name}} の用途",
     referenceFrontHint: "正面は 1 枚だけです。別の画像を「正面」にすると入れ替わります。",
+    deleteReference: {
+      open: "{{name}} を削除",
+      title: "参考画像を削除",
+      message:
+        "「{{name}}」をこのプロジェクトから削除しますか？削除すると元に戻せません。生成済みの画像と、PC にある元のファイルは残ります。",
+      frontFirst: "正面の画像は 1 枚必要です。「{{name}}」を削除するには、先に別の画像の用途を「正面」にしてください。",
+    },
     missingViews: {
       side_back:
         "横と後ろの参考画像がないので、四面図の横と後ろ（耳や後ろ髪など）は AI の推測になります。横や後ろから見た画像があれば、用途を「横」「後ろ」にしてください。",
@@ -217,6 +225,7 @@ const ja: TranslationResource = {
     approveMessage: "このマスク正面図で大丈夫です。四面図を作ってください。",
     approveDesignMessage: "この設定画で大丈夫です。マスクを作ってください。",
     referenceMain: "正面",
+    referenceDeleted: "削除済みの参考画像",
     tools: {
       analyze_references: "参考画像を分析",
       generate_design: "設定画を生成",
@@ -334,6 +343,8 @@ const ja: TranslationResource = {
       dev_backend_no_answer: "Maskette のアプリが応答しません。アプリが動いているか確認してください。",
       backend_unreachable: "通信に失敗しました。アプリを再起動してから、もう一度試してください。",
       reference_not_saved: "参考画像を保存できませんでした。ディスクの空き容量と書き込み権限を確認してください。",
+      reference_not_deleted:
+        "参考画像を削除できませんでした。Maskette が保存した画像をほかのアプリで開いている場合は、閉じてからもう一度試してください。",
       update_check_failed: "新しいバージョンを確認できませんでした。ネットワークにつながっているか確認してください。",
       update_in_progress: "更新は既に始まっています。終わるまでお待ちください。",
       load: "チャットの読み込みに失敗しました：{{message}}",

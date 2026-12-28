@@ -16,6 +16,7 @@ const zhCN = {
     projectNamePlaceholder: "项目名称，例如：黑双马尾头壳",
     create: "创建",
     cancel: "取消",
+    close: "关闭",
     emptyProjects: "还没有项目。新建一个，上传角色参考图开始设计。",
     loadProjectsFailed: "无法加载项目列表。",
     versionCount: "{{count}} 个版本",
@@ -40,6 +41,12 @@ const zhCN = {
     },
     referenceTagFor: "{{name}} 的用途",
     referenceFrontHint: "正面只能有一张。把另一张图设为“正面”即可替换。",
+    deleteReference: {
+      open: "删除 {{name}}",
+      title: "删除参考图",
+      message: "确定从这个项目中删除“{{name}}”？删除后无法撤销。已生成的图片和电脑上的原文件会保留。",
+      frontFirst: "项目需要保留一张正面图。要删除“{{name}}”，请先把另一张图设为“正面”。",
+    },
     missingViews: {
       side_back:
         "没有侧面和背面的参考图，四视图的侧面和背面（耳朵、后发等）将由 AI 推测。如果有侧面或背面的图，请把用途设为“侧面”“背面”。",
@@ -207,6 +214,7 @@ const zhCN = {
     approveMessage: "这张头壳正视图可以，继续生成四视图吧。",
     approveDesignMessage: "这张设定图可以，开始做头壳吧。",
     referenceMain: "正面",
+    referenceDeleted: "已删除的参考图",
     tools: {
       analyze_references: "分析参考图",
       generate_design: "生成设定图",
@@ -320,6 +328,7 @@ const zhCN = {
       dev_backend_no_answer: "Maskette 应用没有响应。请确认它仍在运行。",
       backend_unreachable: "通信失败。请重新启动应用后再试。",
       reference_not_saved: "无法保存参考图。请检查磁盘空间和写入权限。",
+      reference_not_deleted: "无法删除参考图。如果 Maskette 保存的图片正在其他应用中打开，请关闭后再试。",
       update_check_failed: "无法检查新版本。请确认网络连接。",
       update_in_progress: "更新已在进行中，请等待完成。",
       load: "加载对话失败：{{message}}",

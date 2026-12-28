@@ -13,7 +13,8 @@ import { useModalFocus } from "./useModalFocus";
  */
 type DialogBaseProps = {
   title: string;
-  confirmLabel: string;
+  /** Without one there is nothing to confirm, only a button to close the dialog (`NoticeDialog`). */
+  confirmLabel?: string | undefined;
   danger?: boolean | undefined;
   onCancel: () => void;
   errorMessage?: ((error: unknown) => string) | undefined;
@@ -30,6 +31,7 @@ export function ConfirmDialog({
   disabled,
   children,
 }: DialogBaseProps & {
+  confirmLabel: string;
   message: string;
   onConfirm: () => Promise<void> | void;
   /** Keeps the confirm button off, with the reason shown in `children`. */
@@ -53,6 +55,15 @@ export function ConfirmDialog({
   );
 }
 
+/** Says why something cannot be done yet, and what to do first. */
+export function NoticeDialog({ title, message, onClose }: { title: string; message: string; onClose: () => void }) {
+  return (
+    <DialogShell onCancel={onClose} onSubmit={onClose} title={title}>
+      <p className="text-sm text-(--ide-text-muted)">{message}</p>
+    </DialogShell>
+  );
+}
+
 export function PromptDialog({
   title,
   initialValue = "",
@@ -64,6 +75,7 @@ export function PromptDialog({
   onConfirm,
   errorMessage,
 }: DialogBaseProps & {
+  confirmLabel: string;
   initialValue?: string;
   placeholder?: string;
   maxLength?: number;
@@ -153,15 +165,17 @@ function DialogShell({
         ) : null}
         <div className="flex justify-end gap-2">
           <button className="ide-button" disabled={busy} onClick={onCancel} type="button">
-            {t("workspace.cancel")}
+            {t(confirmLabel ? "workspace.cancel" : "workspace.close")}
           </button>
-          <button
-            className={`ide-button ${danger ? "ide-button-danger" : "ide-button-primary"}`}
-            disabled={busy || disabled}
-            type="submit"
-          >
-            {confirmLabel}
-          </button>
+          {confirmLabel ? (
+            <button
+              className={`ide-button ${danger ? "ide-button-danger" : "ide-button-primary"}`}
+              disabled={busy || disabled}
+              type="submit"
+            >
+              {confirmLabel}
+            </button>
+          ) : null}
         </div>
       </form>
     </div>

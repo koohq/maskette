@@ -3,6 +3,7 @@ import {
   IconCheck,
   IconExternalLink,
   IconLoader2,
+  IconPhotoOff,
   IconPhotoPlus,
   IconPhotoSearch,
   IconRefresh,
@@ -16,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import {
   type AgentEvent,
   type ApproveAction,
+  type Attachment,
   approveActionFor,
   type Conversation,
   isDesignRole,
@@ -235,7 +237,7 @@ function Avatar() {
 
 function UserMessage({ event, onOpenImage }: { event: AgentEvent; onOpenImage: (url: string) => void }) {
   const { t } = useTranslation();
-  const attachments = (event["attachments"] ?? []) as Array<{ id: string; url: string; kind: string }>;
+  const attachments = (event["attachments"] ?? []) as Attachment[];
   const action = event["action"] as string | null | undefined;
   const text =
     (event["text"] as string) ||
@@ -272,7 +274,7 @@ function UserMessage({ event, onOpenImage }: { event: AgentEvent; onOpenImage: (
 
 function ReferencesAdded({ event, onOpenImage }: { event: AgentEvent; onOpenImage: (url: string) => void }) {
   const { t } = useTranslation();
-  const attachments = (event["attachments"] ?? []) as Array<{ id: string; url: string; kind: string }>;
+  const attachments = (event["attachments"] ?? []) as Attachment[];
   return (
     <li className="flex flex-col items-end gap-1.5">
       <span className="flex items-center gap-1 text-[11px] text-(--ide-text-muted)">
@@ -284,28 +286,34 @@ function ReferencesAdded({ event, onOpenImage }: { event: AgentEvent; onOpenImag
   );
 }
 
-function Thumbnails({
-  attachments,
-  onOpenImage,
-}: {
-  attachments: Array<{ id: string; url: string; kind: string }>;
-  onOpenImage: (url: string) => void;
-}) {
+function Thumbnails({ attachments, onOpenImage }: { attachments: Attachment[]; onOpenImage: (url: string) => void }) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-wrap justify-end gap-1.5">
-      {attachments.map((attachment) => (
-        <button
-          className="agent-thumb"
-          key={attachment.id}
-          onClick={() => onOpenImage(attachment.url)}
-          title={t("agent.openImage")}
-          type="button"
-        >
-          <img alt="" src={attachment.url} />
-          {attachment.kind === "front" ? <span className="agent-thumb-tag">{t("agent.referenceMain")}</span> : null}
-        </button>
-      ))}
+      {attachments.map(({ id, kind, url, deleted }) =>
+        deleted || !url ? (
+          <span
+            aria-label={t("agent.referenceDeleted")}
+            className="agent-thumb agent-thumb-deleted"
+            key={id}
+            role="img"
+            title={t("agent.referenceDeleted")}
+          >
+            <IconPhotoOff size={18} />
+          </span>
+        ) : (
+          <button
+            className="agent-thumb"
+            key={id}
+            onClick={() => onOpenImage(url)}
+            title={t("agent.openImage")}
+            type="button"
+          >
+            <img alt="" src={url} />
+            {kind === "front" ? <span className="agent-thumb-tag">{t("agent.referenceMain")}</span> : null}
+          </button>
+        ),
+      )}
     </div>
   );
 }

@@ -13,7 +13,7 @@ import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { writeStored } from "../../app/storage";
-import { ConfirmDialog } from "../../ui/IdeDialog";
+import { ConfirmDialog, NoticeDialog } from "../../ui/IdeDialog";
 import { shortcutLabel } from "../../ui/shortcuts";
 import {
   AgentApiError,
@@ -23,6 +23,7 @@ import {
   cancelRun,
   type DesignImage,
   deleteAssistantMessage,
+  deleteReference,
   isEyeDetailRole,
   isTurnaroundRole,
   prepareUpload,
@@ -107,6 +108,7 @@ export function WorkspacePage() {
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [sendError, setSendError] = useState<string | null>(null);
   const [deletingReply, setDeletingReply] = useState<number | null>(null);
+  const [deletingReferenceId, setDeletingReferenceId] = useState<string | null>(null);
   const [replacingApproval, setReplacingApproval] = useState<ApprovalChange | null>(null);
   const [importing, setImporting] = useState<VersionImport | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
@@ -124,6 +126,7 @@ export function WorkspacePage() {
 
   const images = conversation?.state.images ?? [];
   const references = conversation?.state.references ?? [];
+  const deletingReference = references.find((reference) => reference.id === deletingReferenceId) ?? null;
   const activeVersion = images.find((image) => image.id === activeTabId) ?? null;
   const dirty = Boolean(editorStatus?.dirty);
   const frontDesign = frontViewDesign(images, conversation?.state.approved_design_id, activeVersion);
@@ -156,6 +159,7 @@ export function WorkspacePage() {
     setCorrectingEyes(false);
     setMatchingParts(false);
     setImporting(null);
+    setDeletingReferenceId(null);
   }, [projectId]);
 
   const openVersion = useCallback((imageId: string) => {
@@ -375,6 +379,17 @@ export function WorkspacePage() {
     if (!projectId) return;
     try {
       await tagReference(projectId, referenceId, kind);
+      await refresh();
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  async function removeReference(referenceId: string) {
+    if (!projectId) return;
+    await deleteReference(projectId, referenceId); // errors are shown by the dialog
+    setDeletingReferenceId(null);
+    try {
       await refresh();
     } catch (error) {
       reportError(error);
@@ -620,6 +635,7 @@ export function WorkspacePage() {
                 disabled={running}
                 onAddReferences={(files) => void addReferences(files)}
                 onApprove={approveFromList}
+                onDeleteReference={setDeletingReferenceId}
                 onImportVersion={(file) => void chooseImport(file)}
                 onOpenImage={setLightboxUrl}
                 onOpenVersion={(id) => openVersion(id)}
@@ -894,6 +910,27 @@ export function WorkspacePage() {
               })}
             </p>
           )}
+        </ConfirmDialog>
+      ) : null}
+      {deletingReference?.kind === "front" && references.length > 1 ? (
+        <NoticeDialog
+          message={t("workspace.deleteReference.frontFirst", { name: deletingReference.file_name })}
+          onClose={() => setDeletingReferenceId(null)}
+          title={t("workspace.deleteReference.title")}
+        />
+      ) : deletingReference ? (
+        <ConfirmDialog
+          confirmLabel={t("common.delete")}
+          danger
+          disabled={running}
+          errorMessage={agentErrorText}
+          message={t("workspace.deleteReference.message", { name: deletingReference.file_name })}
+          onCancel={() => setDeletingReferenceId(null)}
+          onConfirm={() => removeReference(deletingReference.id)}
+          title={t("workspace.deleteReference.title")}
+        >
+          {/* Its name may not tell it from the others: characters outside ASCII are taken out of file names. */}
+          <img alt="" className="ide-dialog-picture" src={deletingReference.url} />
         </ConfirmDialog>
       ) : null}
       {deletingReply !== null ? (

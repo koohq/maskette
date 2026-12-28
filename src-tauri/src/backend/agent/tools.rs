@@ -12,7 +12,9 @@ use image::DynamicImage;
 use serde_json::{Value, json};
 
 use super::llm::ToolSpec;
-use super::store::{Conversation, DESIGN_ROLES, DesignImage, Entry, event_seq, event_type};
+use super::store::{
+    AgentState, Conversation, DESIGN_ROLES, DesignImage, Entry, event_seq, event_type,
+};
 use crate::backend::SharedState;
 use crate::backend::chat_api::JsonObject;
 use crate::backend::failure::Failure;
@@ -351,8 +353,23 @@ pub async fn run_tool(name: &str, arguments: &JsonObject, context: &ToolContext)
     }
 }
 
+/// Where a stored analysis lists the ids of the references it read.
+const ANALYSED_IDS: &str = "reference_ids";
+
+/// Whether the project's analysis read a reference. One stored before the
+/// ids were kept does not say, so it counts as having read them all.
+pub fn analysis_read(state: &AgentState, reference_id: &str) -> bool {
+    let Some(analysis) = &state.analysis else {
+        return false;
+    };
+    match analysis.get(ANALYSED_IDS).and_then(Value::as_array) {
+        Some(ids) => ids.iter().any(|id| id.as_str() == Some(reference_id)),
+        None => true,
+    }
+}
+
 async fn analyze_references(arguments: &JsonObject, context: &ToolContext) -> ToolResult {
-    let (locale, keys, descriptions, session) = {
+    let (locale, keys, ids, descriptions, session) = {
         let conversation = context.entry.lock();
         let state = &conversation.state;
         if state.references.is_empty() {
@@ -373,6 +390,11 @@ async fn analyze_references(arguments: &JsonObject, context: &ToolContext) -> To
         (
             conversation.locale.clone(),
             character_reference_keys(&conversation),
+            state
+                .references
+                .iter()
+                .map(|reference| reference.id.clone())
+                .collect::<Vec<_>>(),
             descriptions,
             state.character_session_id.clone(),
         )
@@ -407,11 +429,9 @@ async fn analyze_references(arguments: &JsonObject, context: &ToolContext) -> To
         &focus_note,
         &locale,
     );
-    context.entry.lock().state.analysis = Some(analysis::stored_analysis(
-        &analysis_id,
-        &focus_note,
-        &result,
-    ));
+    let mut stored = analysis::stored_analysis(&analysis_id, &focus_note, &result);
+    stored[ANALYSED_IDS] = json!(ids);
+    context.entry.lock().state.analysis = Some(stored);
     Ok(json!({
         "ok": true,
         "features": result.features.iter().map(|feature| json!({

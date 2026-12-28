@@ -1895,6 +1895,209 @@ async fn references_can_be_tagged_with_what_they_show() {
 }
 
 #[tokio::test]
+async fn a_reference_can_be_deleted_with_its_file() {
+    let setup = setup(no_llm).await;
+    let id = setup.start().await;
+    let references = format!("/api/agent/conversations/{id}/references");
+    let image = png(64, 80, [1, 2, 3]);
+    let upload = async |names: &[&str]| {
+        let parts: Vec<Part> = names
+            .iter()
+            .map(|name| Part::file("files", name, "image/png", image.clone()))
+            .collect();
+        json_body(setup.form(&references, &parts).await).await
+    };
+    let delete = async |reference: &str| {
+        let uri = format!("{references}/{reference}");
+        setup
+            .call(authed(Method::DELETE, &uri).body(Body::empty()).unwrap())
+            .await
+    };
+    let listed = |body: &Value| body["state"]["references"].as_array().unwrap().clone();
+    let id_of = |reference: &Value| reference["id"].as_str().unwrap().to_owned();
+    let exported = async || {
+        let uri = format!("/api/agent/conversations/{id}/export");
+        let bundle = bytes(setup.get(&uri).await).await;
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bundle)).unwrap();
+        let names: Vec<String> = (0..archive.len())
+            .map(|index| {
+                archive
+                    .by_index(index)
+                    .unwrap()
+                    .name()
+                    .unwrap()
+                    .into_owned()
+            })
+            .collect();
+        let mut project = String::new();
+        std::io::Read::read_to_string(&mut archive.by_name("project.json").unwrap(), &mut project)
+            .unwrap();
+        format!("{names:?} {project}")
+    };
+
+    let body = upload(&["main.png", "wrong.png"]).await;
+    let (front, wrong) = (listed(&body)[0].clone(), listed(&body)[1].clone());
+    assert!(exported().await.contains("wrong.png"));
+
+    // The main reference stays while others are left: none of them becomes
+    // the main one unasked.
+    let refused = delete(&id_of(&front)).await;
+    assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        json_body(refused).await["detail"],
+        "front_reference_required"
+    );
+    assert_eq!(listed(&setup.conversation(&id).await).len(), 2);
+
+    let response = delete(&id_of(&wrong)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = json_body(response).await;
+    assert_eq!(listed(&body), std::slice::from_ref(&front));
+    // The chat still says that two were added; the deleted one has no
+    // picture to show.
+    let added = &events(&body, "references_added")[0]["attachments"];
+    assert_eq!(added[0]["url"], front["url"]);
+    assert_eq!(
+        added[1],
+        json!({"id": wrong["id"], "kind": "supplemental", "deleted": true})
+    );
+    // Neither the file nor its name is left, also in the project file.
+    let served = setup.get(wrong["url"].as_str().unwrap()).await;
+    assert_eq!(served.status(), StatusCode::NOT_FOUND);
+    let project = exported().await;
+    assert!(project.contains("main.png"));
+    assert!(!project.contains("wrong.png"), "{project}");
+    let again = delete(&id_of(&wrong)).await;
+    assert_eq!(again.status(), StatusCode::NOT_FOUND);
+    assert_eq!(json_body(again).await["detail"], "reference_not_found");
+
+    // The last one can go, and the next upload is the main reference again.
+    let body = json_body(delete(&id_of(&front)).await).await;
+    assert_eq!(listed(&body), Vec::<Value>::new());
+    assert_eq!(body["state"]["missing_views"], json!([]));
+    let body = upload(&["larger.png"]).await;
+    assert_eq!(listed(&body)[0]["kind"], "front");
+    assert_eq!(setup.llm.calls(), 0);
+}
+
+#[tokio::test]
+async fn deleting_a_reference_drops_the_analysis_that_read_it() {
+    let setup = setup(auto_design).await;
+    let id = setup.start().await;
+    setup.send(&id, "帮我做这个角色", 2, &[]).await;
+    let references = format!("/api/agent/conversations/{id}/references");
+    let image = png(64, 80, [1, 2, 3]);
+    let added = setup
+        .form(
+            &references,
+            &[Part::file("files", "later.png", "image/png", image)],
+        )
+        .await;
+    let body = json_body(added).await;
+    let analysis = body["state"]["analysis"].clone();
+    assert!(!analysis.is_null());
+    let ids: Vec<String> = body["state"]["references"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|reference| reference["id"].as_str().unwrap().to_owned())
+        .collect();
+    let delete = async |reference: &str| {
+        let uri = format!("{references}/{reference}");
+        let request = authed(Method::DELETE, &uri).body(Body::empty()).unwrap();
+        json_body(setup.call(request).await).await
+    };
+
+    // Added after the analysis, so nothing of it is in there.
+    let body = delete(&ids[2]).await;
+    assert_eq!(body["state"]["analysis"], analysis);
+    // This one was read; the design made with it stays.
+    let body = delete(&ids[1]).await;
+    assert_eq!(body["state"]["analysis"], Value::Null);
+    assert_eq!(images(&body).len(), 1);
+    assert_eq!(body["state"]["references"].as_array().unwrap().len(), 1);
+    let said = events(&body, "user_message")[0];
+    assert_eq!(said["attachments"][1]["deleted"], true);
+
+    // An analysis from an older version does not say what it read.
+    let entry = setup.backend.state.agent.store.get(&id).unwrap();
+    entry.lock().state.analysis = Some(json!({"id": "old", "features": []}));
+    let body = delete(&ids[0]).await;
+    assert_eq!(body["state"]["analysis"], Value::Null);
+}
+
+#[tokio::test]
+async fn a_reference_whose_file_cannot_be_deleted_stays_in_the_list() {
+    let setup = setup(no_llm).await;
+    let id = setup.start().await;
+    let references = format!("/api/agent/conversations/{id}/references");
+    let image = png(64, 80, [1, 2, 3]);
+    let added = setup
+        .form(
+            &references,
+            &[Part::file("files", "a.png", "image/png", image)],
+        )
+        .await;
+    let reference = json_body(added).await["state"]["references"][0].clone();
+    // A folder in its place, which cannot be removed as a file.
+    let key = reference["key"].as_str().unwrap();
+    let file = super::tools::reference_path(setup.backend.dir.path(), key).unwrap();
+    std::fs::remove_file(&file).unwrap();
+    std::fs::create_dir(&file).unwrap();
+    let uri = format!("{references}/{}", reference["id"].as_str().unwrap());
+    let delete = || authed(Method::DELETE, &uri).body(Body::empty()).unwrap();
+
+    let response = setup.call(delete()).await;
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    let detail = json_body(response).await["detail"].clone();
+    assert!(
+        detail
+            .as_str()
+            .unwrap()
+            .starts_with("reference_not_deleted: ")
+    );
+    let kept = setup.conversation(&id).await;
+    assert_eq!(kept["state"]["references"], json!([reference]));
+
+    // A file that is gone already is no reason to refuse.
+    std::fs::remove_dir(&file).unwrap();
+    let body = json_body(setup.call(delete()).await).await;
+    assert_eq!(body["state"]["references"], json!([]));
+}
+
+#[tokio::test]
+async fn deleting_a_reference_leaves_files_outside_the_project_alone() {
+    let setup = setup(no_llm).await;
+    let mut ids = Vec::new();
+    for name in ["theirs.png", "mine.png"] {
+        let id = setup.start().await;
+        let image = png(64, 80, [1, 2, 3]);
+        setup
+            .form(
+                &format!("/api/agent/conversations/{id}/references"),
+                &[Part::file("files", name, "image/png", image)],
+            )
+            .await;
+        ids.push(id);
+    }
+    // As a crafted project file could: a key of another project's image.
+    let store = &setup.backend.state.agent.store;
+    let theirs = store.get(&ids[0]).unwrap().lock().state.references[0].clone();
+    let reference = {
+        let entry = store.get(&ids[1]).unwrap();
+        let mut conversation = entry.lock();
+        conversation.state.references[0].key = theirs.key.clone();
+        conversation.state.references[0].id.clone()
+    };
+    let uri = format!("/api/agent/conversations/{}/references/{reference}", ids[1]);
+    let response = setup
+        .call(authed(Method::DELETE, &uri).body(Body::empty()).unwrap())
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(setup.get(&theirs.url).await.status(), StatusCode::OK);
+}
+
+#[tokio::test]
 async fn local_revision_runs_as_a_direct_action() {
     let setup = setup(auto_front).await;
     let id = setup.start().await;
