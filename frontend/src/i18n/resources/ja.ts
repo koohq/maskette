@@ -95,11 +95,12 @@ const ja: TranslationResource = {
     busy: "アシスタントが作業中です。終わってから、もう一度試してください。",
     savedVersion: "新しいバージョンとして保存しました",
     importVersion: {
-      open: "画像ファイルを {{base}} の新しいバージョンとしてインポート",
+      open: "{{base}} を基に、画像ファイルを新しいバージョンとしてインポート",
       needsVersion: "画像ファイルをインポート（バージョンを開くと使用できます）",
       title: "画像をインポート",
-      message: "「{{file}}」を {{base}}（{{role}}）の新しいバージョンとしてインポートします。",
-      sizeDiffers: "画像の大きさが {{base}} と異なります（{{base}} は {{baseSize}}、選んだ画像は {{size}}）。",
+      message: "{{base}}（{{role}}）を基にした新しいバージョンとして、「{{file}}」をインポートします。",
+      sizeDiffers:
+        "画像の大きさが {{base}} と異なります（{{base}} は {{baseSize}}、選んだ画像は {{size}}）。インポートはできますが、左下の「Maskette AI generated」の文字が二重に表示されることがあります。",
       confirm: "インポート",
     },
     compare: {

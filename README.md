@@ -179,8 +179,9 @@ editor.
      lower lids too.
 4. Under “Reference image (optional)”, use “Choose an existing reference” to
    pick the character's original art (front), then press the “Local
-   Generate” button at the bottom. Do not pick a picture cropped to the eyes
-   alone (it gets pasted in as drawn, in the art's style).
+   Generate” button at the bottom of the left panel. Do not pick a picture
+   cropped to the eyes alone (it gets pasted in as drawn, in the art's
+   style).
 
 The redrawn picture appears as a new version in the assistant panel on the
 right. The iris color may not match the art in one go. If that happens, run
@@ -202,7 +203,7 @@ In the generated head shell front view, the hair sometimes comes out redder
 or more vivid than in the design. Open a version of the front view and press
 “Match hair color” at the top right: Maskette brings the hair color close to
 the design and saves the result as a new version. The original version stays,
-so you can compare the two. This does not cost any image generation.
+so you can compare the two. There is no image generation charge.
 
 It adjusts the color that covers most of the hair. Parts in another color,
 such as inner color or tips, can be matched as described next.
@@ -212,7 +213,7 @@ such as inner color or tips, can be matched as described next.
 When the eyes, lashes or ornaments come out in another color than in the
 design, open a version of the front view and press “Match part colors” (the
 eyedropper) at the top right. The design appears on the left and the front
-view on the right. This does not cost any image generation.
+view on the right. There is no image generation charge.
 
 1. On the design, click the color you want.
 2. On the front view, paint the part to change. Only colors similar to the
@@ -231,8 +232,8 @@ shape; use Local gen in the editor for that.
 ## Using an image edited in another app
 
 You can fix details such as the corners of the eyes or a hair ornament in a
-paint app and import the result as a new version. This does not cost any image
-generation.
+paint app and import the result as a new version. There is no image generation
+charge.
 
 1. In “Images” on the left, open the version you want to fix and save it with
    the download button at the top right.
@@ -242,7 +243,8 @@ generation.
 3. Back in Maskette, open the original version, press the import button (the
    upward arrow) to the right of the “Versions” heading in the list on the
    left, and choose the edited image.
-4. Check that the dialog names the original version and press “Import”.
+4. Check that the dialog shows the name of the original version, such as
+   design-1, and press “Import”.
 
 The imported image becomes a new version of the same kind as the one that was
 open (a design stays a design), and you can compare and approve it like any

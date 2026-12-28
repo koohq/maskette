@@ -352,7 +352,9 @@ describe("WorkspacePage importing a picture", () => {
     await choose();
 
     const dialog = await screen.findByRole("dialog", { name: "画像をインポート" });
-    expect(dialog).toHaveTextContent("「edited.png」を design-1（設定画）の新しいバージョンとしてインポートします。");
+    expect(dialog).toHaveTextContent(
+      "design-1（設定画）を基にした新しいバージョンとして、「edited.png」をインポートします。",
+    );
     expect(within(dialog).queryByRole("note")).toBeNull();
     expect(saveManualVersion).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "インポート" }));

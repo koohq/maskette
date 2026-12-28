@@ -87,11 +87,12 @@ const zhCN = {
     busy: "助手正在处理，请稍后再试。",
     savedVersion: "已保存为新版本",
     importVersion: {
-      open: "将图片文件导入为 {{base}} 的新版本",
+      open: "基于 {{base}} 将图片文件导入为新版本",
       needsVersion: "导入图片文件（请先打开一个版本）",
       title: "导入图片",
-      message: "将“{{file}}”导入为 {{base}}（{{role}}）的新版本。",
-      sizeDiffers: "图片尺寸与 {{base}} 不同（{{base}} 为 {{baseSize}}，所选图片为 {{size}}）。",
+      message: "基于 {{base}}（{{role}}），将“{{file}}”导入为新版本。",
+      sizeDiffers:
+        "图片尺寸与 {{base}} 不同（{{base}} 为 {{baseSize}}，所选图片为 {{size}}）。仍可继续导入，但左下角的“Maskette AI generated”字样可能会重复显示。",
       confirm: "导入",
     },
     compare: {

@@ -90,11 +90,12 @@ const en: TranslationResource = {
     busy: "The assistant is working, please try again shortly.",
     savedVersion: "Saved as a new version",
     importVersion: {
-      open: "Import an image file as a new version of {{base}}",
+      open: "Import an image file as a new version based on {{base}}",
       needsVersion: "Import an image file (open a version first)",
       title: "Import image",
-      message: "“{{file}}” will be imported as a new version of {{base}} ({{role}}).",
-      sizeDiffers: "The image is not the same size as {{base}} ({{base}} is {{baseSize}}, this image is {{size}}).",
+      message: "A new version based on {{base}} ({{role}}) will be created from “{{file}}”.",
+      sizeDiffers:
+        "This image is a different size from {{base}} ({{base}} is {{baseSize}}, this image is {{size}}). You can still import it, but the “Maskette AI generated” label at the bottom left may show up twice.",
       confirm: "Import",
     },
     compare: {

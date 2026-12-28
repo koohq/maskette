@@ -159,13 +159,13 @@ describe("ExplorerPanel", () => {
       onTagReference: vi.fn(),
     };
     const { rerender } = render(<ExplorerPanel {...props} activeVersionId="front-1" />);
-    expect(screen.getByRole("button", { name: "将图片文件导入为 front-1 的新版本" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "基于 front-1 将图片文件导入为新版本" })).toBeEnabled();
     const file = new File(["x"], "edited.png", { type: "image/png" });
     fireEvent.change(screen.getByTestId("import-version-file"), { target: { files: [file] } });
     expect(onImportVersion.mock.calls).toEqual([[file]]);
 
     rerender(<ExplorerPanel {...props} activeVersionId="front-1" disabled />);
-    expect(screen.getByRole("button", { name: "将图片文件导入为 front-1 的新版本" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "基于 front-1 将图片文件导入为新版本" })).toBeDisabled();
     // Without an open version there is nothing the picture could be a version of.
     rerender(<ExplorerPanel {...props} activeVersionId={null} />);
     expect(screen.getByRole("button", { name: "导入图片文件（请先打开一个版本）" })).toBeDisabled();
