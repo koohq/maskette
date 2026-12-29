@@ -539,6 +539,9 @@ const ja: TranslationResource = {
     openrouterModelHint:
       "参考画像を受け付ける画像モデルを指定します（openrouter.ai/api/v1/images/models の一覧から選びます）。",
     openrouterExtraBodyHint: '毎回の画像リクエストに付けます（例：{"quality": "high"}）。空欄なら何も付けません。',
+    windowReflections: "マスクの目に窓の映り込みを付ける",
+    windowReflectionsHint:
+      "正面図と四面図の目に、実物のマスクを撮った写真のように、窓の形の白い光を入れます。オフのときは、目の光を設定画に描かれているものだけにするよう AI に指示します。",
     codexBridgeRemoved: "Codex Bridge は廃止されました。「Codex CLI」か、ほかの項目を選んでください。",
     apiKey: "API キー",
     serviceKey: "{{service}} の API キー",
@@ -553,6 +556,7 @@ const ja: TranslationResource = {
       api_key: "API キー",
       extra_body: "追加パラメーター",
       provider: "AI サービスの選択",
+      window_reflections: "窓の映り込み",
     },
     keySet: "設定済み {{hint}}",
     keyMissing: "未設定",

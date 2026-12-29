@@ -201,6 +201,10 @@ right. The iris color may not match the art in one go. If that happens, run
 Local gen again, or add the color in words, such as “grayish green”. Note
 that Local gen may also make the reflections in the eyes smaller.
 
+The front view's eyes get white, window-shaped reflections, as in photos of
+real masks. If you do not want them, turn off “Add window reflections to the
+mask's eyes” under “Image backend” in Settings, then generate the front view.
+
 If you change the “Model” under “Image backend” in Settings, other
 differences may show up, such as vertically long pupils or a gray shadow
 under the whites of the eyes. Fix them the same way, writing what to change.

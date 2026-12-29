@@ -680,6 +680,7 @@ async fn approved_design_drives_head_shell_and_turnaround() {
     assert_eq!(front["parent_id"], "design_turnaround-1");
     let job = setup.job(&body, front["id"].as_str().unwrap());
     assert_eq!(job.generation_mode, Mode::FrontDesign);
+    assert!(job.window_reflections);
     // Only the approved design goes in: raw references would undo its edits.
     assert_eq!(job.reference_keys.len(), 1);
     assert!(job.reference_keys[0].starts_with("design:references/agent/"));
@@ -703,6 +704,13 @@ async fn approved_design_drives_head_shell_and_turnaround() {
             say("完成。")
         }
     });
+    // A changed setting applies to the next image.
+    setup
+        .backend
+        .state
+        .settings
+        .update(&[("eye_window_reflections".to_owned(), Some("off".to_owned()))])
+        .unwrap();
     let front_id = front["id"].as_str().unwrap().to_owned();
     let body = setup
         .send(
@@ -712,7 +720,9 @@ async fn approved_design_drives_head_shell_and_turnaround() {
             &[("action", "approve_front"), ("image_id", &front_id)],
         )
         .await;
-    let keys = setup.job(&body, "turnaround-1").reference_keys;
+    let job = setup.job(&body, "turnaround-1");
+    assert!(!job.window_reflections);
+    let keys = job.reference_keys;
     assert!(keys[0].starts_with("front:") && keys[1].starts_with("design_extra:"));
     let sheet = images(&body).last().unwrap().clone();
     assert_eq!(

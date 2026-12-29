@@ -913,13 +913,15 @@ async fn write_design_notes(arguments: &JsonObject, context: &ToolContext) -> To
 
 async fn run_generation(
     context: &ToolContext,
-    request: GenerationRequest,
+    mut request: GenerationRequest,
     role: &str,
     instructions: &str,
     parent: Option<&DesignImage>,
     source: &str,
 ) -> Result<DesignImage, Failure> {
-    let backend = generation::image_backend(&context.state.settings.settings())?;
+    let settings = context.state.settings.settings();
+    let backend = generation::image_backend(&settings)?;
+    request.window_reflections = settings.window_reflections();
     if source == "local_revision" && !backend.supports_local_revision() {
         return Err("The configured image backend does not support local regeneration.".into());
     }

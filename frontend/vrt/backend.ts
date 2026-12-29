@@ -262,6 +262,7 @@ const settings = {
     openrouter_base_url: "https://openrouter.ai/api/v1",
     openrouter_image_model: "vendor/image-model",
     openrouter_extra_body: "",
+    eye_window_reflections: "on",
   },
   overridden: ["image_provider"],
   options: {

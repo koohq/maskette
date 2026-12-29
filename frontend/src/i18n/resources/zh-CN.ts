@@ -507,6 +507,9 @@ const zhCN = {
     visionRequired: "模型必须支持图片输入（多模态），否则分析会失败。",
     openrouterModelHint: "填写支持参考图的图像模型（可在 openrouter.ai/api/v1/images/models 的列表中选择）。",
     openrouterExtraBodyHint: '每次图像请求都会附带（例如 {"quality": "high"}）。留空则不附带。',
+    windowReflections: "在头壳的眼睛上添加窗户反光",
+    windowReflectionsHint:
+      "让正视图和四视图的眼睛像实物头壳的照片那样，带有窗户形状的白色反光。关闭后，会要求 AI 只保留设定图里画出的高光。",
     codexBridgeRemoved: "Codex Bridge 已不再提供，请选择 Codex 或其他后端。",
     apiKey: "API Key",
     serviceKey: "{{service}} 的 API Key",
@@ -521,6 +524,7 @@ const zhCN = {
       api_key: "API Key",
       extra_body: "额外请求参数",
       provider: "服务选择",
+      window_reflections: "窗户反光",
     },
     keySet: "已配置 {{hint}}",
     keyMissing: "未配置",

@@ -1,6 +1,6 @@
 import { IconAlertTriangle, IconCircleCheck, IconCircleX, IconPlugConnected } from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "../../ui/IdeDialog";
 import { AboutSection } from "../about/AboutSection";
@@ -410,6 +410,13 @@ export function SettingsPage() {
                   {keyField("imageSection", form["ark_base_url"])}
                 </>
               ) : null}
+              <CheckField
+                checked={form["eye_window_reflections"] !== "off"}
+                disabled={disabled}
+                hint={t("settings.windowReflectionsHint")}
+                label={t("settings.windowReflections")}
+                onChange={(checked) => set("eye_window_reflections")(checked ? "on" : "off")}
+              />
             </BackendSection>
             <div className="flex items-center gap-3">
               <button
@@ -587,6 +594,39 @@ function BackendSection({
       ) : null}
       {children ? <div className="mt-3 flex flex-col gap-3">{children}</div> : null}
     </section>
+  );
+}
+
+function CheckField({
+  label,
+  checked,
+  hint,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  hint: string;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const hintId = useId();
+  return (
+    <div>
+      <label className="flex cursor-pointer items-center gap-2 text-sm">
+        <input
+          aria-describedby={hintId}
+          checked={checked}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.checked)}
+          type="checkbox"
+        />
+        {label}
+      </label>
+      <p className="mt-1 text-xs text-(--ide-text-muted)" id={hintId}>
+        {hint}
+      </p>
+    </div>
   );
 }
 

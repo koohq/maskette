@@ -119,6 +119,11 @@ pub const FIELDS: &[Field] = &[
     text("openrouter_base_url", OPENROUTER_BASE_URL),
     text("openrouter_image_model", "openai/gpt-image-2.6-sunburst"),
     text("openrouter_extra_body", ""),
+    // On whatever the image backend is; see `window_reflections()`.
+    Field {
+        default: "on",
+        ..choice("eye_window_reflections", &["on", "off"])
+    },
 ];
 
 /// The fields of the settings page that take an API key, one in each role
@@ -331,6 +336,13 @@ impl Settings {
             "openrouter"
         };
         non_empty_or(self.get("image_provider").trim(), fallback)
+    }
+
+    /// Whether the lens eyes of the head shell carry window reflections, as
+    /// those of most finished masks do in photos. Off, the images are asked
+    /// to show only the highlights of the drawing.
+    pub fn window_reflections(&self) -> bool {
+        self.get("eye_window_reflections") != "off"
     }
 
     /// The chat assistant's key: its service's.

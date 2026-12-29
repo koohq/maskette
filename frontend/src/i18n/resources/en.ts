@@ -533,6 +533,9 @@ const en: TranslationResource = {
       "An image model that accepts reference images, e.g. one listed at openrouter.ai/api/v1/images/models.",
     openrouterExtraBodyHint:
       'Added to every image request (e.g. {"quality": "high"}). Leave empty to send nothing extra.',
+    windowReflections: "Add window reflections to the mask's eyes",
+    windowReflectionsHint:
+      "Puts white, window-shaped reflections on the eyes of the front view and the four-view sheet, as in photos of real masks. When off, the AI is told to show only the highlights drawn in the character design.",
     codexBridgeRemoved: "Codex Bridge is no longer available. Choose Codex or another backend.",
     apiKey: "API key",
     serviceKey: "{{service}} API key",
@@ -547,6 +550,7 @@ const en: TranslationResource = {
       api_key: "API key",
       extra_body: "Extra request fields",
       provider: "Provider choice",
+      window_reflections: "Window reflections",
     },
     keySet: "Set {{hint}}",
     keyMissing: "Not set",

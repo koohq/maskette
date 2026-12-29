@@ -221,6 +221,9 @@ pub struct GenerationRequest {
     pub generation_mode: Mode,
     pub local_edit: Option<LocalEdit>,
     pub eye_detail: Option<EyeDetail>,
+    /// Whether the head shell's lens eyes carry window reflections
+    /// (`Settings::window_reflections`).
+    pub window_reflections: bool,
 }
 
 impl GenerationRequest {
@@ -235,6 +238,7 @@ impl GenerationRequest {
             generation_mode: mode,
             local_edit: None,
             eye_detail: None,
+            window_reflections: true,
         }
     }
 }

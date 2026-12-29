@@ -24,6 +24,7 @@ const initial: BackendSettings = {
     openrouter_base_url: "https://openrouter.ai/api/v1",
     openrouter_image_model: "",
     openrouter_extra_body: "",
+    eye_window_reflections: "on",
   },
   overridden: [],
   options: {
@@ -130,6 +131,31 @@ describe("SettingsPage", () => {
 
     await screen.findByText("无法读取设置。请重新启动应用。");
     expect(screen.getByRole("heading", { name: "生成后的自动修正" })).toBeTruthy();
+  });
+
+  it("turns the window reflections in the eyes off, whatever the image backend is", async () => {
+    const fetchMock = backend(initial);
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+
+    const reflections = await screen.findByRole("checkbox", { name: "在头壳的眼睛上添加窗户反光" });
+    expect(reflections).toHaveProperty("checked", true);
+    // Every image backend shows it.
+    const backends = within(screen.getByRole("radiogroup", { name: "生图后端" })).getAllByRole("radio");
+    for (const choice of backends) {
+      fireEvent.click(choice);
+      expect(screen.getByRole("checkbox", { name: "在头壳的眼睛上添加窗户反光" })).toBeTruthy();
+    }
+    fireEvent.click(screen.getByRole("radio", { name: "硅基流动 SiliconFlow" }));
+    fireEvent.click(reflections);
+    expect(reflections).toHaveProperty("checked", false);
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+
+    await screen.findByText("已保存，下一次请求起生效");
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({
+      values: { eye_window_reflections: "off", image_provider: "siliconflow" },
+    });
   });
 
   it("shows the OpenRouter image fields and saves its model", async () => {

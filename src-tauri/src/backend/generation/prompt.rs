@@ -13,6 +13,8 @@
 //! in `prompts.json` ([`crate::backend::prompts`], the old
 //! `runtime/prompts.json`).
 
+use std::borrow::Cow;
+
 use serde_json::Value;
 
 use super::{GenerationRequest, Mode};
@@ -124,6 +126,42 @@ doll eyes. Brows, blush and a closed mouth are flat matte paint, never carved; a
 shallow opening, red inside. Wig: heat-resistant synthetic fibre with a satin sheen, cut and set to the drawn \
 hairstyle in tidy clumps of fine fibres with soft highlight bands; the fringe keeps the drawn root lift, length \
 and tip shapes, never as locks over the iris. Colours, the hair's lightness included, stay true to the character.";
+
+/// What the two looks say about window reflections, each with what is said
+/// instead when the user turned them off (`Settings::window_reflections`).
+/// Most finished masks have lens eyes that show such reflections in photos,
+/// so they are the default. The drawing has no such light, though, and
+/// anyone who uses the front view as the exact eye design had to paint them
+/// out. The other wording keeps the gloss and names the drawn sparkles as
+/// the only bright shapes, so that those stay (tried on two characters with
+/// GPT Image 2.6, two images each).
+const WINDOW_REFLECTIONS: [(&str, &str); 3] = [
+    (
+        "under a clear glossy dome that adds one or two soft rectangular window reflections on top of the printed \
+sparkles, with a clean, shallow rim where the shell meets each eye part.",
+        "under a clear glossy dome with a clean, shallow rim where the shell meets each eye part. The dome's gloss \
+shows only as a faint, even sheen: the only bright shapes on each iris are the printed sparkles, in the drawn number, \
+shapes and places.",
+    ),
+    (
+        "under a clear glossy lens that adds one or two soft window reflections.",
+        "under a clear glossy lens lit so evenly that it adds no window reflection or white spot of its own.",
+    ),
+    (
+        "under a clear glossy dome with one or two soft window reflections;",
+        "under a clear glossy dome that adds no window reflection or white spot of its own;",
+    ),
+];
+
+/// `look` without its window reflections. A look from `prompts.json` that
+/// asks for them in other words keeps them.
+fn without_window_reflections(look: &str) -> String {
+    WINDOW_REFLECTIONS
+        .iter()
+        .fold(look.to_owned(), |look, (with, without)| {
+            look.replace(with, without)
+        })
+}
 
 pub const HEAD_POSE_COMPACT: &str = "Head pose: upright and facing the camera straight on, with no tilt, turn or nod; the eyes and the mouth line are \
 level and mirrored across a vertical face centerline. When a reference shows the head at an angle, rebuild it \
@@ -257,8 +295,8 @@ pub struct Texts<'a> {
     shell_ears: &'a str,
     physical_translation: &'a str,
     anime_face: &'a str,
-    head_shell_look: &'a str,
-    head_shell_look_compact: &'a str,
+    head_shell_look: Cow<'a, str>,
+    head_shell_look_compact: Cow<'a, str>,
     head_shell_presentation: &'a str,
     head_shell_presentation_compact: &'a str,
     front_none_style: &'a str,
@@ -268,8 +306,18 @@ pub struct Texts<'a> {
 }
 
 impl<'a> Texts<'a> {
-    pub fn new(overrides: &'a Overrides) -> Self {
+    /// `window_reflections`: whether the lens eyes carry them; see
+    /// [`WINDOW_REFLECTIONS`].
+    pub fn new(overrides: &'a Overrides, window_reflections: bool) -> Self {
         let text = |key, default| overrides.text(key, default);
+        let look = |key, default| {
+            let look = overrides.text(key, default);
+            if window_reflections {
+                Cow::Borrowed(look)
+            } else {
+                Cow::Owned(without_window_reflections(look))
+            }
+        };
         Self {
             head_pose: text("head_pose", HEAD_POSE),
             head_pose_compact: text("head_pose_compact", HEAD_POSE_COMPACT),
@@ -282,8 +330,8 @@ impl<'a> Texts<'a> {
             shell_ears: text("shell_ears_line", SHELL_EARS_LINE),
             physical_translation: text("physical_translation_line", PHYSICAL_TRANSLATION_LINE),
             anime_face: text("anime_face_line", ANIME_FACE_LINE),
-            head_shell_look: text("head_shell_look", HEAD_SHELL_LOOK),
-            head_shell_look_compact: text("head_shell_look_compact", HEAD_SHELL_LOOK_COMPACT),
+            head_shell_look: look("head_shell_look", HEAD_SHELL_LOOK),
+            head_shell_look_compact: look("head_shell_look_compact", HEAD_SHELL_LOOK_COMPACT),
             head_shell_presentation: text("head_shell_presentation", HEAD_SHELL_PRESENTATION),
             head_shell_presentation_compact: text(
                 "head_shell_presentation_compact",
@@ -303,7 +351,7 @@ impl<'a> Texts<'a> {
     /// short prompt limit.
     fn compact_line(&self, line: String) -> String {
         if line == self.head_shell_look {
-            self.head_shell_look_compact.to_owned()
+            self.head_shell_look_compact.to_string()
         } else if line == self.head_shell_presentation {
             self.head_shell_presentation_compact.to_owned()
         } else if line == self.head_pose {
@@ -343,7 +391,7 @@ physical product, not as an image to redraw: keep its proportions, eyes, express
             t.shell_ears,
             t.front_none_style,
             "",
-            t.head_shell_look,
+            &*t.head_shell_look,
             t.head_shell_presentation,
             COMPOSITION_LINE,
             "",
@@ -393,7 +441,7 @@ different hairstyle.",
         "",
         t.four_view_layout,
         "One shared plain white seamless backdrop and the same lighting direction across all four heads.",
-        t.head_shell_look,
+        &*t.head_shell_look,
         t.head_shell_presentation,
         "",
         "Kigurumi turnaround requirements:",
@@ -852,7 +900,7 @@ pub fn build_image_prompt(
     overrides: &Overrides,
 ) -> String {
     let mode = request.generation_mode;
-    let texts = Texts::new(overrides);
+    let texts = Texts::new(overrides, request.window_reflections);
     let mut stage: Vec<String> = stage_lines(mode, &texts)
         .into_iter()
         .filter(|line| {
@@ -1103,6 +1151,69 @@ mod tests {
         );
         assert!(!design.contains("pale skin paint"));
         assert!(design.contains("stage 1 of the kigurumi workflow"));
+    }
+
+    #[test]
+    fn window_reflections_can_be_left_out_of_the_head_shell_eyes() {
+        let prompt = |mode, max_chars, window_reflections| {
+            let mut request = request(mode);
+            request.window_reflections = window_reflections;
+            build_image_prompt(
+                &request,
+                &[Role::ApprovedFront],
+                max_chars,
+                &Overrides::default(),
+            )
+        };
+        for mode in [Mode::FrontDesign, Mode::FrontRevision, Mode::Turnaround] {
+            for max_chars in [None, Some(8000)] {
+                let with = prompt(mode, max_chars, true);
+                assert!(
+                    with.contains("one or two soft window reflections"),
+                    "{mode:?}"
+                );
+                let without = prompt(mode, max_chars, false);
+                assert!(!without.contains("window reflections"), "{mode:?}");
+                assert!(
+                    without.contains("adds no window reflection or white spot of its own"),
+                    "{mode:?}"
+                );
+                // The lens stays glossy and the drawn sparkles stay.
+                assert!(without.contains("under a clear glossy dome"), "{mode:?}");
+                assert!(without.contains("sparkles"), "{mode:?}");
+            }
+            assert!(
+                prompt(mode, None, false)
+                    .contains("the only bright shapes on each iris are the printed sparkles"),
+                "{mode:?}"
+            );
+        }
+        // Nothing else asks for them, so the other stages do not change.
+        for mode in [
+            Mode::CharacterFront,
+            Mode::CharacterRevision,
+            Mode::CharacterTurnaround,
+        ] {
+            assert_eq!(
+                prompt(mode, None, false),
+                prompt(mode, None, true),
+                "{mode:?}"
+            );
+        }
+    }
+
+    /// A look reworded without its entry here would leave the setting
+    /// without effect.
+    #[test]
+    fn every_window_reflection_text_is_in_a_look() {
+        let looks = [HEAD_SHELL_LOOK, HEAD_SHELL_LOOK_COMPACT].join("\n");
+        for (with, _) in WINDOW_REFLECTIONS {
+            assert_eq!(looks.matches(with).count(), 1, "{with}");
+        }
+        assert_eq!(
+            looks.matches("window reflection").count(),
+            WINDOW_REFLECTIONS.len()
+        );
     }
 
     #[test]

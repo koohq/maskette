@@ -83,6 +83,7 @@ async fn settings_report_effective_backends() {
         body["values"]["openrouter_image_model"],
         "openai/gpt-image-2.6-sunburst"
     );
+    assert_eq!(body["values"]["eye_window_reflections"], "on");
     assert_eq!(body["overridden"], json!([]));
     // The recommended choice first in every role.
     assert_eq!(

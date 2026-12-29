@@ -2,7 +2,7 @@ import type { TFunction } from "i18next";
 import { presetOfService } from "./settingsApi";
 
 type Section = "agentSection" | "analysisSection" | "imageSection";
-type Field = "base_url" | "model" | "api_key" | "extra_body" | "provider";
+type Field = "base_url" | "model" | "api_key" | "extra_body" | "provider" | "window_reflections";
 
 /**
  * Where each setting sits on the settings page, so an error can name it the way the page does instead of by its key.
@@ -34,6 +34,7 @@ const SETTING_PLACES: Record<string, readonly [Section, Field]> = {
   siliconflow_base_url: ["imageSection", "base_url"],
   siliconflow_image_model: ["imageSection", "model"],
   siliconflow_api_key: ["imageSection", "api_key"],
+  eye_window_reflections: ["imageSection", "window_reflections"],
 };
 
 export const SETTING_KEYS = Object.keys(SETTING_PLACES);
