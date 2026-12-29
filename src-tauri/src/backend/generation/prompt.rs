@@ -233,7 +233,19 @@ stays fully covered, with hair and no skin where it would be, even when the ear 
 mirror a human ear for symmetry. Where a turned head hides the far side of the face, go by how the hair is drawn: an \
 ear shows there only if that hair is tucked behind it or tied back clear of it. When the confirmed details or the \
 user notes say which ears show or stay hidden, follow them.";
-/// [`HUMAN_EARS_LINE`] for image models with a short prompt limit. That
+/// [`HUMAN_EARS_LINE`] for the head shell, told as how the object is built.
+/// "Covered by hair" was not enough there: with a design that shows no ear,
+/// both trial photographs still had an ear shape between the side locks, in
+/// skin or in hair colour; told this way, neither of two did (2026-12-30).
+pub const SHELL_HUMAN_EARS_LINE: &str = "Ordinary human ears are not characteristic ears, and none of the mirroring above applies to them: show only the \
+ones the design shows, each at its drawn size, and at most one on each side of the face; never add or mirror a human \
+ear for symmetry. On a side where the design shows no human ear, this head shell is made without one: the shell is \
+smooth there and the wig covers it completely. The side locks fall from the temple to their drawn tips lying flat \
+against the head, and between and behind them there is only more hair or the backdrop, never skin, a bulge or an \
+ear-shaped edge, even when the ear on the other side shows. Where a turned head hides the far side of the face, go by \
+how the hair is drawn: an ear shows there only if that hair is tucked behind it or tied back clear of it. When the \
+confirmed details or the user notes say which ears show or stay hidden, follow them.";
+/// The two lines above for image models with a short prompt limit. That
 /// prompt is full to the last characters, and what does not fit pushes out
 /// the user's notes.
 const HUMAN_EARS_LINE_COMPACT: &str =
@@ -311,6 +323,7 @@ pub struct Texts<'a> {
     front_ears: &'a str,
     shell_ears: &'a str,
     human_ears: &'a str,
+    shell_human_ears: &'a str,
     physical_translation: &'a str,
     anime_face: &'a str,
     head_shell_look: Cow<'a, str>,
@@ -347,6 +360,7 @@ impl<'a> Texts<'a> {
             front_ears: text("front_ears_line", FRONT_EARS_LINE),
             shell_ears: text("shell_ears_line", SHELL_EARS_LINE),
             human_ears: text("human_ears_line", HUMAN_EARS_LINE),
+            shell_human_ears: text("shell_human_ears_line", SHELL_HUMAN_EARS_LINE),
             physical_translation: text("physical_translation_line", PHYSICAL_TRANSLATION_LINE),
             anime_face: text("anime_face_line", ANIME_FACE_LINE),
             head_shell_look: look("head_shell_look", HEAD_SHELL_LOOK),
@@ -381,7 +395,7 @@ impl<'a> Texts<'a> {
             // The same rule without the clause about a finished-product style
             // photo, which is never attached.
             FRONT_EARS_LINE.to_owned()
-        } else if line == HUMAN_EARS_LINE {
+        } else if line == HUMAN_EARS_LINE || line == SHELL_HUMAN_EARS_LINE {
             HUMAN_EARS_LINE_COMPACT.to_owned()
         } else {
             line
@@ -414,7 +428,7 @@ physical product, not as an image to redraw: keep its proportions, eyes, express
             t.head_pose,
             t.eye_symmetry,
             t.shell_ears,
-            t.human_ears,
+            t.shell_human_ears,
             t.front_none_style,
             "",
             &*t.head_shell_look,
@@ -1510,10 +1524,10 @@ the drawing or rendering technique of Image 2."
     /// pair. A human ear under the hair must not become one.
     #[test]
     fn only_characteristic_ears_are_asked_for_as_a_pair() {
-        for (mode, characteristic) in [
-            (Mode::CharacterFront, FRONT_EARS_LINE),
-            (Mode::FrontDesign, SHELL_EARS_LINE),
-            (Mode::FrontRevision, SHELL_EARS_LINE),
+        for (mode, characteristic, human) in [
+            (Mode::CharacterFront, FRONT_EARS_LINE, HUMAN_EARS_LINE),
+            (Mode::FrontDesign, SHELL_EARS_LINE, SHELL_HUMAN_EARS_LINE),
+            (Mode::FrontRevision, SHELL_EARS_LINE, SHELL_HUMAN_EARS_LINE),
         ] {
             let prompt = |max_chars| {
                 build_image_prompt(
@@ -1526,7 +1540,7 @@ the drawing or rendering technique of Image 2."
             let full = prompt(None);
             // Right after the rule it limits.
             assert!(
-                full.contains(&format!("{characteristic}\n{HUMAN_EARS_LINE}")),
+                full.contains(&format!("{characteristic}\n{human}")),
                 "{mode:?}"
             );
             // The framing names the ears that need room, not a pair of ears
@@ -1540,7 +1554,7 @@ the drawing or rendering technique of Image 2."
                 assert!(!text.contains("wig, both ears"), "{mode:?}");
                 assert!(!text.contains("silhouette and ears"), "{mode:?}");
                 assert!(
-                    text.contains(HUMAN_EARS_LINE) || text.contains(HUMAN_EARS_LINE_COMPACT),
+                    text.contains(human) || text.contains(HUMAN_EARS_LINE_COMPACT),
                     "{mode:?}"
                 );
             }
