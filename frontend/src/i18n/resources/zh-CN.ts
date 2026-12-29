@@ -350,7 +350,7 @@ const zhCN = {
       codex_bridge_removed: "Codex Bridge 已移除。请在设置的“生图后端”中改选 Codex（或 API Key 的接入方式）。",
       api_unreachable: "无法连接到 {{service}}。请检查网络和设置中的 API URL 后重试。",
       api_connection_lost:
-        "与 {{service}} 的连接中途断开了。这通常是暂时的，请重试。如果反复断开，请过一会儿再试，或检查网络连接。",
+        "与 {{service}} 的连接中途断开了。这种情况通常是暂时的，请重试。如果反复断开，请稍后再试，或检查网络连接。",
       api_bad_request: "{{service}} 不接受该请求（HTTP 400）。请检查设置中的模型名称是否正确。",
       api_unauthorized: "{{service}} 不接受该 API Key（HTTP {{status}}）。请检查设置中的 API Key。",
       api_payment_required: "{{service}} 账户的余额不足（HTTP 402）。请充值后再试。",

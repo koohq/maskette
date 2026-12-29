@@ -222,7 +222,7 @@ describe("API and other failures", () => {
     );
     await i18n.changeLanguage("en");
     expect(failureText(i18n.t, "api_connection_lost", params, "x")).toBe(
-      "The connection to OpenRouter was lost partway through. This is usually temporary, so try again. If it keeps happening, wait a while or check your network. Details: error sending request (os error 10054)",
+      "The connection to OpenRouter was lost partway through. This is usually temporary. Try again. If it keeps happening, try again later or check your network. Details: error sending request (os error 10054)",
     );
   });
 
