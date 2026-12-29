@@ -535,7 +535,7 @@ const en: TranslationResource = {
       'Added to every image request (e.g. {"quality": "high"}). Leave empty to send nothing extra.',
     windowReflections: "Add window reflections to the mask's eyes",
     windowReflectionsHint:
-      "Puts white, window-shaped reflections on the eyes of the front view and the four-view sheet, as in photos of real masks. When off, the AI is told to show only the highlights drawn in the character design.",
+      "Adds white, window-shaped reflections to the eyes in the front view and the four-view sheet, as in photos of real masks. When off, tells the AI to keep only the highlights drawn in the character design.",
     codexBridgeRemoved: "Codex Bridge is no longer available. Choose Codex or another backend.",
     apiKey: "API key",
     serviceKey: "{{service}} API key",
