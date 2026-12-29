@@ -368,6 +368,21 @@ pub fn analysis_read(state: &AgentState, reference_id: &str) -> bool {
     }
 }
 
+/// Whether `tool` would generate without the analysed details although the
+/// project had them: they went with a deleted reference, and the references
+/// that are left have not been read since.
+pub fn lost_its_analysis(conversation: &Conversation, tool: &str) -> bool {
+    let state = &conversation.state;
+    // The tools that use `detail_lock`.
+    matches!(tool, "generate_design" | "generate_front_view")
+        && state.analysis.is_none()
+        && !state.references.is_empty()
+        && conversation.events.iter().any(|event| {
+            let is = |field, value| event.get(field).and_then(Value::as_str) == Some(value);
+            is("type", "tool") && is("tool", "analyze_references") && is("status", "succeeded")
+        })
+}
+
 async fn analyze_references(arguments: &JsonObject, context: &ToolContext) -> ToolResult {
     let (locale, keys, ids, descriptions, session) = {
         let conversation = context.entry.lock();

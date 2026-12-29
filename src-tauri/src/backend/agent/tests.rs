@@ -1967,6 +1967,31 @@ async fn a_reference_can_be_deleted_with_its_file() {
     let project = exported().await;
     assert!(project.contains("main.png"));
     assert!(!project.contains("wrong.png"), "{project}");
+    // The project file still opens, with the same gap in the chat.
+    let bundle = bytes(
+        setup
+            .get(&format!("/api/agent/conversations/{id}/export"))
+            .await,
+    )
+    .await;
+    let imported = setup
+        .form(
+            "/api/agent/conversations/import",
+            &[Part::file(
+                "file",
+                "copy.maskette",
+                "application/octet-stream",
+                bundle,
+            )],
+        )
+        .await;
+    assert_eq!(imported.status(), StatusCode::OK);
+    let copy = json_body(imported).await;
+    assert_eq!(listed(&copy).len(), 1);
+    let added = &events(&copy, "references_added")[0]["attachments"];
+    assert_eq!(added[1]["deleted"], true);
+    let kept = setup.get(added[0]["url"].as_str().unwrap()).await;
+    assert_eq!(kept.status(), StatusCode::OK);
     let again = delete(&id_of(&wrong)).await;
     assert_eq!(again.status(), StatusCode::NOT_FOUND);
     assert_eq!(json_body(again).await["detail"], "reference_not_found");
@@ -2024,6 +2049,222 @@ async fn deleting_a_reference_drops_the_analysis_that_read_it() {
     entry.lock().state.analysis = Some(json!({"id": "old", "features": []}));
     let body = delete(&ids[0]).await;
     assert_eq!(body["state"]["analysis"], Value::Null);
+}
+
+/// The pictures in the last request to the analysis, in order.
+fn analysed_pictures(setup: &Setup) -> Vec<Value> {
+    let bodies = setup.llm.bodies.lock().unwrap();
+    let messages = bodies
+        .iter()
+        .rev()
+        .find_map(|body| body["messages"].as_array().filter(|list| is_analysis(list)))
+        .expect("a request to the analysis");
+    messages
+        .iter()
+        .flat_map(|message| message["content"].as_array().cloned().unwrap_or_default())
+        .filter(|part| part["type"] == "image_url")
+        .collect()
+}
+
+/// Analyses when the state in the prompt says that it is not done, then
+/// makes one design a turn. The analysis finds horns only in two pictures.
+fn design_by_the_state(messages: &[Value]) -> Reply {
+    if is_analysis(messages) {
+        let pictures = messages
+            .iter()
+            .flat_map(|message| message["content"].as_array().cloned().unwrap_or_default())
+            .filter(|part| part["type"] == "image_url")
+            .count();
+        return say(if pictures > 1 {
+            r#"{"allowed": true, "reason": "ok", "features": [{"kind": "hair", "label": "Hair", "description": "long hair"}, {"kind": "headwear", "label": "Horns", "description": "two curled horns"}]}"#
+        } else {
+            r#"{"allowed": true, "reason": "ok", "features": [{"kind": "hair", "label": "Hair", "description": "long hair"}]}"#
+        });
+    }
+    let prompt = messages[0]["content"].as_str().unwrap();
+    let turn = messages
+        .iter()
+        .rposition(|message| message["role"] == "user")
+        .unwrap();
+    if prompt.contains(r#""analysis_done": false"#) {
+        call("", "analyze_references", json!({}))
+    } else if !has(&messages[turn..], "generate_design") {
+        call("", "generate_design", json!({"instructions": "soft eyes"}))
+    } else {
+        say("设定图好了。")
+    }
+}
+
+impl Setup {
+    /// Has the fake model do the analysis too, instead of the fixture.
+    fn analyse_with_the_model(&self) {
+        self.backend
+            .state
+            .settings
+            .update(&[("llm_provider".to_owned(), Some("same_as_agent".to_owned()))])
+            .unwrap();
+    }
+
+    async fn delete_reference(&self, id: &str, reference: &Value) -> Response {
+        let reference = reference["id"].as_str().unwrap();
+        let uri = format!("/api/agent/conversations/{id}/references/{reference}");
+        self.call(authed(Method::DELETE, &uri).body(Body::empty()).unwrap())
+            .await
+    }
+}
+
+/// What the deleted image showed must not steer the next one: not by its
+/// picture, and not by what the analysis had read in it.
+#[tokio::test]
+async fn after_a_reference_is_deleted_the_rest_is_analysed_again() {
+    let setup = setup(design_by_the_state).await;
+    setup.analyse_with_the_model();
+    let id = setup.start().await;
+    let body = setup.send(&id, "帮我做这个角色", 2, &[]).await;
+    let lock_of = |body: &Value, image: &str| {
+        let lock = setup.job(body, image).detail_lock.expect("a detail lock");
+        lock.to_string()
+    };
+    assert!(lock_of(&body, "design-1").contains("two curled horns"));
+    assert_eq!(analysed_pictures(&setup).len(), 2);
+
+    let deleted = body["state"]["references"][1].clone();
+    let response = setup.delete_reference(&id, &deleted).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let before = tools(&body).len();
+    let body = setup.send(&id, "再画一张", 0, &[]).await;
+    let succeeded = |tool: &str| (tool.to_owned(), "succeeded".to_owned());
+    assert_eq!(
+        tools(&body)[before..],
+        [
+            succeeded("analyze_references"),
+            succeeded("generate_design")
+        ]
+    );
+    assert_eq!(analysed_pictures(&setup).len(), 1);
+    assert_eq!(setup.job(&body, "design-2").reference_keys.len(), 1);
+    let lock = lock_of(&body, "design-2");
+    assert!(
+        lock.contains("long hair") && !lock.contains("horns"),
+        "{lock}"
+    );
+    let bodies = setup.llm.bodies.lock().unwrap().clone();
+    let prompt = bodies.last().unwrap()["messages"][0]["content"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(!prompt.contains(deleted["id"].as_str().unwrap()));
+
+    // Once is enough.
+    let before = tools(&body).len();
+    let body = setup.send(&id, "再画一张", 0, &[]).await;
+    assert_eq!(tools(&body)[before..], [succeeded("generate_design")]);
+}
+
+/// The retry runs without the model, so nobody else would ask for the
+/// analysis that went with the deleted image.
+#[tokio::test]
+async fn a_retry_after_a_reference_was_deleted_analyses_the_rest_first() {
+    let setup = setup(design_by_the_state).await;
+    setup.analyse_with_the_model();
+    let id = setup.start().await;
+    let body = setup.send(&id, "帮我做这个角色", 2, &[]).await;
+    let deleted = body["state"]["references"][1].clone();
+    setup.delete_reference(&id, &deleted).await;
+    let before = tools(&body).len();
+
+    // Without the analysis nothing is generated, and it can be tried again.
+    setup.llm.set(|_| Reply::Status(401, "bad key"));
+    assert_eq!(setup.retry(&id, "design-1").await.status(), StatusCode::OK);
+    let body = setup.settled(&id).await;
+    assert_eq!(
+        tools(&body)[before..],
+        [("analyze_references".to_owned(), "failed".to_owned())]
+    );
+    assert_eq!(images(&body).len(), 1);
+    assert_eq!(body["state"]["retry_image_id"], "design-1");
+
+    setup.llm.set(|messages| {
+        assert!(is_analysis(messages), "the chat model must not be called");
+        design_by_the_state(messages)
+    });
+    let before = tools(&body).len();
+    assert_eq!(setup.retry(&id, "design-1").await.status(), StatusCode::OK);
+    let body = setup.settled(&id).await;
+    let succeeded = |tool: &str| (tool.to_owned(), "succeeded".to_owned());
+    assert_eq!(
+        tools(&body)[before..],
+        [
+            succeeded("analyze_references"),
+            succeeded("generate_design")
+        ]
+    );
+    let job = setup.job(&body, "design-2");
+    assert_eq!(job.reference_keys.len(), 1);
+    let lock = job.detail_lock.expect("a detail lock").to_string();
+    assert!(
+        lock.contains("long hair") && !lock.contains("horns"),
+        "{lock}"
+    );
+
+    // Once is enough, and with no reference left there is nothing to read.
+    let before = tools(&body).len();
+    assert_eq!(setup.retry(&id, "design-2").await.status(), StatusCode::OK);
+    let body = setup.settled(&id).await;
+    assert_eq!(tools(&body)[before..], [succeeded("generate_design")]);
+    let last = body["state"]["references"][0].clone();
+    setup.delete_reference(&id, &last).await;
+    let before = tools(&body).len();
+    assert_eq!(setup.retry(&id, "design-3").await.status(), StatusCode::OK);
+    let body = setup.settled(&id).await;
+    assert_eq!(
+        tools(&body)[before..],
+        [("generate_design".to_owned(), "failed".to_owned())]
+    );
+    assert_eq!(images(&body).len(), 3);
+}
+
+/// An image made without an analysis is retried the way it was made.
+#[tokio::test]
+async fn a_retry_adds_no_analysis_that_there_never_was() {
+    let setup = setup(|messages| {
+        if has(messages, "generate_design") {
+            say("设定图好了。")
+        } else {
+            call("", "generate_design", json!({"instructions": "soft eyes"}))
+        }
+    })
+    .await;
+    let id = setup.start().await;
+    setup.send(&id, "帮我做这个角色", 1, &[]).await;
+    setup.llm.set(no_llm);
+    assert_eq!(setup.retry(&id, "design-1").await.status(), StatusCode::OK);
+    let body = setup.settled(&id).await;
+    let generated = ("generate_design".to_owned(), "succeeded".to_owned());
+    assert_eq!(tools(&body), [generated.clone(), generated]);
+}
+
+#[tokio::test]
+async fn a_reference_cannot_be_deleted_while_the_assistant_works() {
+    let setup = setup(|_| {
+        std::thread::sleep(Duration::from_millis(400));
+        say("slow")
+    })
+    .await;
+    let id = setup.start().await;
+    let uri = format!("/api/agent/conversations/{id}/messages");
+    let image = png(64, 80, [1, 2, 3]);
+    let started = setup
+        .form(&uri, &[Part::file("files", "a.png", "image/png", image)])
+        .await;
+    let reference = json_body(started).await["state"]["references"][0].clone();
+    let refused = setup.delete_reference(&id, &reference).await;
+    assert_eq!(refused.status(), StatusCode::CONFLICT);
+    assert_eq!(json_body(refused).await["detail"], "conversation_running");
+    let body = setup.settled(&id).await;
+    assert_eq!(body["state"]["references"], json!([reference]));
+    let served = setup.get(reference["url"].as_str().unwrap()).await;
+    assert_eq!(served.status(), StatusCode::OK);
 }
 
 #[tokio::test]

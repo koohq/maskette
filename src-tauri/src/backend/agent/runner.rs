@@ -489,8 +489,24 @@ async fn run_direct(
     note: &str,
 ) {
     let (name, tag) = (action.tool_name(), action.transcript_tag());
-    let result = execute(state, entry, cancelled, name, Action::Direct(action)).await;
-    let outcome = if result.get("ok") == Some(&Value::Bool(true)) {
+    let ok = |result: &Value| result.get("ok") == Some(&Value::Bool(true));
+    // In the chat the model asks for the analysis that a deleted reference
+    // took with it; a retry runs without the model.
+    let analyse = matches!(*action, DirectAction::Retry { .. })
+        && tools::lost_its_analysis(&entry.lock(), name);
+    let mut result = json!({"ok": true});
+    if analyse {
+        let call = ToolCall {
+            id: String::new(),
+            name: "analyze_references".to_owned(),
+            arguments: JsonObject::new(),
+        };
+        result = execute(state, entry, cancelled, &call.name, Action::Tool(&call)).await;
+    }
+    if ok(&result) {
+        result = execute(state, entry, cancelled, name, Action::Direct(action)).await;
+    }
+    let outcome = if ok(&result) {
         "succeeded".to_owned()
     } else {
         format!(
