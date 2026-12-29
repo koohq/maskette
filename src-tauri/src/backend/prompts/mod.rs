@@ -141,6 +141,7 @@ pub const FIELDS: &[(&str, Builtin)] = &[
     ),
     ("front_ears_line", Builtin::Text(prompt::FRONT_EARS_LINE)),
     ("shell_ears_line", Builtin::Text(prompt::SHELL_EARS_LINE)),
+    ("human_ears_line", Builtin::Text(prompt::HUMAN_EARS_LINE)),
     (
         "physical_translation_line",
         Builtin::Text(prompt::PHYSICAL_TRANSLATION_LINE),

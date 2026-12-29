@@ -44,7 +44,7 @@ const LOCAL_REVISIONS_DIR: &str = "local-revisions";
 pub fn tool_specs() -> Vec<ToolSpec> {
     let instructions = json!({
         "type": "string",
-        "description": "Extra design requirements from the user, written as short descriptive phrases.",
+        "description": "Extra design requirements from the user, written as short descriptive phrases. Include what has to stay hidden or left out, not only what shows.",
     });
     let changes =
         json!({"type": "string", "description": "The requested changes, concrete and visual."});
@@ -56,7 +56,7 @@ pub fn tool_specs() -> Vec<ToolSpec> {
                 "type": "object",
                 "properties": {"focus_note": {
                     "type": "string",
-                    "description": "What the user said must be kept or emphasised, in their words. May be empty.",
+                    "description": "Everything the user said about how the head should look, copied in full in their own words, not summarized: every detail, which side it is on, and what must stay hidden or be left out (such as an ear covered by hair). The analysis and the image model see only this text, never the chat, so whatever is missing here is lost. May be empty.",
                 }},
                 "required": [],
             }),

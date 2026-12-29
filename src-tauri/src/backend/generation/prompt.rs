@@ -222,6 +222,22 @@ above the head; ears drawn small or partly in the hair stay that small. Never en
 make them more prominent. In the front view both ears are present and symmetric; if the reference only shows one \
 side, mirror it to complete the other side. Never remove, merge or crop the ears, even when a finished-product style \
 reference shows a shell without ears.";
+/// Follows the two lines above, which are about animal ears, pointed ears and
+/// horns. Without it the models also gave a human ear to the side where the
+/// hair covers it: they mirrored the one ear that shows, or let both peek out
+/// although the design shows none (2026-12-30). A head drawn at an angle
+/// hides its far ear without any hair over it, so the hair decides there.
+pub const HUMAN_EARS_LINE: &str = "Ordinary human ears are not characteristic ears, and none of the mirroring above applies to them: show only the \
+ones the design shows, each at its drawn size, and at most one on each side of the face. An ear that hair covers \
+stays fully covered, with hair and no skin where it would be, even when the ear on the other side shows; never add or \
+mirror a human ear for symmetry. Where a turned head hides the far side of the face, go by how the hair is drawn: an \
+ear shows there only if that hair is tucked behind it or tied back clear of it. When the confirmed details or the \
+user notes say which ears show or stay hidden, follow them.";
+/// [`HUMAN_EARS_LINE`] for image models with a short prompt limit. That
+/// prompt is full to the last characters, and what does not fit pushes out
+/// the user's notes.
+const HUMAN_EARS_LINE_COMPACT: &str =
+    "Human ears: as drawn; one under hair stays covered, never added or mirrored.";
 
 /// What the drawn design becomes on the physical product. Without it the
 /// model kept the illustration's rendering and produced a shaded drawing
@@ -274,11 +290,12 @@ pub const FOUR_VIEW_CLEAN_LINE: &str = "Draw no text, labels, arrows, grid lines
 /// GPL-3.0-or-later), without its room for a display stand: the head shell
 /// here floats.
 pub const COMPOSITION_LINE: &str = "Composition: a vertical catalogue photograph of the whole head, not a face close-up. Step back until the whole \
-head shell, the full wig silhouette, both ears and every designed accessory fit inside the frame, centred, with \
+head shell, the full wig silhouette, any animal ears, pointed ears or horns and every designed accessory fit inside \
+the frame, centred, with \
 visible empty space above and on both sides; only long hair hanging below the chin may run to the bottom edge. Head \
 and wig only, no body.";
 /// [`COMPOSITION_LINE`] for image models with a short prompt limit.
-const COMPOSITION_LINE_COMPACT: &str = "Composition: the whole head, not a close-up: the full wig, both ears and every \
+const COMPOSITION_LINE_COMPACT: &str = "Composition: the whole head, not a close-up: the full wig, ears and every \
 accessory inside the frame with space above and at the sides; head and wig only, no body.";
 
 /// The shared lines of the stage prompts, each one overridable by its key
@@ -293,6 +310,7 @@ pub struct Texts<'a> {
     no_imposed_hairstyle: &'a str,
     front_ears: &'a str,
     shell_ears: &'a str,
+    human_ears: &'a str,
     physical_translation: &'a str,
     anime_face: &'a str,
     head_shell_look: Cow<'a, str>,
@@ -328,6 +346,7 @@ impl<'a> Texts<'a> {
             no_imposed_hairstyle: text("no_imposed_hairstyle_line", NO_IMPOSED_HAIRSTYLE_LINE),
             front_ears: text("front_ears_line", FRONT_EARS_LINE),
             shell_ears: text("shell_ears_line", SHELL_EARS_LINE),
+            human_ears: text("human_ears_line", HUMAN_EARS_LINE),
             physical_translation: text("physical_translation_line", PHYSICAL_TRANSLATION_LINE),
             anime_face: text("anime_face_line", ANIME_FACE_LINE),
             head_shell_look: look("head_shell_look", HEAD_SHELL_LOOK),
@@ -358,6 +377,12 @@ impl<'a> Texts<'a> {
             self.head_pose_compact.to_owned()
         } else if line == COMPOSITION_LINE {
             COMPOSITION_LINE_COMPACT.to_owned()
+        } else if line == SHELL_EARS_LINE {
+            // The same rule without the clause about a finished-product style
+            // photo, which is never attached.
+            FRONT_EARS_LINE.to_owned()
+        } else if line == HUMAN_EARS_LINE {
+            HUMAN_EARS_LINE_COMPACT.to_owned()
         } else {
             line
         }
@@ -389,6 +414,7 @@ physical product, not as an image to redraw: keep its proportions, eyes, express
             t.head_pose,
             t.eye_symmetry,
             t.shell_ears,
+            t.human_ears,
             t.front_none_style,
             "",
             &*t.head_shell_look,
@@ -509,11 +535,12 @@ fn character_front_view_prompt(t: &Texts) -> Vec<String> {
     lines.extend(
         [
             "",
-            "Composition: front-facing, centred, the whole head including the full hair silhouette and ears visible; head and \
-hair only (at most a short neck stub), no shoulders or body.",
+            "Composition: front-facing, centred, the whole head including the full hair silhouette and any animal ears, \
+pointed ears or horns visible; head and hair only (at most a short neck stub), no shoulders or body.",
             t.head_pose,
             t.eye_symmetry,
             t.front_ears,
+            t.human_ears,
             "",
             t.watermark,
             "Output only one front-view design image.",
@@ -1433,6 +1460,7 @@ Image 6 contains supplemental references"
         assert!(short.contains(HEAD_SHELL_LOOK_COMPACT));
         assert!(short.contains(HEAD_SHELL_PRESENTATION_COMPACT));
         assert!(short.contains(COMPOSITION_LINE_COMPACT));
+        assert!(short.contains(HUMAN_EARS_LINE_COMPACT));
         // Neck, body and clothing stay out even in the compact version.
         assert!(short.contains("no shoulders, body or clothing"));
         assert!(short.contains("A hood is clothing too: leave it out"));
@@ -1476,6 +1504,47 @@ the drawing or rendering technique of Image 2."
         let alone = build_local_revision_prompt("repaint the eyes", false, "head_shell");
         assert!(!alone.contains("medium and finish"));
         assert!(alone.contains(LOCAL_EYE_MATCH_LINE));
+    }
+
+    /// The lines for animal ears, pointed ears and horns ask for a mirrored
+    /// pair. A human ear under the hair must not become one.
+    #[test]
+    fn only_characteristic_ears_are_asked_for_as_a_pair() {
+        for (mode, characteristic) in [
+            (Mode::CharacterFront, FRONT_EARS_LINE),
+            (Mode::FrontDesign, SHELL_EARS_LINE),
+            (Mode::FrontRevision, SHELL_EARS_LINE),
+        ] {
+            let prompt = |max_chars| {
+                build_image_prompt(
+                    &request(mode),
+                    &[Role::Character],
+                    max_chars,
+                    &Overrides::default(),
+                )
+            };
+            let full = prompt(None);
+            // Right after the rule it limits.
+            assert!(
+                full.contains(&format!("{characteristic}\n{HUMAN_EARS_LINE}")),
+                "{mode:?}"
+            );
+            // The framing names the ears that need room, not a pair of ears
+            // for every character.
+            assert!(
+                full.contains("any animal ears, pointed ears or horns"),
+                "{mode:?}"
+            );
+            for text in [&full, &prompt(Some(8000))] {
+                assert!(!text.contains("silhouette, both ears"), "{mode:?}");
+                assert!(!text.contains("wig, both ears"), "{mode:?}");
+                assert!(!text.contains("silhouette and ears"), "{mode:?}");
+                assert!(
+                    text.contains(HUMAN_EARS_LINE) || text.contains(HUMAN_EARS_LINE_COMPACT),
+                    "{mode:?}"
+                );
+            }
+        }
     }
 
     #[test]
