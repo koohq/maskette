@@ -25,10 +25,11 @@
 //! only look at what the chat model does (the design notes of the blank
 //! fixture images would say nothing). Each model writes `<model>/transcript.md` (the
 //! replies, the tool calls with their arguments and the tool results, turn
-//! by turn) and a line in `results.jsonl`: seconds per turn, the tools
-//! called, and what OpenRouter billed for the chat and the analysis
-//! together (the change in the key's spending, so nothing else may use the
-//! key meanwhile).
+//! by turn), `<model>/analysis.json` (the stored analysis with the chat
+//! model's focus note, usable as `MASKETTE_COMPARE_ANALYSIS`) and a line in
+//! `results.jsonl`: seconds per turn, the tools called, and what OpenRouter
+//! billed for the chat and the analysis together (the change in the key's
+//! spending, so nothing else may use the key meanwhile).
 //!
 //! `trial_design_notes` sends real pictures of one mask to the analysis
 //! model and keeps the design notes it writes:
@@ -353,6 +354,20 @@ async fn run_model(
     }
     let cost = spending.spent().await;
     std::fs::write(&transcript_path, transcript).expect("transcript written");
+    let stored = backend
+        .state
+        .agent
+        .store
+        .get(&chat.id)
+        .expect("the conversation")
+        .lock()
+        .state
+        .analysis
+        .clone();
+    if let Some(stored) = stored {
+        let text = serde_json::to_string_pretty(&stored).expect("analysis as JSON");
+        std::fs::write(folder.join("analysis.json"), text).expect("analysis written");
+    }
     let line = json!({
         "model": model,
         "effort": effort,
