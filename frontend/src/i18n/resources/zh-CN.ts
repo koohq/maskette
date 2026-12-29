@@ -44,7 +44,7 @@ const zhCN = {
     deleteReference: {
       open: "删除 {{name}}",
       title: "删除参考图",
-      message: "确定从这个项目中删除“{{name}}”？删除后无法撤销。已生成的图片和电脑上的原文件会保留。",
+      message: "确定要从这个项目中删除“{{name}}”吗？删除后无法撤销。已生成的图片和电脑上的原文件会保留。",
       frontFirst: "项目需要保留一张正面图。要删除“{{name}}”，请先把另一张图设为“正面”。",
     },
     missingViews: {
@@ -328,7 +328,7 @@ const zhCN = {
       dev_backend_no_answer: "Maskette 应用没有响应。请确认它仍在运行。",
       backend_unreachable: "通信失败。请重新启动应用后再试。",
       reference_not_saved: "无法保存参考图。请检查磁盘空间和写入权限。",
-      reference_not_deleted: "无法删除参考图。如果 Maskette 保存的图片正在其他应用中打开，请关闭后再试。",
+      reference_not_deleted: "无法删除参考图。如果 Maskette 保存的图片已在其他应用中打开，请关闭后再试。",
       update_check_failed: "无法检查新版本。请确认网络连接。",
       update_in_progress: "更新已在进行中，请等待完成。",
       load: "加载对话失败：{{message}}",

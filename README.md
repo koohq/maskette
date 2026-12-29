@@ -117,14 +117,14 @@ to use, and enter its API key.
 
 ## Deleting a reference image
 
-You can delete a reference you added by mistake or want to replace. In
-“Images” on the left, press the trash button at the top right of the image.
-This cannot be undone. Images already generated and the original file on your
-PC are kept.
+You can delete references one at a time if you added them by mistake or want
+to replace them. In “Images” on the left, press the trash button at the top
+right of the image. This cannot be undone. Images already generated and the
+original file on your PC are kept.
 
 - To delete the image tagged “Front”, set another image to “Front” first. If
-  it is the only reference, you can delete it as it is.
-- If the image was already analyzed, the results of that analysis are no
+  it is the only reference, you can delete it directly.
+- If the image was already analyzed, the previous analysis results are no
   longer used. The assistant analyzes the remaining references again before it
   generates the next image (the analysis may incur a charge).
 
