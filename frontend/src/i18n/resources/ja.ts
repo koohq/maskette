@@ -371,6 +371,8 @@ const ja: TranslationResource = {
         "Codex Bridge は廃止されました。設定の「画像生成」で「Codex CLI」か、API キー方式のサービスを選んでください。",
       api_unreachable:
         "{{service}} に接続できませんでした。ネットワーク接続と、設定の API URL を確認して、もう一度試してください。",
+      api_connection_lost:
+        "{{service}} との接続が途中で切れました。一時的なことが多いので、もう一度試してください。何度も切れるときは、時間を置いて試すか、ネットワーク接続を確認してください。",
       api_bad_request:
         "{{service}} がリクエストを受け付けませんでした（HTTP 400）。設定のモデル名が正しいか確認してください。",
       api_unauthorized:

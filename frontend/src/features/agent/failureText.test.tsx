@@ -214,6 +214,18 @@ describe("API and other failures", () => {
     );
   });
 
+  it("say that a connection was lost, without blaming the settings", async () => {
+    const params = { service: "OpenRouter", detail: "error sending request (os error 10054)" };
+    await i18n.changeLanguage("ja");
+    expect(failureText(i18n.t, "api_connection_lost", params, "x")).toBe(
+      "OpenRouter との接続が途中で切れました。一時的なことが多いので、もう一度試してください。何度も切れるときは、時間を置いて試すか、ネットワーク接続を確認してください。詳細：error sending request (os error 10054)",
+    );
+    await i18n.changeLanguage("en");
+    expect(failureText(i18n.t, "api_connection_lost", params, "x")).toBe(
+      "The connection to OpenRouter was lost partway through. This is usually temporary, so try again. If it keeps happening, wait a while or check your network. Details: error sending request (os error 10054)",
+    );
+  });
+
   it("say when the API failed partway through its answer", async () => {
     const params = { service: "OpenRouter", detail: "Provider returned error" };
     await i18n.changeLanguage("ja");

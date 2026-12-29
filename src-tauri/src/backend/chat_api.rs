@@ -9,7 +9,10 @@
 //! Busy or rate-limited answers (429 and 5xx gateway errors) are retried a few
 //! times. The wait follows the server's `Retry-After` header or Google's
 //! RetryInfo `retryDelay`; a suggested wait longer than [`MAX_RETRY_DELAY`]
-//! (e.g. a daily quota) is not waited out.
+//! (e.g. a daily quota) is not waited out. A connection that breaks is not
+//! retried: the server may already be working on the request, and some
+//! providers bill the whole answer even when nobody is left to read it
+//! (OpenRouter's documentation says so of Google's models).
 //!
 //! [`ChatApi::stream_chat_completion`] reads the answer as server-sent events
 //! instead: chunks arrive while the model still thinks, so the timeout applies
@@ -55,6 +58,9 @@ pub struct ChatError {
     pub timeout_secs: Option<u64>,
     /// The API sent an error inside a stream it had started (HTTP 200).
     pub in_stream: bool,
+    /// The connection was made but broke before the whole answer came (see
+    /// [`connection_lost`]).
+    pub connection_lost: bool,
     /// The API's (or the network's) own words, shortened.
     pub detail: String,
 }
@@ -69,20 +75,29 @@ impl ChatError {
             status: Some(status),
             timeout_secs: None,
             in_stream: false,
+            connection_lost: false,
             detail,
         }
     }
 
-    fn unreachable(what: &str, error: &reqwest::Error, timeout: Duration) -> Self {
+    /// No whole answer came: the API could not be reached, the connection
+    /// broke, or the wait ran out.
+    fn unanswered(what: &str, error: &reqwest::Error, timeout: Duration) -> Self {
         if error.is_timeout() {
             return timed_out(what, timeout);
         }
+        let connection_lost = connection_lost(error);
         let detail = error_chain(error);
         Self {
-            message: format!("{what}: {detail}"),
+            message: if connection_lost {
+                format!("connection lost ({what}): {detail}")
+            } else {
+                format!("{what}: {detail}")
+            },
             status: None,
             timeout_secs: None,
             in_stream: false,
+            connection_lost,
             detail,
         }
     }
@@ -96,6 +111,7 @@ impl ChatError {
             status: None,
             timeout_secs: None,
             in_stream: true,
+            connection_lost: false,
             detail,
         }
     }
@@ -108,6 +124,9 @@ impl ChatError {
         match self.timeout_secs {
             Some(seconds) => Failure::api_timeout(&service, seconds, message),
             None if self.in_stream => Failure::api_stream_failed(&service, message, &self.detail),
+            None if self.connection_lost => {
+                Failure::api_connection_lost(&service, message, &self.detail)
+            }
             None => Failure::api(&service, self.status, message, &self.detail),
         }
     }
@@ -290,6 +309,7 @@ impl ChatApi {
                     status: Some(reply.status),
                     timeout_secs: None,
                     in_stream: false,
+                    connection_lost: false,
                     detail,
                 })
             }
@@ -404,7 +424,7 @@ impl ChatApi {
             request = request.bearer_auth(api_key);
         }
         let failed =
-            |error: reqwest::Error| ChatError::unreachable("request failed", &error, timeout);
+            |error: reqwest::Error| ChatError::unanswered("request failed", &error, timeout);
         let response = tokio::time::timeout(timeout, request.send())
             .await
             .map_err(|_| timed_out("request failed", timeout))?
@@ -476,7 +496,7 @@ impl ChatApi {
             request = request.bearer_auth(api_key);
         }
         let failed =
-            |error: reqwest::Error| ChatError::unreachable("request failed", &error, timeout);
+            |error: reqwest::Error| ChatError::unanswered("request failed", &error, timeout);
         let response = request.send().await.map_err(failed)?;
         let status = response.status().as_u16();
         let retry_after = response
@@ -511,6 +531,7 @@ fn timed_out(what: &str, timeout: Duration) -> ChatError {
         status: None,
         timeout_secs: Some(timeout.as_secs()),
         in_stream: false,
+        connection_lost: false,
         detail: String::new(),
     }
 }
@@ -537,7 +558,7 @@ async fn consume_stream(
             Err(_) => return Err(timed_out("stream failed", timeout)),
             Ok(None) => break,
             Ok(Some(Err(error))) => {
-                return Err(ChatError::unreachable("stream failed", &error, timeout));
+                return Err(ChatError::unanswered("stream failed", &error, timeout));
             }
             Ok(Some(Ok(chunk))) => chunk,
         };
@@ -815,9 +836,17 @@ fn plain(value: &Value) -> String {
     }
 }
 
+/// Whether a failed request had reached the server: the connection was made,
+/// then broke before the whole answer came (reset, closed). Otherwise there
+/// never was one: a wrong API URL, no network, a refused port, a failed TLS
+/// handshake. Not for timeouts, which have their own failure.
+pub fn connection_lost(error: &reqwest::Error) -> bool {
+    !(error.is_timeout() || error.is_connect() || error.is_builder() || error.is_redirect())
+}
+
 /// reqwest's own message is terse ("error sending request"); the causes say
 /// what actually went wrong (refused, timed out, certificate, ...).
-fn error_chain(error: &dyn std::error::Error) -> String {
+pub fn error_chain(error: &dyn std::error::Error) -> String {
     let mut message = error.to_string();
     let mut source = error.source();
     while let Some(cause) = source {

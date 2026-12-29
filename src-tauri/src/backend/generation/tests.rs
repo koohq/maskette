@@ -7,11 +7,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use axum::Router;
+use axum::body::Body;
 use axum::extract::Request;
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use base64::Engine as _;
+use futures_util::{StreamExt, stream};
 use http_body_util::BodyExt;
 use image::{GenericImageView, Rgb, RgbImage};
 use serde_json::{Value, json};
@@ -28,6 +30,10 @@ enum Answer {
     Chat(String),
     /// Never answers.
     Hang,
+    /// Reads the request, then closes the connection without an answer.
+    Drop,
+    /// Starts a 200 answer with this text, then closes the connection.
+    Cut(String),
     /// An image URL on this server.
     DownloadUrl,
 }
@@ -71,6 +77,18 @@ async fn fake(models: Value, answers: Vec<Answer>) -> Fake {
             Answer::Hang => {
                 tokio::time::sleep(Duration::from_secs(3600)).await;
                 StatusCode::GATEWAY_TIMEOUT.into_response()
+            }
+            // Unwinding takes the connection with it; unlike `panic!`, this
+            // prints nothing.
+            Answer::Drop => std::panic::resume_unwind(Box::new("dropped")),
+            Answer::Cut(text) => {
+                let start = stream::once(async move { Ok(text) });
+                let broken = stream::once(async {
+                    // Later than the start, so that the start is sent.
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                    Err(std::io::Error::other("cut"))
+                });
+                Body::from_stream(start.chain(broken)).into_response()
             }
         }
     };
@@ -824,9 +842,38 @@ async fn an_image_answer_without_an_image_has_a_code() {
     assert_eq!(error.params["service"], "OpenRouter");
 }
 
+#[tokio::test]
+async fn an_image_request_whose_connection_breaks_is_sent_again() {
+    // Every try breaks: the first one and OpenRouter's two retries.
+    let broken = fake(models(), vec![Answer::Drop; 3]).await;
+    let (backend, key) = openrouter_backend(&broken);
+    let error = generate(&backend, &front_request(&key)).await.unwrap_err();
+    assert_eq!(error.code, Some("api_connection_lost"), "{error}");
+    assert_eq!(error.params["service"], "OpenRouter");
+    assert!(error.params.contains_key("detail"));
+    assert_eq!(broken.recorded.lock().unwrap().images.len(), 3);
+
+    // Once the image is on its way it has been paid for: not sent again.
+    let cut = fake(models(), vec![Answer::Cut(r#"{"data": ["#.to_owned())]).await;
+    let (backend, key) = openrouter_backend(&cut);
+    let error = generate(&backend, &front_request(&key)).await.unwrap_err();
+    assert_eq!(error.code, Some("api_connection_lost"), "{error}");
+    assert_eq!(error.params["service"], "OpenRouter");
+    assert_eq!(cut.recorded.lock().unwrap().images.len(), 1);
+}
+
 /// One streamed chat request to `base_url`, waiting `seconds` for it.
 async fn chat_failure(base_url: &str, seconds: u64) -> crate::backend::failure::Failure {
-    let chat = crate::backend::chat_api::ChatApi::with_retry_delays(Vec::new());
+    chat_failure_with_retries(base_url, seconds, 0).await
+}
+
+/// The same with up to `retries` more tries, which do not wait.
+async fn chat_failure_with_retries(
+    base_url: &str,
+    seconds: u64,
+    retries: usize,
+) -> crate::backend::failure::Failure {
+    let chat = crate::backend::chat_api::ChatApi::with_retry_delays(vec![Duration::ZERO; retries]);
     let payload = json!({"model": "m", "messages": []});
     let Value::Object(payload) = payload else {
         unreachable!()
@@ -888,4 +935,27 @@ async fn a_silent_chat_api_times_out_and_a_closed_port_is_unreachable() {
     assert_eq!(failure.code, Some("api_unreachable"), "{failure}");
     assert_eq!(failure.params["service"], "127.0.0.1");
     assert!(failure.params.contains_key("detail"));
+}
+
+#[tokio::test]
+async fn a_chat_connection_that_breaks_is_told_apart_and_not_sent_again() {
+    let start = r#"data: {"choices": [{"delta": {"content": "half"}}]}"#;
+    for (answer, when) in [
+        (Answer::Drop, "request failed"),
+        (Answer::Cut(format!("{start}\n\n")), "stream failed"),
+    ] {
+        let fake = fake(Value::Null, vec![answer]).await;
+        let failure = chat_failure_with_retries(&fake.base_url, 10, 3).await;
+        assert_eq!(failure.code, Some("api_connection_lost"), "{failure}");
+        assert!(
+            failure
+                .message
+                .starts_with(&format!("Agent LLM connection lost ({when}): ")),
+            "{failure}"
+        );
+        assert_eq!(failure.params["service"], "127.0.0.1");
+        assert!(failure.params.contains_key("detail"));
+        // The lost answer may be billed, so another one is the user's call.
+        assert_eq!(fake.recorded.lock().unwrap().chats.len(), 1);
+    }
 }

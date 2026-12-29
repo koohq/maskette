@@ -21,6 +21,7 @@ export const FAILURE_CODES = new Set([
   "codex_no_image",
   "codex_bridge_removed",
   "api_unreachable",
+  "api_connection_lost",
   "api_bad_request",
   "api_unauthorized",
   "api_payment_required",

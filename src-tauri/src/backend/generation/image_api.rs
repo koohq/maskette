@@ -836,6 +836,7 @@ pub async fn request_image(
         for (header, value) in &request.headers {
             builder = builder.header(*header, value);
         }
+        let mut connection_lost = false;
         // What went wrong, the HTTP status if one came, the API's own
         // words, and whether trying again may help.
         let (failure, status, detail, retryable) = match builder.send().await {
@@ -851,12 +852,11 @@ pub async fn request_image(
                     ),
                 ));
             }
-            Err(error) => (
-                format!("request failed: {error}"),
-                None,
-                error.to_string(),
-                true,
-            ),
+            Err(error) => {
+                connection_lost = chat_api::connection_lost(&error);
+                let detail = chat_api::error_chain(&error);
+                (format!("request failed: {detail}"), None, detail, true)
+            }
             Ok(response) => {
                 let status = response.status().as_u16();
                 let server_trace = api
@@ -871,6 +871,18 @@ pub async fn request_image(
                             format!(
                                 "{name} did not finish its answer within {seconds}s (trace_id={server_trace})"
                             ),
+                        ));
+                    }
+                    // The image was made, and billed; it is lost on the way.
+                    // Whether to pay for another one is up to the user.
+                    Err(error) if status == 200 => {
+                        let detail = chat_api::error_chain(&error);
+                        return Err(Failure::api_connection_lost(
+                            name,
+                            format!(
+                                "{name} connection lost before the whole image came (trace_id={server_trace}): {detail}"
+                            ),
+                            &detail,
                         ));
                     }
                     Err(error) => format!("unreadable answer: {error}"),
@@ -917,12 +929,12 @@ pub async fn request_image(
             }
         };
         if !retryable || attempt >= max_retries {
-            return Err(Failure::api(
-                name,
-                status,
-                format!("{name} image generation failed: {failure}"),
-                &detail,
-            ));
+            let message = format!("{name} image generation failed: {failure}");
+            return Err(if connection_lost {
+                Failure::api_connection_lost(name, message, &detail)
+            } else {
+                Failure::api(name, status, message, &detail)
+            });
         }
         let delay = retry_delays
             .get(attempt)

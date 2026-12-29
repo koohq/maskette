@@ -49,8 +49,8 @@ impl Failure {
     }
 
     /// A request to a hosted API (`service`, e.g. OpenRouter or the
-    /// endpoint's host) that got no answer (`status` `None`) or an error
-    /// status, sorted by what the user can do about it. `detail` is the
+    /// endpoint's host) that could not be reached (`status` `None`) or
+    /// answered with an error status, sorted by what the user can do about it. `detail` is the
     /// API's own message. 402 is OpenRouter's answer when the account's
     /// credits have run out, which stops the chat before anything else.
     /// 400 is OpenRouter's answer to a model name it does not know; 404 is
@@ -82,6 +82,15 @@ impl Failure {
     /// A hosted API that sent an error partway through a streamed answer.
     pub fn api_stream_failed(service: &str, message: impl Into<String>, detail: &str) -> Self {
         Self::coded("api_stream_failed", message)
+            .with("service", service)
+            .with_detail(detail)
+    }
+
+    /// A hosted API that was reached, but whose connection broke before the
+    /// whole answer came. Unlike `api_unreachable`, it says nothing against
+    /// the network or the API URL, so the user is told to try again.
+    pub fn api_connection_lost(service: &str, message: impl Into<String>, detail: &str) -> Self {
+        Self::coded("api_connection_lost", message)
             .with("service", service)
             .with_detail(detail)
     }
