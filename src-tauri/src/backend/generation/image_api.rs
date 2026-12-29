@@ -814,8 +814,24 @@ pub trait ImageApi: Send + Sync {
     fn extract_image(&self, body: &Value) -> Option<ApiImage>;
 }
 
-/// Sends the request, retrying what the API marks as retryable, and returns
-/// the image bytes and the reported usage.
+/// The connection broke after the API was reached. The image may be made, and
+/// billed, all the same, so the request is not sent again: whether to pay for
+/// another image is up to the user. The assistant reads the message.
+fn connection_lost(name: &str, trace_id: &str, error: &reqwest::Error) -> Failure {
+    let detail = chat_api::error_chain(error);
+    Failure::api_connection_lost(
+        name,
+        format!(
+            "{name} connection lost before the whole image came (trace_id={trace_id}): {detail}. \
+             The image may be billed all the same: ask the user before generating it again."
+        ),
+        &detail,
+    )
+}
+
+/// Sends the request, retrying what the API marks as retryable and an API
+/// that could not be reached, and returns the image bytes and the reported
+/// usage.
 pub async fn request_image(
     client: &reqwest::Client,
     api: &dyn ImageApi,
@@ -836,7 +852,6 @@ pub async fn request_image(
         for (header, value) in &request.headers {
             builder = builder.header(*header, value);
         }
-        let mut connection_lost = false;
         // What went wrong, the HTTP status if one came, the API's own
         // words, and whether trying again may help.
         let (failure, status, detail, retryable) = match builder.send().await {
@@ -852,8 +867,10 @@ pub async fn request_image(
                     ),
                 ));
             }
+            Err(error) if chat_api::connection_lost(&error) => {
+                return Err(connection_lost(name, trace_id, &error));
+            }
             Err(error) => {
-                connection_lost = chat_api::connection_lost(&error);
                 let detail = chat_api::error_chain(&error);
                 (format!("request failed: {detail}"), None, detail, true)
             }
@@ -873,17 +890,8 @@ pub async fn request_image(
                             ),
                         ));
                     }
-                    // The image was made, and billed; it is lost on the way.
-                    // Whether to pay for another one is up to the user.
                     Err(error) if status == 200 => {
-                        let detail = chat_api::error_chain(&error);
-                        return Err(Failure::api_connection_lost(
-                            name,
-                            format!(
-                                "{name} connection lost before the whole image came (trace_id={server_trace}): {detail}"
-                            ),
-                            &detail,
-                        ));
+                        return Err(connection_lost(name, &server_trace, &error));
                     }
                     Err(error) => format!("unreadable answer: {error}"),
                 };
@@ -929,12 +937,12 @@ pub async fn request_image(
             }
         };
         if !retryable || attempt >= max_retries {
-            let message = format!("{name} image generation failed: {failure}");
-            return Err(if connection_lost {
-                Failure::api_connection_lost(name, message, &detail)
-            } else {
-                Failure::api(name, status, message, &detail)
-            });
+            return Err(Failure::api(
+                name,
+                status,
+                format!("{name} image generation failed: {failure}"),
+                &detail,
+            ));
         }
         let delay = retry_delays
             .get(attempt)

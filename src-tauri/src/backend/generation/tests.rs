@@ -843,23 +843,19 @@ async fn an_image_answer_without_an_image_has_a_code() {
 }
 
 #[tokio::test]
-async fn an_image_request_whose_connection_breaks_is_sent_again() {
-    // Every try breaks: the first one and OpenRouter's two retries.
-    let broken = fake(models(), vec![Answer::Drop; 3]).await;
-    let (backend, key) = openrouter_backend(&broken);
-    let error = generate(&backend, &front_request(&key)).await.unwrap_err();
-    assert_eq!(error.code, Some("api_connection_lost"), "{error}");
-    assert_eq!(error.params["service"], "OpenRouter");
-    assert!(error.params.contains_key("detail"));
-    assert_eq!(broken.recorded.lock().unwrap().images.len(), 3);
-
-    // Once the image is on its way it has been paid for: not sent again.
-    let cut = fake(models(), vec![Answer::Cut(r#"{"data": ["#.to_owned())]).await;
-    let (backend, key) = openrouter_backend(&cut);
-    let error = generate(&backend, &front_request(&key)).await.unwrap_err();
-    assert_eq!(error.code, Some("api_connection_lost"), "{error}");
-    assert_eq!(error.params["service"], "OpenRouter");
-    assert_eq!(cut.recorded.lock().unwrap().images.len(), 1);
+async fn an_image_request_whose_connection_breaks_is_not_sent_again() {
+    // Before the answer, and once the image is on its way.
+    for answer in [Answer::Drop, Answer::Cut(r#"{"data": ["#.to_owned())] {
+        let fake = fake(models(), vec![answer]).await;
+        let (backend, key) = openrouter_backend(&fake);
+        let error = generate(&backend, &front_request(&key)).await.unwrap_err();
+        assert_eq!(error.code, Some("api_connection_lost"), "{error}");
+        assert_eq!(error.params["service"], "OpenRouter");
+        assert!(error.params.contains_key("detail"));
+        // The assistant must not pay for a second image on its own either.
+        assert!(error.message.contains("ask the user before"), "{error}");
+        assert_eq!(fake.recorded.lock().unwrap().images.len(), 1);
+    }
 }
 
 /// One streamed chat request to `base_url`, waiting `seconds` for it.
