@@ -1,6 +1,7 @@
 # Read, write or delete a generic credential in Windows Credential Manager, for the release scripts
-# (scripts/release/signing.ts). The secret crosses the pipe as base64 of its UTF-8 bytes, so the console's
-# code page never mangles it, and it never appears on a command line.
+# (scripts/release/signing.ts) and for the access key of other apps (LOCAL-API.md). The secret crosses the
+# pipe as base64 of its UTF-8 bytes, so the console's code page never mangles it, and it never appears on a
+# command line.
 #
 #   read    prints the secret, or exits with 2 when there is no such credential
 #   write   reads the secret from stdin and saves it for this user on this PC only (it does not roam)

@@ -14,12 +14,17 @@ This is off until you turn it on.
    other apps to control Maskette”.
 2. Copy the access key that appears. It is shown only this once; Maskette
    keeps nothing it could be read back from.
-3. Save it where the app can read it, outside any Git repository. In
-   PowerShell, with the key still on the clipboard:
+3. Save it where the app can read it, but not as plain text in a file. If the
+   app has no place of its own for secrets, use Windows Credential Manager.
+   From a copy of this repository, in PowerShell, with the key still on the
+   clipboard:
 
    ```powershell
-   Set-Content -Path "$HOME\.maskette-key" -Value (Get-Clipboard) -NoNewline
+   [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((Get-Clipboard))) |
+     powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release/credential.ps1 write -Target maskette-access-key
    ```
+
+   If the clipboard history (`Win + V`) is on, delete the key from it.
 
 Give the key only to apps you trust. An app that has it can read every
 project's images and latest messages, and can spend money by sending
@@ -58,9 +63,14 @@ Stop it in Maskette's window.
 
 ## Example
 
+In Git Bash, from a copy of this repository. The script prints the key as
+base64; keep it in a variable and out of logs.
+
 ```bash
 api=http://127.0.0.1:26275/v1
-auth="Authorization: Bearer $(cat ~/.maskette-key)"
+key=$(powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release/credential.ps1 \
+  read -Target maskette-access-key | base64 -d)
+auth="Authorization: Bearer $key"
 
 # Is Maskette running, and is the key right?
 curl -s -H "$auth" $api/status
