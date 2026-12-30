@@ -10,8 +10,9 @@ or Chinese.
 
 Please include the Maskette version (Settings → App updates), what you did
 and what happened. Do not include API keys, Maskette's access key or other
-secrets. If an API key may have leaked, revoke it at its service first. If
-the access key may have leaked, create a new one in the settings.
+secrets. If an API key may have leaked, first revoke it with the service that
+issued it. If the access key may have leaked, create a new one under “Control
+from other apps” in Settings.
 
 You will get a reply as soon as possible. After a fix is released, the
 report may be published as a security advisory.
@@ -24,8 +25,8 @@ For example:
   `127.0.0.1` and accepts only the app's own requests
 - With “Control from other apps” turned on (it is off by default): using it
   without the access key, from a website or from another PC, or using the key
-  to approve a version, change settings, delete something or read an API key.
-  [LOCAL-API.md](LOCAL-API.md) describes what the key is meant to allow
+  to approve a version, change settings, delete something or read an API key
+  ([LOCAL-API.md](LOCAL-API.md) describes what the key is meant to allow)
 - API keys leaving Windows Credential Manager: in a file, a log, an exported
   project or a request to a service other than the one the key is for
 - Maskette installing an update without a valid signature
@@ -49,4 +50,4 @@ Fixes go into the latest release only. Update from Settings → App updates.
 
 ## 中文
 
-安全问题请不要发在公开的 Issue 里，请通过 [Report a vulnerability](https://github.com/koohq/maskette/security/advisories/new)（本仓库的“Security”标签页）私下报告，可以用中文填写。请写明 Maskette 的版本（设置中的“应用更新”）、做了什么以及发生了什么。请不要附上 API Key、访问密钥等机密信息。如果 API Key 可能已经泄露，请先在对应的服务中停用该 Key。如果访问密钥可能已经泄露，请在设置的“外部应用控制”中重新生成。修复只会加入最新版本。
+安全问题请不要发在公开的 Issue 里，请通过 [Report a vulnerability](https://github.com/koohq/maskette/security/advisories/new)（本仓库的“Security”标签页）私下报告，可以用中文填写。请写明 Maskette 的版本（设置中的“应用更新”）、你的操作步骤以及发生的情况。请不要附上 API Key、访问密钥等机密信息。如果 API Key 可能已经泄露，请先在对应的服务中将其停用。如果访问密钥可能已经泄露，请在设置的“外部应用控制”中重新生成。修复只会加入最新版本。

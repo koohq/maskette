@@ -324,21 +324,22 @@ save images. This is off by default.
 
 1. In Settings, under “Control from other apps”, check “Allow other apps to
    control Maskette”.
-2. Copy the access key that appears into the app you want to allow. The key
-   is shown only at this point.
+2. Copy the access key that appears and enter it in the app you want to
+   allow. The key is shown only once.
 
 - An app that has the key can read the images and the latest messages of
   every project, and sending chat messages may cost money. Give the key only
   to apps you trust.
-- One message from another app makes one image at most.
+- Each message from another app generates at most one image.
 - Approving designs and front views, changing settings, and deleting projects
   or images are done in Maskette's own window. Other apps cannot read your
   API keys.
 - Only apps on the same PC can connect. Web pages and other PCs cannot.
-- When you do not need it, clear the check box. If the key may have leaked,
-  press “Create a new key”; the old key stops working.
+- When you do not need it, clear the checkbox. If the key may have leaked,
+  press “Create a new key”; the old key will stop working.
 
-[LOCAL-API.md](LOCAL-API.md) explains how to call Maskette.
+[LOCAL-API.md](LOCAL-API.md) explains how to control Maskette from another
+app.
 
 ## Where your data is kept
 

@@ -18,7 +18,7 @@ This is off until you turn it on.
    PowerShell, with the key still on the clipboard:
 
    ```powershell
-   Set-Content -NoNewline "$HOME\.maskette-key" (Get-Clipboard)
+   Set-Content -Path "$HOME\.maskette-key" -Value (Get-Clipboard) -NoNewline
    ```
 
 Give the key only to apps you trust. An app that has it can read every
@@ -26,7 +26,7 @@ project's images and latest messages, and can spend money by sending
 messages. The key works only on this PC, while Maskette is running and the
 setting is on. It stays the same after a restart.
 
-- To stop for a while, clear the check box. Maskette stops listening at once;
+- To stop for a while, clear the checkbox. Maskette stops listening at once;
   checking it again brings back the same key.
 - If the key may have leaked, press “Create a new key”. The old key stops
   working for good.
