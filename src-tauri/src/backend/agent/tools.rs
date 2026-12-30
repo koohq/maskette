@@ -625,7 +625,8 @@ async fn revise_design(arguments: &JsonObject, context: &ToolContext) -> ToolRes
 
 /// Refuses what only the user may do, in a project another app has used:
 /// whatever that app wrote there, now or earlier, it cannot approve. The
-/// approve buttons do not come through here.
+/// approve buttons do not come through here, but the model may call the
+/// approve tool after one all the same (see [`already_approved`]).
 fn only_by_button(conversation: &Conversation) -> Result<(), Failure> {
     if conversation.used_by_other_app() {
         return Err(Failure::coded(
@@ -636,10 +637,22 @@ fn only_by_button(conversation: &Conversation) -> Result<(), Failure> {
     Ok(())
 }
 
+/// Whether the model approves, in a project another app has used, what the
+/// user has already approved (`approved`), as it may do right after a click
+/// on the button. That changes nothing, and refusing it would stop the
+/// assistant short of the next image.
+fn already_approved(conversation: &Conversation, approved: Option<&str>, image_id: &str) -> bool {
+    conversation.used_by_other_app() && approved == Some(image_id)
+}
+
 fn approve_design_tool(arguments: &JsonObject, context: &ToolContext) -> ToolResult {
     let mut conversation = context.entry.lock();
-    only_by_button(&conversation)?;
     let image_id = arg_text(arguments, "image_id");
+    let approved = conversation.state.approved_design_id.as_deref();
+    if already_approved(&conversation, approved, &image_id) {
+        return Ok(json!({"ok": true, "approved_design_id": image_id}));
+    }
+    only_by_button(&conversation)?;
     let Some(image) = conversation
         .state
         .image(Some(&image_id))
@@ -754,8 +767,12 @@ async fn revise_front_view(arguments: &JsonObject, context: &ToolContext) -> Too
 
 fn approve_front_view(arguments: &JsonObject, context: &ToolContext) -> ToolResult {
     let mut conversation = context.entry.lock();
-    only_by_button(&conversation)?;
     let image_id = arg_text(arguments, "image_id");
+    let approved = conversation.state.approved_front_id.as_deref();
+    if already_approved(&conversation, approved, &image_id) {
+        return Ok(json!({"ok": true, "approved_image_id": image_id}));
+    }
+    only_by_button(&conversation)?;
     let Some(image) = conversation
         .state
         .image(Some(&image_id))

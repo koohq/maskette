@@ -780,6 +780,90 @@ async fn a_message_of_another_app_never_approves() {
     assert_eq!(project["versions"][0]["approved"], true);
 }
 
+/// After an approve button the assistant may call the approve tool as well,
+/// as its instructions say for approvals in words. That must not stop it.
+#[tokio::test]
+async fn the_users_approve_buttons_go_on_to_the_next_image() {
+    let setup = setup(auto_design).await;
+    let app = allowed(&setup).await;
+    let id = app.with_design().await;
+    let parts = [
+        Part::text("request_id", "fix"),
+        Part::text("base_version", "design-1"),
+        Part::file("file", "fixed.png", "image/png", png(96, 120, PINK)),
+    ];
+    let (status, _) = app
+        .form(&format!("/v1/projects/{id}/versions"), &parts)
+        .await;
+    assert_eq!(status, StatusCode::OK);
+
+    // Approves, goes on, and stops at a failure.
+    let approving = |approve: &'static str, version: &'static str, next: &'static str| {
+        setup.llm.set(move |messages| {
+            let last = messages.last().unwrap()["content"].as_str();
+            if last_is_user(messages) {
+                call("", approve, json!({"image_id": version}))
+            } else if last.is_some_and(|result| result.contains("\"ok\":false")) {
+                say("画面で確定してください。")
+            } else if last.is_some_and(|result| result.contains("approved")) {
+                call("", next, json!({}))
+            } else {
+                say("できました。")
+            }
+        });
+    };
+    for (button, version, approve, approved, next, made) in [
+        (
+            "approve_design",
+            "design-2",
+            "approve_design",
+            "design_approved",
+            "generate_front_view",
+            "front-1",
+        ),
+        (
+            "approve_front",
+            "front-1",
+            "approve_front_view",
+            "front_approved",
+            "generate_turnaround",
+            "turnaround-1",
+        ),
+    ] {
+        approving(approve, version, next);
+        let fields = [("action", button), ("image_id", version)];
+        let body = setup.send(&id, "", 0, &fields).await;
+        let steps: Vec<_> = events(&body, "tool")
+            .into_iter()
+            .map(|step| (text(&step["tool"]), text(&step["status"])))
+            .collect();
+        assert!(
+            steps.ends_with(&[(approve, "succeeded"), (next, "succeeded")]),
+            "{steps:?}"
+        );
+        let images = body["state"]["images"].as_array().unwrap();
+        assert_eq!(images.last().unwrap()["id"], made);
+        assert_eq!(images.last().unwrap()["parent_id"], version);
+        assert_eq!(events(&body, approved).len(), 1, "the button's own");
+    }
+
+    // The other app can have it go on from what the user approved, but not
+    // from anything else.
+    for (request, version, state) in [
+        ("go-on", "design-2", "finished"),
+        ("other", "design-1", "failed"),
+    ] {
+        approving("approve_design", version, "generate_front_view");
+        app.send(&id, request, "確定した設定画で正面図を作ってください。")
+            .await;
+        let done = app.result(&id, request).await;
+        assert_eq!(done["state"], state, "{done}");
+        let body = setup.conversation(&id).await;
+        assert_eq!(body["state"]["approved_design_id"], "design-2");
+        assert_eq!(events(&body, "design_approved").len(), 1);
+    }
+}
+
 /// The window's button that runs the last message again.
 async fn regenerate(setup: &Setup, id: &str) -> StatusCode {
     let uri = format!("/api/agent/conversations/{id}/regenerate");
