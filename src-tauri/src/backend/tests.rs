@@ -73,6 +73,8 @@ impl TestBackend {
             cli,
             model_lists: Default::default(),
             updates: Default::default(),
+            // Any free port, so tests can run at the same time.
+            external: super::external::Access::new(data_dir, 0),
             generation_log: Default::default(),
         })
     }
@@ -82,6 +84,14 @@ impl TestBackend {
         Arc::get_mut(&mut self.state)
             .expect("no other handle to a new backend's state")
             .updates = updates;
+        self
+    }
+
+    /// The same backend, with the server for other apps on `port`.
+    pub fn listen_for_other_apps_on(mut self, port: u16) -> Self {
+        Arc::get_mut(&mut self.state)
+            .expect("no other handle to a new backend's state")
+            .external = super::external::Access::new(self.dir.path(), port);
         self
     }
 

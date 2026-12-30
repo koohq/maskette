@@ -174,6 +174,7 @@ async fn update_settings(
 }
 
 async fn reset_settings(State(state): State<SharedState>) -> Result<Json<SettingsOut>, ApiError> {
+    state.external.reset().await?;
     blocking(&state, SettingsStore::reset).await
 }
 

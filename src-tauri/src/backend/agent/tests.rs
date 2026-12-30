@@ -24,24 +24,24 @@ use crate::backend::tests::{TestBackend, authed, json_body};
 
 // --- The stand-in model -------------------------------------------------------
 
-enum Reply {
+pub(in crate::backend) enum Reply {
     Turn(&'static str, Vec<(&'static str, Value)>),
     Status(u16, &'static str),
     /// A stream sent as it is (HTTP 200).
     Stream(&'static str),
 }
 
-fn say(text: &'static str) -> Reply {
+pub(in crate::backend) fn say(text: &'static str) -> Reply {
     Reply::Turn(text, Vec::new())
 }
 
-fn call(text: &'static str, name: &'static str, arguments: Value) -> Reply {
+pub(in crate::backend) fn call(text: &'static str, name: &'static str, arguments: Value) -> Reply {
     Reply::Turn(text, vec![(name, arguments)])
 }
 
 type Policy = Box<dyn Fn(&[Value]) -> Reply + Send + Sync>;
 
-struct FakeLlm {
+pub(in crate::backend) struct FakeLlm {
     base_url: String,
     policy: Arc<Mutex<Policy>>,
     calls: Arc<AtomicUsize>,
@@ -49,11 +49,14 @@ struct FakeLlm {
 }
 
 impl FakeLlm {
-    fn set(&self, policy: impl Fn(&[Value]) -> Reply + Send + Sync + 'static) {
+    pub(in crate::backend) fn set(
+        &self,
+        policy: impl Fn(&[Value]) -> Reply + Send + Sync + 'static,
+    ) {
         *self.policy.lock().unwrap() = Box::new(policy);
     }
 
-    fn calls(&self) -> usize {
+    pub(in crate::backend) fn calls(&self) -> usize {
         self.calls.load(Ordering::SeqCst)
     }
 }
@@ -144,11 +147,11 @@ fn tool_names(messages: &[Value]) -> Vec<String> {
     names
 }
 
-fn has(messages: &[Value], tool: &str) -> bool {
+pub(in crate::backend) fn has(messages: &[Value], tool: &str) -> bool {
     tool_names(messages).iter().any(|name| name == tool)
 }
 
-fn last_is_user(messages: &[Value]) -> bool {
+pub(in crate::backend) fn last_is_user(messages: &[Value]) -> bool {
     messages
         .last()
         .is_some_and(|message| message["role"] == "user")
@@ -156,12 +159,14 @@ fn last_is_user(messages: &[Value]) -> bool {
 
 // --- The backend --------------------------------------------------------------
 
-struct Setup {
-    backend: TestBackend,
-    llm: FakeLlm,
+pub(in crate::backend) struct Setup {
+    pub(in crate::backend) backend: TestBackend,
+    pub(in crate::backend) llm: FakeLlm,
 }
 
-async fn setup(policy: impl Fn(&[Value]) -> Reply + Send + Sync + 'static) -> Setup {
+pub(in crate::backend) async fn setup(
+    policy: impl Fn(&[Value]) -> Reply + Send + Sync + 'static,
+) -> Setup {
     let llm = fake_llm(policy).await;
     let backend = TestBackend::new(true);
     backend
@@ -181,7 +186,12 @@ impl Setup {
         self.backend.app().oneshot(request).await.unwrap()
     }
 
-    async fn json(&self, method: Method, uri: &str, body: Value) -> Response {
+    pub(in crate::backend) async fn json(
+        &self,
+        method: Method,
+        uri: &str,
+        body: Value,
+    ) -> Response {
         let request = authed(method, uri)
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(body.to_string()))
@@ -189,7 +199,7 @@ impl Setup {
         self.call(request).await
     }
 
-    async fn get(&self, uri: &str) -> Response {
+    pub(in crate::backend) async fn get(&self, uri: &str) -> Response {
         self.call(authed(Method::GET, uri).body(Body::empty()).unwrap())
             .await
     }
@@ -210,7 +220,7 @@ impl Setup {
         self.call(request).await
     }
 
-    async fn start(&self) -> String {
+    pub(in crate::backend) async fn start(&self) -> String {
         let response = self
             .json(
                 Method::POST,
@@ -222,12 +232,12 @@ impl Setup {
         json_body(response).await["id"].as_str().unwrap().to_owned()
     }
 
-    async fn conversation(&self, id: &str) -> Value {
+    pub(in crate::backend) async fn conversation(&self, id: &str) -> Value {
         json_body(self.get(&format!("/api/agent/conversations/{id}")).await).await
     }
 
     /// The conversation once its run has ended.
-    async fn settled(&self, id: &str) -> Value {
+    pub(in crate::backend) async fn settled(&self, id: &str) -> Value {
         for _ in 0..600 {
             let body = self.conversation(id).await;
             if body["running"] == false {
@@ -238,7 +248,13 @@ impl Setup {
         panic!("the run did not end");
     }
 
-    async fn send(&self, id: &str, text: &str, files: usize, fields: &[(&str, &str)]) -> Value {
+    pub(in crate::backend) async fn send(
+        &self,
+        id: &str,
+        text: &str,
+        files: usize,
+        fields: &[(&str, &str)],
+    ) -> Value {
         let mut parts: Vec<Part> = vec![Part::text("text", text)];
         parts.extend(fields.iter().map(|(name, value)| Part::text(name, value)));
         let image = png(64, 80, [255, 192, 203]);
@@ -284,7 +300,7 @@ impl Setup {
     }
 }
 
-fn events<'a>(body: &'a Value, kind: &str) -> Vec<&'a Value> {
+pub(in crate::backend) fn events<'a>(body: &'a Value, kind: &str) -> Vec<&'a Value> {
     body["events"]
         .as_array()
         .unwrap()
@@ -326,16 +342,16 @@ fn replies(body: &Value) -> Vec<String> {
 
 // --- Forms --------------------------------------------------------------------
 
-const BOUNDARY: &str = "maskette-agent-boundary";
+pub(in crate::backend) const BOUNDARY: &str = "maskette-agent-boundary";
 
-struct Part {
+pub(in crate::backend) struct Part {
     name: String,
     file: Option<(String, String)>,
     bytes: Vec<u8>,
 }
 
 impl Part {
-    fn text(name: &str, value: &str) -> Self {
+    pub(in crate::backend) fn text(name: &str, value: &str) -> Self {
         Self {
             name: name.to_owned(),
             file: None,
@@ -343,7 +359,12 @@ impl Part {
         }
     }
 
-    fn file(name: &str, file_name: &str, content_type: &str, bytes: Vec<u8>) -> Self {
+    pub(in crate::backend) fn file(
+        name: &str,
+        file_name: &str,
+        content_type: &str,
+        bytes: Vec<u8>,
+    ) -> Self {
         Self {
             name: name.to_owned(),
             file: Some((file_name.to_owned(), content_type.to_owned())),
@@ -352,7 +373,7 @@ impl Part {
     }
 }
 
-fn multipart(parts: &[Part]) -> Vec<u8> {
+pub(in crate::backend) fn multipart(parts: &[Part]) -> Vec<u8> {
     let mut body = Vec::new();
     for part in parts {
         body.extend_from_slice(format!("--{BOUNDARY}\r\n").as_bytes());
@@ -375,7 +396,7 @@ fn multipart(parts: &[Part]) -> Vec<u8> {
     body
 }
 
-fn png(width: u32, height: u32, rgb: [u8; 3]) -> Vec<u8> {
+pub(in crate::backend) fn png(width: u32, height: u32, rgb: [u8; 3]) -> Vec<u8> {
     let image = image::RgbImage::from_pixel(width, height, image::Rgb(rgb));
     let mut bytes = std::io::Cursor::new(Vec::new());
     image.write_to(&mut bytes, image::ImageFormat::Png).unwrap();
@@ -425,7 +446,7 @@ fn auto_front(messages: &[Value]) -> Reply {
 }
 
 /// analyse -> character design -> ask the user.
-fn auto_design(messages: &[Value]) -> Reply {
+pub(in crate::backend) fn auto_design(messages: &[Value]) -> Reply {
     if !has(messages, "analyze_references") {
         call("我先分析一下参考图。", "analyze_references", json!({}))
     } else if !has(messages, "generate_design") {
@@ -435,7 +456,7 @@ fn auto_design(messages: &[Value]) -> Reply {
     }
 }
 
-fn no_llm(_: &[Value]) -> Reply {
+pub(in crate::backend) fn no_llm(_: &[Value]) -> Reply {
     panic!("this action must not call the model")
 }
 

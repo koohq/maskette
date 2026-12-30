@@ -25,6 +25,9 @@ use crate::backend::prompts::Overrides;
 /// The old `.env`-only limits.
 pub const MAX_STEPS_PER_TURN: usize = 12;
 pub const MAX_GENERATIONS_PER_TURN: usize = 3;
+/// The limit while the turn answers another app's message: nobody may be
+/// looking, so one message costs at most one image.
+pub const MAX_GENERATIONS_FOR_OTHER_APPS: usize = 1;
 /// How many times a step that came back empty (no reply, no tool call) is
 /// asked again before the run stops with the `empty_reply` notice.
 pub const EMPTY_STEP_RETRIES: usize = 1;
@@ -280,30 +283,45 @@ impl AgentRunner {
     }
 
     /// Starts a chat run for the conversation's latest message.
-    pub fn start(&self, state: &SharedState, entry: Arc<Entry>) {
-        self.spawn(state, entry, Body::Chat);
+    ///
+    /// `conversation` is the entry's, still locked since the caller found
+    /// it idle, so two requests at the same time never both start a run.
+    pub fn start(&self, state: &SharedState, entry: &Arc<Entry>, conversation: &Conversation) {
+        self.spawn(state, entry, conversation, Body::Chat);
     }
 
     /// Runs an editor action with the same timeline and locking as a chat
     /// run. `note` goes into the transcript, so the model knows about the
-    /// action in later turns.
+    /// action in later turns. `conversation` is as in [`Self::start`].
     pub fn start_direct(
         &self,
         state: &SharedState,
-        entry: Arc<Entry>,
+        entry: &Arc<Entry>,
+        conversation: &Conversation,
         action: DirectAction,
         note: String,
     ) {
         let action = Box::new(action);
-        self.spawn(state, entry, Body::Direct { action, note });
+        self.spawn(state, entry, conversation, Body::Direct { action, note });
     }
 
-    fn spawn(&self, state: &SharedState, entry: Arc<Entry>, body: Body) {
-        let id = entry.lock().id.clone();
+    fn spawn(
+        &self,
+        state: &SharedState,
+        entry: &Arc<Entry>,
+        conversation: &Conversation,
+        body: Body,
+    ) {
+        let id = conversation.id.clone();
         let cancelled = Arc::new(AtomicBool::new(false));
         // Hold the map while spawning, so `is_running` never misses the run.
         let mut runs = self.runs();
-        let handle = tokio::spawn(run_safely(state.clone(), entry, body, cancelled.clone()));
+        let handle = tokio::spawn(run_safely(
+            state.clone(),
+            entry.clone(),
+            body,
+            cancelled.clone(),
+        ));
         runs.insert(id, Run { handle, cancelled });
     }
 }
@@ -360,6 +378,11 @@ async fn run_chat(
     cancelled: &Arc<AtomicBool>,
 ) -> Result<(), Failure> {
     let specs = tools::tool_specs();
+    let max_generations = if entry.lock().asked_by_other_app() {
+        MAX_GENERATIONS_FOR_OTHER_APPS
+    } else {
+        MAX_GENERATIONS_PER_TURN
+    };
     let mut generations = 0;
     let mut empty_steps = 0;
     for _ in 0..MAX_STEPS_PER_TURN {
@@ -443,7 +466,7 @@ async fn run_chat(
                 continue;
             }
             if GENERATION_TOOLS.contains(&call.name.as_str()) {
-                if generations >= MAX_GENERATIONS_PER_TURN {
+                if generations >= max_generations {
                     append_tool_result(
                         entry,
                         call,

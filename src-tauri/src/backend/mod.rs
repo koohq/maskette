@@ -11,6 +11,7 @@ pub mod cli;
 #[cfg(debug_assertions)]
 pub mod dev_handoff;
 mod error;
+pub mod external;
 pub mod failure;
 pub mod generation;
 mod health;
@@ -80,6 +81,8 @@ pub struct AppState {
     pub model_lists: settings::models::ModelLists,
     /// Updates to the app itself.
     pub updates: update::Updates,
+    /// The access other apps on this PC have, if any.
+    pub external: external::Access,
     /// Every generation request, by job id, for the tests to inspect.
     #[cfg(test)]
     pub generation_log: std::sync::Mutex<Vec<(String, generation::GenerationRequest)>>,
@@ -113,14 +116,16 @@ impl Backend {
             cli: cli::Cli::new(),
             model_lists: Default::default(),
             updates: update::Updates::new(config.updater, config.app_version),
+            external: external::Access::new(&config.data_dir, external::PORT),
             data_dir: config.data_dir,
             settings: Arc::new(settings),
             chat: ChatApi::new(),
             #[cfg(test)]
             generation_log: Default::default(),
         });
-        let app = router(state);
+        let app = router(state.clone());
 
+        tauri::async_runtime::spawn(external::resume(state));
         tauri::async_runtime::spawn(async move {
             let listener = match tokio::net::TcpListener::from_std(listener) {
                 Ok(listener) => listener,
@@ -184,6 +189,7 @@ pub fn router(state: SharedState) -> Router {
         .merge(audit::routes())
         .merge(prompts::routes())
         .merge(update::routes())
+        .merge(external::routes())
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
         .layer(middleware::from_fn_with_state(

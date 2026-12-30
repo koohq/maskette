@@ -102,6 +102,9 @@ pub struct DesignImage {
     /// The editor recipe of a manual version, so it can be edited again.
     #[serde(default)]
     pub recipe: Option<Value>,
+    /// The request of another app that imported this version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
 }
 
 pub const DESIGN_ROLES: [&str; 2] = ["design", "design_turnaround"];
@@ -202,6 +205,9 @@ pub struct Conversation {
     /// The timeline the UI shows; every event has a `seq` and a `type`.
     #[serde(default, deserialize_with = "null_as_default")]
     pub events: Vec<JsonObject>,
+    /// The request of another app that created this project.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
 }
 
 pub fn event_seq(event: &JsonObject) -> u64 {
@@ -215,6 +221,37 @@ pub fn event_type(event: &JsonObject) -> &str {
         .unwrap_or_default()
 }
 
+/// The `via` of an event that another app asked for (see
+/// [`crate::backend::external`]). The window's own events have none.
+pub const VIA_OTHER_APP: &str = "external";
+
+/// Who asked for a change to a project.
+#[derive(Clone, Copy)]
+pub enum Asker<'a> {
+    /// The app's own window.
+    Window,
+    /// Another app the user allowed, with the id it gave the request.
+    OtherApp { request_id: &'a str },
+}
+
+impl<'a> Asker<'a> {
+    pub fn request_id(self) -> Option<&'a str> {
+        match self {
+            Self::Window => None,
+            Self::OtherApp { request_id } => Some(request_id),
+        }
+    }
+
+    /// An event's fields, with the mark of the app that asked for it.
+    pub fn mark(self, mut data: Value) -> Value {
+        if let Self::OtherApp { request_id } = self {
+            data["via"] = Value::from(VIA_OTHER_APP);
+            data["request_id"] = Value::from(request_id);
+        }
+        data
+    }
+}
+
 impl Conversation {
     fn new(id: &str, locale: &str) -> Self {
         Self {
@@ -226,7 +263,18 @@ impl Conversation {
             state: AgentState::new(id),
             llm_messages: Vec::new(),
             events: Vec::new(),
+            request_id: None,
         }
+    }
+
+    /// Whether the last message came from another app. The assistant may do
+    /// less for it than for the user's own (see `tools::only_in_window`).
+    pub fn asked_by_other_app(&self) -> bool {
+        self.events
+            .iter()
+            .rev()
+            .find(|event| event_type(event) == "user_message")
+            .is_some_and(|event| event.get("via").and_then(Value::as_str) == Some(VIA_OTHER_APP))
     }
 
     pub fn last_seq(&self) -> u64 {
@@ -264,6 +312,12 @@ impl Entry {
 
     pub fn subscribe(&self) -> watch::Receiver<u64> {
         self.seq.subscribe()
+    }
+
+    /// Whether anyone listens to the live events: the window does while it
+    /// shows the project.
+    pub fn is_open(&self) -> bool {
+        self.seq.receiver_count() > 0
     }
 
     /// Writes the conversation through a temporary file. A failure is

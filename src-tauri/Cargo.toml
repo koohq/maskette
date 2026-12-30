@@ -38,6 +38,7 @@ base64 = "0.23.1"
 ab_glyph = "0.2.32"
 dejavu = "2.37.0"
 sys-locale = "0.3.2"
+sha2 = "0.11.3"
 
 # Updates come as the NSIS installer itself, so the archive support (`zip`)
 # is left out, and TLS is the same native one as reqwest above.

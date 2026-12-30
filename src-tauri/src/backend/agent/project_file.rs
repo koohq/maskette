@@ -268,6 +268,8 @@ pub fn import_project_file(
         serde_json::from_str(&text).map_err(|_| "invalid_project")?;
     conversation.id = new_id.clone();
     conversation.status = "idle".to_owned();
+    // The request made the project this one is a copy of.
+    conversation.request_id = None;
 
     let assets = conversation_references(data_dir, &new_id);
     let generated = generation::generated_root(data_dir).join(&new_id);

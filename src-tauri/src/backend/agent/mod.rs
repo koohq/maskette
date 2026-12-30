@@ -46,7 +46,8 @@ use serde_json::{Value, json};
 
 use self::runner::{AgentRunner, DirectAction};
 use self::store::{
-    Conversation, ConversationStore, Entry, REFERENCE_TAGS, ReferenceImage, event_seq, event_type,
+    Asker, Conversation, ConversationStore, DesignImage, Entry, REFERENCE_TAGS, ReferenceImage,
+    event_seq, event_type,
 };
 use self::tools::{LocalRevision, NewVersion};
 use super::SharedState;
@@ -56,12 +57,12 @@ use super::ids;
 use super::references;
 use super::safety::{sanitize_user_text, take_chars};
 
-const MAX_MESSAGE_CHARS: usize = 2000;
+pub const MAX_MESSAGE_CHARS: usize = 4000;
 const MAX_FILES_PER_MESSAGE: usize = 6;
-const MAX_REFERENCES_PER_CONVERSATION: usize = 8;
+pub const MAX_REFERENCES_PER_CONVERSATION: usize = 8;
 const MAX_VERSION_BYTES: usize = 20 * 1024 * 1024;
 const MAX_RECIPE_CHARS: usize = 200_000;
-const MAX_TITLE_CHARS: usize = 80;
+pub const MAX_TITLE_CHARS: usize = 80;
 const SSE_HEARTBEAT: Duration = Duration::from_secs(15);
 /// A message with six reference images, or one version upload.
 const MAX_FORM_BYTES: usize = 6 * references::MAX_UPLOAD_BYTES;
@@ -211,7 +212,7 @@ fn out(state: &SharedState, conversation: &Conversation) -> Json<Value> {
     }))
 }
 
-fn require(state: &SharedState, id: &str) -> Result<Arc<Entry>, ApiError> {
+pub fn require(state: &SharedState, id: &str) -> Result<Arc<Entry>, ApiError> {
     state
         .agent
         .store
@@ -223,7 +224,7 @@ fn conflict(detail: &str) -> ApiError {
     ApiError::new(StatusCode::CONFLICT, detail)
 }
 
-fn ensure_idle(state: &SharedState, id: &str) -> Result<(), ApiError> {
+pub fn ensure_idle(state: &SharedState, id: &str) -> Result<(), ApiError> {
     if state.agent.runner.is_running(id) {
         Err(conflict("conversation_running"))
     } else {
@@ -236,7 +237,7 @@ fn unprocessable(detail: impl Into<String>) -> ApiError {
 }
 
 /// Runs blocking work (image coding, zips, many files) off the async threads.
-async fn blocking<T: Send + 'static>(
+pub async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T, ApiError> {
     tokio::task::spawn_blocking(work)
@@ -246,22 +247,22 @@ async fn blocking<T: Send + 'static>(
 
 // --- Forms --------------------------------------------------------------------
 
-struct Upload {
-    file_name: String,
-    content_type: Option<String>,
-    bytes: Bytes,
+pub struct Upload {
+    pub file_name: String,
+    pub content_type: Option<String>,
+    pub bytes: Bytes,
 }
 
 /// A multipart form: text fields (a repeated one keeps its last value) and
 /// files by field name.
 #[derive(Default)]
-struct Form {
-    texts: HashMap<String, String>,
-    files: HashMap<String, Vec<Upload>>,
+pub struct Form {
+    pub texts: HashMap<String, String>,
+    pub files: HashMap<String, Vec<Upload>>,
 }
 
 impl Form {
-    async fn read(form: Result<Multipart, MultipartRejection>) -> Result<Self, ApiError> {
+    pub async fn read(form: Result<Multipart, MultipartRejection>) -> Result<Self, ApiError> {
         let mut form = form.map_err(|rejection| unprocessable(rejection.body_text()))?;
         let read_error = |error: axum::extract::multipart::MultipartError| {
             ApiError::new(error.status(), error.body_text())
@@ -290,7 +291,7 @@ impl Form {
         Ok(parsed)
     }
 
-    fn text(&self, name: &str) -> String {
+    pub fn text(&self, name: &str) -> String {
         self.texts.get(name).cloned().unwrap_or_default()
     }
 
@@ -306,7 +307,7 @@ impl Form {
     }
 
     /// One uploaded file; an empty file input (no name) counts as none.
-    fn file(&mut self, name: &str) -> Option<Upload> {
+    pub fn file(&mut self, name: &str) -> Option<Upload> {
         self.files(name)
             .into_iter()
             .next_back()
@@ -451,20 +452,28 @@ async fn create_conversation(
     if payload.locale.chars().count() > 16 {
         return Err(unprocessable("locale: at most 16 characters"));
     }
-    if payload.title.chars().count() > MAX_TITLE_CHARS {
+    let entry = create_project(&state, &payload.locale, &payload.title, Asker::Window)?;
+    Ok(out(&state, &entry.lock()))
+}
+
+/// A new, empty project.
+pub fn create_project(
+    state: &SharedState,
+    locale: &str,
+    title: &str,
+    asker: Asker<'_>,
+) -> Result<Arc<Entry>, ApiError> {
+    if title.chars().count() > MAX_TITLE_CHARS {
         return Err(unprocessable("title: at most 80 characters"));
     }
-    let entry = state
-        .agent
-        .store
-        .create(store::normalize_locale(&payload.locale));
-    let mut conversation = entry.lock();
-    let title = clean_title(&payload.title);
-    if !title.is_empty() {
-        conversation.title = title;
+    let entry = state.agent.store.create(store::normalize_locale(locale));
+    {
+        let mut conversation = entry.lock();
+        conversation.title = clean_title(title);
+        conversation.request_id = asker.request_id().map(str::to_owned);
         entry.save(&conversation);
     }
-    Ok(out(&state, &conversation))
+    Ok(entry)
 }
 
 #[derive(Deserialize)]
@@ -546,16 +555,46 @@ async fn post_message(
 ) -> Result<Json<Value>, ApiError> {
     let entry = require(&state, &id)?;
     let mut form = Form::read(form).await?;
-    ensure_idle(&state, &id)?;
-    let text = take_chars(
-        &sanitize_user_text(form.text("text").trim()),
-        MAX_MESSAGE_CHARS,
-    );
-    let action = form.text("action");
-    let image_id = form.text("image_id");
-    let files = form.files("files");
+    let message = Message {
+        text: take_chars(
+            &sanitize_user_text(form.text("text").trim()),
+            MAX_MESSAGE_CHARS,
+        ),
+        action: form.text("action"),
+        image_id: form.text("image_id"),
+        files: form.files("files"),
+    };
+    accept_message(&state, &entry, &mut entry.lock(), message, Asker::Window)?;
+    Ok(out(&state, &entry.lock()))
+}
 
-    let mut conversation = entry.lock();
+/// A chat message, with its text already cleaned.
+#[derive(Default)]
+pub struct Message {
+    pub text: String,
+    /// An approve button ([`APPROVE_ACTIONS`]) with the version it is on;
+    /// empty for a typed message.
+    pub action: String,
+    pub image_id: String,
+    pub files: Vec<Upload>,
+}
+
+/// Adds a message to an idle project and starts the assistant on it.
+/// `conversation` is the entry's.
+pub fn accept_message(
+    state: &SharedState,
+    entry: &Arc<Entry>,
+    conversation: &mut Conversation,
+    message: Message,
+    asker: Asker<'_>,
+) -> Result<(), ApiError> {
+    let Message {
+        text,
+        action,
+        image_id,
+        files,
+    } = message;
+    ensure_idle(state, &conversation.id)?;
     if files.len() > MAX_FILES_PER_MESSAGE {
         return Err(ApiError::bad_request("too_many_files"));
     }
@@ -584,7 +623,7 @@ async fn post_message(
     let mut attachments = Vec::new();
     for upload in &files {
         // One at a time, so only the first image ever becomes the front.
-        let attachment = save_reference(&state.data_dir, &conversation, upload)?;
+        let attachment = save_reference(&state.data_dir, conversation, upload)?;
         conversation.state.references.push(attachment.clone());
         attachments.push(attachment);
     }
@@ -601,14 +640,14 @@ async fn post_message(
     }
 
     let event = entry.emit(
-        &mut conversation,
+        conversation,
         "user_message",
-        json!({
+        asker.mark(json!({
             "text": text,
             "action": if action.is_empty() { Value::Null } else { Value::from(action.clone()) },
             "image_id": if image_id.is_empty() { Value::Null } else { Value::from(image_id.clone()) },
             "attachments": attachments_json(&attachments),
-        }),
+        })),
     );
     conversation.state.last_user_seq = event_seq(&event);
     // A button click is an explicit approval; apply it here instead of
@@ -618,22 +657,21 @@ async fn post_message(
             conversation.state.approved_front_id = Some(image_id.clone());
             conversation.state.current_front_id = Some(image_id.clone());
             entry.emit(
-                &mut conversation,
+                conversation,
                 "front_approved",
                 json!({"image_id": image_id}),
             );
         }
-        ("approve_design", Some(image)) => tools::approve_design(&entry, &mut conversation, image),
+        ("approve_design", Some(image)) => tools::approve_design(entry, conversation, image),
         _ => {}
     }
     let content = llm_user_content(&text, &attachments, &action, &image_id);
     conversation
         .llm_messages
         .push(json!({"role": "user", "content": content}));
-    entry.save(&conversation);
-    drop(conversation);
-    state.agent.runner.start(&state, entry.clone());
-    Ok(out(&state, &entry.lock()))
+    entry.save(conversation);
+    state.agent.runner.start(state, entry, conversation);
+    Ok(())
 }
 
 /// Deletes an assistant reply from the timeline and the model's context.
@@ -657,13 +695,11 @@ async fn regenerate(
     UrlPath(id): UrlPath<String>,
 ) -> Result<Json<Value>, ApiError> {
     let entry = require(&state, &id)?;
+    let mut conversation = entry.lock();
     ensure_idle(&state, &id)?;
-    {
-        let mut conversation = entry.lock();
-        history::prepare_regenerate(&entry, &mut conversation).map_err(conflict)?;
-    }
-    state.agent.runner.start(&state, entry.clone());
-    Ok(out(&state, &entry.lock()))
+    history::prepare_regenerate(&entry, &mut conversation).map_err(conflict)?;
+    state.agent.runner.start(&state, &entry, &conversation);
+    Ok(out(&state, &conversation))
 }
 
 /// Generates the newest generated version again with the same tool,
@@ -674,32 +710,30 @@ async fn retry_image(
     UrlPath((id, image_id)): UrlPath<(String, String)>,
 ) -> Result<Json<Value>, ApiError> {
     let entry = require(&state, &id)?;
+    let mut conversation = entry.lock();
     ensure_idle(&state, &id)?;
-    let (tool, arguments) = {
-        let mut conversation = entry.lock();
-        let Some((tool, arguments)) = tools::retry_call(&conversation)
-            .filter(|(image, ..)| image.id == image_id)
-            .map(|(_, tool, arguments)| (tool, arguments))
-        else {
-            return Err(conflict("retry_unavailable"));
-        };
-        entry.emit(
-            &mut conversation,
-            "user_message",
-            json!({"text": "", "action": tools::RETRY_ACTION, "image_id": image_id, "attachments": []}),
-        );
-        (tool, arguments)
+    let Some((tool, arguments)) = tools::retry_call(&conversation)
+        .filter(|(image, ..)| image.id == image_id)
+        .map(|(_, tool, arguments)| (tool, arguments))
+    else {
+        return Err(conflict("retry_unavailable"));
     };
+    entry.emit(
+        &mut conversation,
+        "user_message",
+        json!({"text": "", "action": tools::RETRY_ACTION, "image_id": image_id, "attachments": []}),
+    );
     let note = format!(
         "the user had the app generate {image_id} again ({tool} with the same instructions), as a new version"
     );
     state.agent.runner.start_direct(
         &state,
-        entry.clone(),
+        &entry,
+        &conversation,
         DirectAction::Retry { tool, arguments },
         note,
     );
-    Ok(out(&state, &entry.lock()))
+    Ok(out(&state, &conversation))
 }
 
 async fn cancel_run(
@@ -798,30 +832,67 @@ async fn upload_references(
         return Err(unprocessable("files: field required"));
     }
     let mut conversation = entry.lock();
+    add_references(
+        &state,
+        &entry,
+        &mut conversation,
+        &files,
+        None,
+        Asker::Window,
+    )?;
+    Ok(out(&state, &conversation))
+}
+
+/// Adds reference images to a project without a chat message. `kind` tags
+/// them; without it the first image ever is the front and the others are
+/// supplemental. `conversation` is the entry's.
+pub fn add_references(
+    state: &SharedState,
+    entry: &Entry,
+    conversation: &mut Conversation,
+    files: &[Upload],
+    kind: Option<&str>,
+    asker: Asker<'_>,
+) -> Result<Vec<ReferenceImage>, ApiError> {
     if files.len() > MAX_FILES_PER_MESSAGE {
         return Err(ApiError::bad_request("too_many_files"));
     }
-    if conversation.state.references.len() + files.len() > MAX_REFERENCES_PER_CONVERSATION {
+    let references = &conversation.state.references;
+    if references.len() + files.len() > MAX_REFERENCES_PER_CONVERSATION {
         return Err(ApiError::bad_request("too_many_references"));
     }
-    validate_uploads(&files)?;
+    if let Some(kind) = kind {
+        if !REFERENCE_TAGS.contains(&kind) {
+            return Err(ApiError::bad_request("invalid_reference_kind"));
+        }
+        if kind != "front" && !references.iter().any(|item| item.kind == "front") {
+            return Err(ApiError::bad_request("front_reference_required"));
+        }
+    }
+    validate_uploads(files)?;
     let mut attachments = Vec::new();
-    for upload in &files {
-        let attachment = save_reference(&state.data_dir, &conversation, upload)?;
-        conversation.state.references.push(attachment.clone());
+    for upload in files {
+        let mut attachment = save_reference(&state.data_dir, conversation, upload)?;
+        let references = &mut conversation.state.references;
+        references.push(attachment.clone());
+        if let Some(kind) = kind {
+            let index = references.len() - 1;
+            tag_reference(references, index, kind)?;
+            kind.clone_into(&mut attachment.kind);
+        }
         attachments.push(attachment);
     }
     entry.emit(
-        &mut conversation,
+        conversation,
         "references_added",
-        json!({"attachments": attachments_json(&attachments)}),
+        asker.mark(json!({"attachments": attachments_json(&attachments)})),
     );
     let content = llm_user_content("", &attachments, "", "") + " (added from the explorer)";
     conversation
         .llm_messages
         .push(json!({"role": "user", "content": content}));
-    entry.save(&conversation);
-    Ok(out(&state, &conversation))
+    entry.save(conversation);
+    Ok(attachments)
 }
 
 #[derive(Deserialize)]
@@ -839,33 +910,56 @@ async fn update_reference(
 ) -> Result<Json<Value>, ApiError> {
     let entry = require(&state, &id)?;
     let Json(payload) = payload?;
-    let kind = payload.kind.as_str();
+    let mut conversation = entry.lock();
+    if retag_reference(&state, &mut conversation, &reference_id, &payload.kind)? {
+        entry.save(&conversation);
+    }
+    Ok(out(&state, &conversation))
+}
+
+/// Tags a reference of an idle project `kind`; whether that changed
+/// anything. The caller saves `conversation`.
+pub fn retag_reference(
+    state: &SharedState,
+    conversation: &mut Conversation,
+    reference_id: &str,
+    kind: &str,
+) -> Result<bool, ApiError> {
     if !REFERENCE_TAGS.contains(&kind) {
         return Err(ApiError::bad_request("invalid_reference_kind"));
     }
-    ensure_idle(&state, &id)?;
-    let mut conversation = entry.lock();
+    ensure_idle(state, &conversation.id)?;
     let references = &mut conversation.state.references;
     let index = references
         .iter()
         .position(|reference| reference.id == reference_id)
         .ok_or_else(|| not_found("reference_not_found"))?;
-    if references[index].kind != kind {
-        if references[index].kind == "front" {
-            return Err(ApiError::bad_request("front_reference_required"));
-        }
-        if kind == "front" {
-            for reference in references
-                .iter_mut()
-                .filter(|reference| reference.kind == "front")
-            {
-                "supplemental".clone_into(&mut reference.kind);
-            }
-        }
-        kind.clone_into(&mut references[index].kind);
-        entry.save(&conversation);
+    tag_reference(references, index, kind)
+}
+
+/// Tags one reference; whether that changed anything. A new front takes the
+/// tag from the old one.
+fn tag_reference(
+    references: &mut [ReferenceImage],
+    index: usize,
+    kind: &str,
+) -> Result<bool, ApiError> {
+    if references[index].kind == kind {
+        return Ok(false);
     }
-    Ok(out(&state, &conversation))
+    if references[index].kind == "front" {
+        return Err(ApiError::bad_request("front_reference_required"));
+    }
+    if kind == "front" {
+        for reference in references
+            .iter_mut()
+            .filter(|reference| reference.kind == "front")
+        {
+            "supplemental".clone_into(&mut reference.kind);
+        }
+    }
+    kind.clone_into(&mut references[index].kind);
+    Ok(true)
 }
 
 /// Deletes a reference image from the project, its file included, so an
@@ -922,20 +1016,7 @@ async fn get_version_source(
     UrlPath((id, image_id)): UrlPath<(String, String)>,
 ) -> Result<Response, ApiError> {
     let entry = require(&state, &id)?;
-    let key = {
-        let conversation = entry.lock();
-        conversation
-            .state
-            .image(Some(&image_id))
-            .map(|image| image.reference_key.clone())
-            .ok_or_else(|| not_found("version_not_found"))?
-    };
-    let path = tools::reference_path(&state.data_dir, &key)
-        .ok_or_else(|| not_found("version_file_missing"))?;
-    let bytes = tokio::fs::read(&path)
-        .await
-        .map_err(|_| not_found("version_file_missing"))?;
-    let media_type = generation::media_type(&path).unwrap_or("application/octet-stream");
+    let (media_type, bytes) = version_source(&state, &entry, &image_id).await?;
     Ok((
         [
             (CONTENT_TYPE, HeaderValue::from_static(media_type)),
@@ -947,6 +1028,29 @@ async fn get_version_source(
         bytes,
     )
         .into_response())
+}
+
+/// A version's unwatermarked picture file, with its media type.
+pub async fn version_source(
+    state: &SharedState,
+    entry: &Entry,
+    image_id: &str,
+) -> Result<(&'static str, Vec<u8>), ApiError> {
+    let key = {
+        let conversation = entry.lock();
+        conversation
+            .state
+            .image(Some(image_id))
+            .map(|image| image.reference_key.clone())
+            .ok_or_else(|| not_found("version_not_found"))?
+    };
+    let path = tools::reference_path(&state.data_dir, &key)
+        .ok_or_else(|| not_found("version_file_missing"))?;
+    let bytes = tokio::fs::read(&path)
+        .await
+        .map_err(|_| not_found("version_file_missing"))?;
+    let media_type = generation::media_type(&path).unwrap_or("application/octet-stream");
+    Ok((media_type, bytes))
 }
 
 /// The version's public image re-encoded as a PNG download: what you see is
@@ -1084,21 +1188,60 @@ async fn save_manual_version(
             .find(|known| *known == text)
             .ok_or_else(|| ApiError::bad_request("unknown_version_source"))?,
     };
-    ensure_idle(&state, &id)?;
-    let (base, session) = {
+    let version = ScreenVersion {
+        base_image_id,
+        bytes: upload.bytes,
+        source,
+        recipe: parse_recipe(&form.text("recipe"))?,
+        note: form.text("note"),
+    };
+    add_version(&state, &entry, version, Asker::Window).await?;
+    Ok(out(&state, &entry.lock()))
+}
+
+/// A finished picture to store as a new version of `base_image_id`.
+pub struct ScreenVersion {
+    pub base_image_id: String,
+    pub bytes: Bytes,
+    /// One of [`SCREEN_VERSION_SOURCES`].
+    pub source: &'static str,
+    pub recipe: Option<Value>,
+    pub note: String,
+}
+
+/// Stores a picture as a new version of an idle project. The version a
+/// request of another app has already made is returned as it is.
+pub async fn add_version(
+    state: &SharedState,
+    entry: &Entry,
+    version: ScreenVersion,
+    asker: Asker<'_>,
+) -> Result<DesignImage, ApiError> {
+    let ScreenVersion {
+        base_image_id,
+        bytes,
+        source,
+        recipe,
+        note,
+    } = version;
+    let (id, base, session) = {
         let conversation = entry.lock();
+        ensure_idle(state, &conversation.id)?;
         let base = conversation
             .state
             .image(Some(&base_image_id))
             .cloned()
             .ok_or_else(|| ApiError::bad_request("unknown_image"))?;
-        (base, conversation.state.character_session_id.clone())
+        (
+            conversation.id.clone(),
+            base,
+            conversation.state.character_session_id.clone(),
+        )
     };
-    if upload.bytes.len() > MAX_VERSION_BYTES {
+    if bytes.len() > MAX_VERSION_BYTES {
         return Err(ApiError::bad_request("image_too_large"));
     }
-    let recipe = parse_recipe(&form.text("recipe"))?;
-    let note = take_chars(&sanitize_user_text(form.text("note").trim()), 500);
+    let note = take_chars(&sanitize_user_text(note.trim()), 500);
 
     let workspace = state.agent.store.workspace(&id).join("manual");
     let clean_path = workspace.join(format!("{}.png", ids::short_hex(32)));
@@ -1115,7 +1258,7 @@ async fn save_manual_version(
     let (width, height) = {
         let clean_path = clean_path.clone();
         blocking(move || -> Result<(u32, u32), ApiError> {
-            let decoded = image::load_from_memory(&upload.bytes)
+            let decoded = image::load_from_memory(&bytes)
                 .map_err(|_| ApiError::bad_request("image_invalid"))?;
             let mut clean = decoded.to_rgb8();
             if let Some(base) = labelled_from.and_then(|path| image::open(path).ok()) {
@@ -1143,9 +1286,14 @@ async fn save_manual_version(
     };
 
     let mut conversation = entry.lock();
+    // The same request again, sent while this one was at work.
+    if let Some(made) = version_of_request(&conversation, asker) {
+        return Ok(made.clone());
+    }
+    ensure_idle(state, &id)?;
     let version = tools::register_version(
         &state.data_dir,
-        &entry,
+        entry,
         &mut conversation,
         NewVersion {
             role: &base.role,
@@ -1158,6 +1306,7 @@ async fn save_manual_version(
             source,
             job_id: "",
             recipe,
+            request_id: asker.request_id(),
         },
     )
     .map_err(|error| ApiError::internal(format!("version_not_saved: {error}")))?;
@@ -1183,7 +1332,20 @@ async fn save_manual_version(
         .llm_messages
         .push(json!({"role": "user", "content": content}));
     entry.save(&conversation);
-    Ok(out(&state, &conversation))
+    Ok(version)
+}
+
+/// The version a request of another app has already made.
+pub fn version_of_request<'a>(
+    conversation: &'a Conversation,
+    asker: Asker<'_>,
+) -> Option<&'a DesignImage> {
+    let request_id = asker.request_id()?;
+    conversation
+        .state
+        .images
+        .iter()
+        .find(|image| image.request_id.as_deref() == Some(request_id))
 }
 
 /// Regenerates only the masked area of a version (the editor's local
@@ -1206,9 +1368,9 @@ async fn start_local_revision(
         .get("reference_ids")
         .cloned()
         .unwrap_or_else(|| "[]".to_owned());
-    ensure_idle(&state, &id)?;
 
     let mut conversation = entry.lock();
+    ensure_idle(&state, &id)?;
     let base = conversation
         .state
         .image(Some(&base_image_id))
@@ -1267,11 +1429,11 @@ async fn start_local_revision(
         "user_message",
         json!({"text": note, "action": "local_revision", "image_id": base.id, "attachments": []}),
     );
-    drop(conversation);
     let transcript_note = format!("local regeneration of a masked area of {}: {note}", base.id);
     state.agent.runner.start_direct(
         &state,
-        entry.clone(),
+        &entry,
+        &conversation,
         DirectAction::LocalRevision(LocalRevision {
             base,
             mask: mask.bytes.to_vec(),
@@ -1282,7 +1444,7 @@ async fn start_local_revision(
         }),
         transcript_note,
     );
-    Ok(out(&state, &entry.lock()))
+    Ok(out(&state, &conversation))
 }
 
 /// Regenerates a front view from the editor's annotated export.
@@ -1315,21 +1477,21 @@ async fn start_annotated_revision(
         &sanitize_user_text(form.text("instructions").trim()),
         MAX_MESSAGE_CHARS,
     );
-    {
-        let mut conversation = entry.lock();
-        entry.emit(
-            &mut conversation,
-            "user_message",
-            json!({"text": note, "action": "annotated_revision", "image_id": base.id, "attachments": []}),
-        );
-    }
+    let mut conversation = entry.lock();
+    ensure_idle(&state, &id)?;
+    entry.emit(
+        &mut conversation,
+        "user_message",
+        json!({"text": note, "action": "annotated_revision", "image_id": base.id, "attachments": []}),
+    );
     let transcript_note = format!(
         "regeneration of {} from the user's annotations: {note}",
         base.id
     );
     state.agent.runner.start_direct(
         &state,
-        entry.clone(),
+        &entry,
+        &conversation,
         DirectAction::AnnotatedRevision {
             base,
             image: bytes,
@@ -1337,10 +1499,10 @@ async fn start_annotated_revision(
         },
         transcript_note,
     );
-    Ok(out(&state, &entry.lock()))
+    Ok(out(&state, &conversation))
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 #[cfg(test)]
 mod trial;

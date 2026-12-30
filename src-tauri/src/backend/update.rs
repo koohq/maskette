@@ -94,6 +94,10 @@ impl Default for Updates {
 }
 
 impl Updates {
+    pub fn current_version(&self) -> &str {
+        &self.current_version
+    }
+
     pub fn new(updater: Option<Arc<dyn Updater>>, current_version: impl Into<String>) -> Self {
         Self {
             updater,
