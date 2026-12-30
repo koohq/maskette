@@ -1,4 +1,5 @@
 mod backend;
+mod single_instance;
 mod updater;
 
 use std::path::PathBuf;
@@ -8,15 +9,15 @@ use backend::settings::secrets::{self, KeyringSecrets};
 use backend::{Backend, BackendConfig};
 use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 
-/// Where Maskette keeps its data. Debug builds use `MASKETTE_DATA_DIR`
-/// instead when it is set, so a first launch can be tried on an empty folder
-/// without touching the real one.
-fn data_dir(app: &tauri::App) -> tauri::Result<PathBuf> {
-    #[cfg(debug_assertions)]
-    if let Some(dir) = std::env::var_os("MASKETTE_DATA_DIR").filter(|dir| !dir.is_empty()) {
-        return Ok(PathBuf::from(dir));
-    }
-    app.path().app_data_dir()
+/// The label of Maskette's one window.
+const MAIN_WINDOW: &str = "main";
+
+/// The folder debug builds keep their data in when it is set, so a first
+/// launch can be tried on an empty folder without touching the real one.
+fn custom_data_dir() -> Option<PathBuf> {
+    std::env::var_os("MASKETTE_DATA_DIR")
+        .filter(|dir| !dir.is_empty())
+        .map(PathBuf::from)
 }
 
 /// The language the sample project is added in on a first launch: the
@@ -36,7 +37,15 @@ fn sample_locale() -> &'static str {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mut context = tauri::generate_context!();
+    if cfg!(debug_assertions) {
+        single_instance::set_debug_build_apart(context.config_mut(), custom_data_dir().as_deref())
+            .expect("MASKETTE_DATA_DIR should be a folder path");
+    }
+
     let app = tauri::Builder::default()
+        // First, so a second copy ends before it opens the data folder.
+        .plugin(single_instance::plugin())
         .setup(|app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(
@@ -56,7 +65,7 @@ pub fn run() {
 
             // The user's data folder, in place of the old backend's `runtime/`.
             // A new one (the first launch) gets the sample project.
-            let data_dir = data_dir(app)?;
+            let data_dir = app.path().app_data_dir()?;
             backend::agent::sample::open_data_dir(&data_dir, sample_locale())?;
 
             let backend = Backend::start(BackendConfig {
@@ -74,7 +83,7 @@ pub fn run() {
             // Tauri's own drop handler is turned off: on Windows it takes file
             // drops away from WebView2, and the workspace reads dropped images
             // from the page's `drop` event.
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+            WebviewWindowBuilder::new(app, MAIN_WINDOW, WebviewUrl::default())
                 .title("Maskette")
                 .inner_size(1280.0, 720.0)
                 .min_inner_size(1024.0, 640.0)
@@ -86,7 +95,7 @@ pub fn run() {
             app.manage(backend);
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application");
 
     app.run(|_app, event| {

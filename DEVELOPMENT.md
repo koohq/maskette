@@ -26,6 +26,14 @@ project (`src-tauri/sample/`) is added. The sample comes in the system's
 language; debug builds take `MASKETTE_SAMPLE_LOCALE` (`en`, `ja` or `zh-CN`)
 instead when it is set.
 
+Starting Maskette again brings the open window to the front instead of
+opening a second one (`src-tauri/src/single_instance.rs`): each copy keeps the
+projects in memory and saves them whole, so two on one data folder would lose
+each other's changes. A debug build counts as an app of its own, and so does
+one on another `MASKETTE_DATA_DIR`, so they run beside the installed app and
+each other. Without `MASKETTE_DATA_DIR`, `pnpm dev` still shares the installed
+app's folder: do not change the same project in both at once.
+
 With “Control from other apps” on, debug builds listen on port 26276 rather
 than 26275, so they can run beside the installed app
 ([LOCAL-API.md](LOCAL-API.md)). API keys are in the same credential store for
