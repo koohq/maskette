@@ -458,8 +458,10 @@ export function SettingsPage() {
             </div>
           </div>
         ) : null}
-        {/* Kept back until the settings above and among them arrive, which would push them off the screen. */}
-        {(data && !access.isPending) || settings.isError ? (
+        {/* Kept back until the settings above and among them arrive, which would push them off the screen. Not
+            `isPending`: a failed request is pending again once the section mounts and asks anew, which would
+            unmount it, over and over. */}
+        {(data && access.isFetched) || settings.isError ? (
           <>
             <div className="mt-6">
               <AutoFixSection />

@@ -59,12 +59,14 @@ export function ExternalAccessSection() {
         {t("settings.externalAccess.allow")}
       </label>
       <p className="mt-1 text-xs text-(--ide-text-muted)">{t("settings.externalAccess.hint")}</p>
-      {error || notRunning ? (
+      {error || notRunning || (access.isError && !data) ? (
         <p className="mt-2 text-xs text-(--ide-danger)" role="alert">
           {error ??
-            (data?.error === "port_in_use"
-              ? t("settings.externalAccess.portInUse", { port: portOf(data.address) })
-              : t("settings.externalAccess.notListening"))}
+            (!data
+              ? t("settings.loadFailed")
+              : data.error === "port_in_use"
+                ? t("settings.externalAccess.portInUse", { port: portOf(data.address) })
+                : t("settings.externalAccess.notListening"))}
         </p>
       ) : null}
       {data?.enabled ? (

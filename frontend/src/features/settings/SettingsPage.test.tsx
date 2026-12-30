@@ -47,12 +47,12 @@ const initial: BackendSettings = {
 /** Other apps may not control Maskette and have no key, as at first. */
 const noAccess = { enabled: false, running: false, address: "http://127.0.0.1:26275", key_hint: null, error: null };
 
-/** Answers the settings API: the model lists with `models` (none by default), everything else with `settings`. */
+/** Answers the settings page: the model lists with `models` (none by default), everything else with `settings`. */
 function backend(settings: BackendSettings, models: (url: string) => ModelCandidate[] = () => []) {
   return vi.fn(async (url: string, _init?: RequestInit) =>
     url.startsWith("/api/settings/models/")
       ? new Response(JSON.stringify({ models: models(url) }))
-      : new Response(JSON.stringify(settings)),
+      : new Response(JSON.stringify(url.startsWith("/api/external-access") ? noAccess : settings)),
   );
 }
 
@@ -101,6 +101,23 @@ describe("SettingsPage", () => {
     const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");
     expect(JSON.parse(String(put?.[1]?.body))).toEqual({ values: { image_provider: "siliconflow" } });
     expect(screen.getByText("已修改")).toBeTruthy();
+  });
+
+  it("shows the other sections once, and says so, when other apps' access cannot be read", async () => {
+    const answers = backend(initial);
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) =>
+      url === "/api/external-access" ? new Response("{}", { status: 500 }) : answers(url, init),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+
+    const allow = await screen.findByRole("checkbox", { name: "允许外部应用操作 Maskette" });
+    expect((await screen.findByRole("alert")).textContent).toBe(i18n.t("settings.loadFailed"));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(allow).toBeInTheDocument();
+    expect(allow).toBeDisabled();
+    // The page asks, then the section as it appears; no more.
+    expect(fetchMock.mock.calls.filter(([url]) => url === "/api/external-access")).toHaveLength(2);
   });
 
   it("keeps the app's own settings back until the backend settings arrive, then shows them below", async () => {
