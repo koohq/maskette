@@ -188,6 +188,25 @@ describe("ChatTimeline", () => {
     expect(onApprove).toHaveBeenCalledWith("front-2");
   });
 
+  it("marks only the messages another app sent", () => {
+    render(
+      <ChatTimeline
+        conversation={conversation()}
+        events={[
+          { seq: 1, type: "user_message", text: "从外部", via: "external", request_id: "a" },
+          { seq: 2, type: "user_message", text: "从窗口" },
+          { seq: 3, type: "references_changed" },
+        ]}
+        onApprove={vi.fn()}
+        onOpenImage={vi.fn()}
+        running={false}
+      />,
+    );
+    expect(screen.getAllByText("由外部应用发送")).toHaveLength(1);
+    expect(screen.getByText("从外部").closest("li")).toHaveTextContent("由外部应用发送");
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
+
   it("keeps the place of a deleted reference, with no picture to open", () => {
     const onOpenImage = vi.fn();
     const attachments = [

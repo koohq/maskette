@@ -241,6 +241,7 @@ const en: TranslationResource = {
       retry_image: "Regenerate image",
     },
     referencesAdded: "Added reference images",
+    sentByOtherApp: "Sent by another app",
     openInEditor: "Open in editor",
     toolStatus: {
       running: "Running",
@@ -344,6 +345,8 @@ const en: TranslationResource = {
     },
     // Failures the backend sends as a code (`code` / `params`), with the CLI's own words in `detail`.
     failures: {
+      approve_in_window:
+        "A message from another app cannot approve a version. Use the “Approve design” or “Approve front view” button.",
       cli_not_found:
         "The {{name}} CLI ({{program}}) was not found. Install it and log in, or choose a backend that uses an API key in the settings.",
       cli_start_failed: "Could not start the {{name}} CLI.",
@@ -468,6 +471,19 @@ const en: TranslationResource = {
     appearanceHint:
       "The color of primary buttons, selection and focus, together with the background colors. Switch between light and dark in the header. Applies at once and is kept on this computer.",
     paletteDefault: "Default",
+    externalAccess: {
+      section: "Control from other apps",
+      allow: "Allow other apps to control Maskette",
+      hint: "Lets apps on this PC, such as Claude Code, create projects, add reference images, send chat messages, and import and save images. As when you send them here, chat messages may cost money. Designs and front views can only be approved, and settings only changed, in Maskette's own window.",
+      address: "Address",
+      key: "Access key",
+      keyOnce: "This key is shown only now. Copy it into the app you want to allow.",
+      renew: "Create a new key",
+      renewHint: "The old key stops working.",
+      portInUse:
+        "Other apps cannot connect because port {{port}} is already in use by another program. Close that program, then turn this off and on again.",
+      notListening: "Other apps cannot connect because Maskette could not start listening. Turn this off and on again.",
+    },
     autoEyeSymmetrySection: "Automatic fixes after generation",
     autoEyeSymmetryLabel: "Fix uneven eyes automatically",
     autoEyeSymmetryHint:

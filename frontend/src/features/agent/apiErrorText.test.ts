@@ -27,6 +27,9 @@ const NOT_SHOWN = new Set([
 // `import.meta.url` is not a file URL under jsdom; Vitest gives the test file's folder as `import.meta.dirname`.
 const BACKEND = join(import.meta.dirname, "../../../../src-tauri/src/backend");
 
+/** What other apps are answered (their guide, `LOCAL-API.md`, lists the codes); the screen never asks there. */
+const FOR_OTHER_APPS = join(BACKEND, "external", "api.rs");
+
 /** Files whose plain `Err("...")` values become the `detail` of an HTTP error (they say so in their docs). */
 const PLAIN_ERR_FILES = new Set(["project_file.rs", "history.rs"]);
 
@@ -42,6 +45,7 @@ function rustFiles(dir: string): string[] {
 function backendDetailCodes(): Set<string> {
   const codes = new Set<string>();
   for (const path of rustFiles(BACKEND)) {
+    if (path === FOR_OTHER_APPS) continue;
     // Cut at the test module, not at the first `#[cfg(test)]`: some files mark a single helper that way.
     const source = readFileSync(path, "utf8").split(/#\[cfg\(test\)\]\s*mod\b/)[0] ?? "";
     const plainErr = PLAIN_ERR_FILES.has(path.split(/[\\/]/).pop() ?? "");

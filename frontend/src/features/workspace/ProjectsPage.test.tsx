@@ -57,6 +57,24 @@ describe("ProjectsPage", () => {
     expect(header.querySelector("img")).toBeNull();
   });
 
+  it("shows a project another app made while the list is open", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let projects = [project];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => json(projects)),
+      );
+      renderPage();
+      expect(await screen.findByText("黑双马尾")).toBeTruthy();
+      projects = [{ ...project, id: "p2", title: "角色A" }, project];
+      await vi.advanceTimersByTimeAsync(3100);
+      expect(await screen.findByText("角色A")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("leaves the app's icon and name to the OS title bar in the Maskette window", () => {
     window.__MASKETTE_BACKEND__ = { baseUrl: "http://127.0.0.1:4321", token: "test-token" };
     vi.stubGlobal(

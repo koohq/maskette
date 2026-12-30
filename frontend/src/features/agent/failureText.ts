@@ -7,6 +7,7 @@ import { settingLabels } from "../settings/settingLabels";
  * Other failures come only as English text, which is shown as it is.
  */
 export const FAILURE_CODES = new Set([
+  "approve_in_window",
   "cli_not_found",
   "cli_start_failed",
   "cli_timeout",

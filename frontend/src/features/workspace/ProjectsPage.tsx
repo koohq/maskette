@@ -29,11 +29,14 @@ import { SettingsLink } from "../settings/SettingsLink";
 import { UpdateBanner } from "../update/UpdateBanner";
 import { ThemeToggle } from "./ThemeToggle";
 
+const LIST_POLL_MS = 3000;
+
 export function ProjectsPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const projects = useQuery({ queryKey: ["projects"], queryFn: listConversations });
+  // Another app the user allowed can create and change projects too, so the list is read again while it is shown.
+  const projects = useQuery({ queryKey: ["projects"], queryFn: listConversations, refetchInterval: LIST_POLL_MS });
   const [creating, setCreating] = useState(false);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<ConversationSummary | null>(null);

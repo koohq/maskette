@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SUPPORTED_LOCALES } from "../../i18n/locales";
+import { copyToClipboard } from "../../ui/copyToClipboard";
 import { downloadBlob, safeFileName } from "../../ui/downloadBlob";
 import type { AgentEvent } from "./agentApi";
 
@@ -16,32 +17,6 @@ const COPIED_FOR_MS = 2000;
 function sectionsOf(event: AgentEvent): DesignNotesSection[] {
   const sections = Array.isArray(event["sections"]) ? (event["sections"] as DesignNotesSection[]) : [];
   return sections.filter((section) => typeof section.text === "string" && section.text.trim());
-}
-
-/**
- * Puts `text` on the clipboard. Where the page may not use the Clipboard API (some embedded browsers refuse it),
- * the old copy command of a selected text area still works while the click's user activation lasts.
- */
-async function copyToClipboard(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.opacity = "0";
-    document.body.appendChild(area);
-    area.select();
-    try {
-      return document.execCommand("copy");
-    } catch {
-      return false;
-    } finally {
-      area.remove();
-    }
-  }
 }
 
 /** The lines the app adds for the maker: which side is left, which picture wins, and how far to trust colours. */

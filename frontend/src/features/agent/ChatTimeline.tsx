@@ -6,6 +6,7 @@ import {
   IconPhotoOff,
   IconPhotoPlus,
   IconPhotoSearch,
+  IconPlugConnected,
   IconRefresh,
   IconSparkles,
   IconTrash,
@@ -257,6 +258,12 @@ function UserMessage({ event, onOpenImage }: { event: AgentEvent; onOpenImage: (
           : null;
   return (
     <li className="flex flex-col items-end gap-1.5">
+      {event["via"] === "external" ? (
+        <span className="flex items-center gap-1 text-[11px] text-(--ide-text-muted)">
+          <IconPlugConnected size={12} />
+          {t("agent.sentByOtherApp")}
+        </span>
+      ) : null}
       {attachments.length ? <Thumbnails attachments={attachments} onOpenImage={onOpenImage} /> : null}
       {text || actionLabel ? (
         <div className="agent-bubble agent-bubble-user max-w-[92%] whitespace-pre-wrap wrap-break-word">

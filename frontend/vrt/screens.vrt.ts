@@ -299,6 +299,27 @@ const SCENES: Scene[] = [
     },
   },
   {
+    // Other apps' access, turned on earlier: the address and the key's last characters.
+    name: "settings-external",
+    screen: SETTINGS,
+    act: async (page, text) => {
+      const heading = page.getByRole("heading", { name: text.settings.externalAccess.section, exact: true });
+      await heading.evaluate((element) => element.scrollIntoView({ block: "center" }));
+      await expect(page.getByRole("checkbox", { name: text.settings.externalAccess.allow })).toBeChecked();
+    },
+  },
+  {
+    // The one time the whole key is shown.
+    name: "settings-external-key",
+    screen: SETTINGS,
+    act: async (page, text) => {
+      await page.getByRole("button", { name: text.settings.externalAccess.renew, exact: true }).click();
+      const note = page.getByText(text.settings.externalAccess.keyOnce, { exact: true });
+      await note.evaluate((element) => element.scrollIntoView({ block: "center" }));
+      await expect(note).toBeVisible();
+    },
+  },
+  {
     // The last part of the page: the license, the source and the way to the third-party licenses.
     name: "settings-about",
     screen: SETTINGS,

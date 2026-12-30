@@ -10,6 +10,8 @@ import { UpdateSection } from "../update/UpdateSection";
 import { HomeLink } from "../workspace/HomeLink";
 import { ThemeToggle } from "../workspace/ThemeToggle";
 import { AutoFixSection } from "./AutoFixSection";
+import { ExternalAccessSection } from "./ExternalAccessSection";
+import { EXTERNAL_ACCESS_KEY, getExternalAccess } from "./externalAccessApi";
 import { ModelField, useTakesImages } from "./ModelField";
 import { PaletteSection } from "./PaletteSection";
 import { serviceText } from "./settingLabels";
@@ -87,6 +89,7 @@ export function SettingsPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const settings = useQuery({ queryKey: settingsQueryKey, queryFn: getBackendSettings });
+  const access = useQuery({ queryKey: EXTERNAL_ACCESS_KEY, queryFn: getExternalAccess });
   const [form, setForm] = useState<Record<string, string>>({});
   // New API keys typed by the user, by service (`serviceOf`); null removes the service's key.
   const [keys, setKeys] = useState<Record<string, string | null>>({});
@@ -112,6 +115,9 @@ export function SettingsPage() {
   );
   const unsaved = changed.length + changedKeys.length > 0;
   const disabled = busy || !data;
+  const resettable = data
+    ? data.overridden.length > 0 || Object.keys(data.keys).length > 0 || Boolean(access.data?.key_hint)
+    : false;
 
   async function apply(action: () => Promise<BackendSettings>) {
     setBusy(true);
@@ -140,7 +146,12 @@ export function SettingsPage() {
 
   function reset() {
     setConfirmingReset(false);
-    void apply(resetBackendSettings);
+    void apply(async () => {
+      const next = await resetBackendSettings();
+      // The reset also turned other apps' access off and removed their key.
+      await queryClient.invalidateQueries({ queryKey: EXTERNAL_ACCESS_KEY });
+      return next;
+    });
   }
 
   const set = (key: string) => (value: string) => setForm((current) => ({ ...current, [key]: value }));
@@ -429,7 +440,7 @@ export function SettingsPage() {
               </button>
               <button
                 className="ide-button"
-                disabled={disabled || (data.overridden.length === 0 && Object.keys(data.keys).length === 0)}
+                disabled={disabled || !resettable}
                 onClick={() => setConfirmingReset(true)}
                 type="button"
               >
@@ -447,14 +458,17 @@ export function SettingsPage() {
             </div>
           </div>
         ) : null}
-        {/* Kept back until the backend settings arrive: shown first, they would be pushed off the screen by them. */}
-        {data || settings.isError ? (
+        {/* Kept back until the settings above and among them arrive, which would push them off the screen. */}
+        {(data && !access.isPending) || settings.isError ? (
           <>
             <div className="mt-6">
               <AutoFixSection />
             </div>
             <div className="mt-6">
               <PaletteSection />
+            </div>
+            <div className="mt-6">
+              <ExternalAccessSection />
             </div>
             <UpdateSection />
             <AboutSection />

@@ -189,8 +189,8 @@ impl Access {
 
     /// Adds a new key to `saved` and returns it.
     fn make_key(saved: &mut Saved) -> Result<String, ApiError> {
-        let random =
-            Token::generate().map_err(|error| ApiError::internal(format!("no_key: {error}")))?;
+        let random = Token::generate()
+            .map_err(|error| ApiError::internal(format!("cannot make a key: {error}")))?;
         let key = format!("{KEY_PREFIX}{}", random.as_str());
         saved.key_sha256 = Some(sha256(&key));
         saved.key_hint = Some(key[key.len() - 4..].to_owned());

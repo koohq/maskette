@@ -4,6 +4,15 @@ import { type AgentEvent, applyEvent, type Conversation, getConversation, subscr
 /** While a run is in progress, re-read the snapshot this often in case a live event was missed. */
 const RUNNING_POLL_MS = 8000;
 
+/** Events that change what the snapshot holds besides the timeline. Another app allowed in can cause them too. */
+const REFRESHING_EVENTS = new Set([
+  "image",
+  "front_approved",
+  "design_approved",
+  "references_added",
+  "references_changed",
+]);
+
 /** Loads a conversation and keeps its events live via SSE. */
 export function useConversation(conversationId: string | null) {
   const [conversation, setConversation] = useState<Conversation | null>(null);
@@ -54,8 +63,7 @@ export function useConversation(conversationId: string | null) {
               setRunning(event["status"] === "running");
               if (event["status"] !== "running") void refresh();
             }
-            if (event.type === "image" || event.type === "front_approved" || event.type === "design_approved")
-              void refresh();
+            if (REFRESHING_EVENTS.has(event.type)) void refresh();
           },
           () => void refresh().catch(() => undefined),
         );

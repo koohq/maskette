@@ -283,6 +283,18 @@ const settings = {
   },
 };
 
+/** Other apps may control Maskette, with a key made earlier: the section with everything it can show for long. */
+const externalAccess = {
+  enabled: true,
+  running: true,
+  address: "http://127.0.0.1:26275",
+  key_hint: "7f3c",
+  error: null,
+};
+
+/** An access key as long as a real one, in the answer that shows it. */
+const ACCESS_KEY = `mk_${"0123456789abcdef".repeat(3)}0123456789ab7f3c`;
+
 /** OpenRouter's chat models (`GET /api/settings/models/agent`): a long id and every kind of price. */
 const CHAT_MODELS = [
   {
@@ -392,10 +404,12 @@ const notices = {
 type Answer = { json: unknown } | { body: Buffer; contentType: string } | { sse: true };
 
 function answer(method: string, path: string): Answer | null {
+  if (method === "POST" && path === "/api/external-access/key") return { json: { ...externalAccess, key: ACCESS_KEY } };
   if (method !== "GET") return null;
   if (path.startsWith("/api/files/")) return { body: IMAGE, contentType: "image/png" };
   if (path === "/api/agent/conversations") return { json: projects };
   if (path === "/api/settings") return { json: settings };
+  if (path === "/api/external-access") return { json: externalAccess };
   const models = /^\/api\/settings\/models\/(agent|analysis|image)$/.exec(path);
   if (models) return { json: { models: MODEL_CANDIDATES[models[1] as keyof typeof MODEL_CANDIDATES] } };
 

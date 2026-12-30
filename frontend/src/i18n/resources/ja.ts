@@ -246,6 +246,7 @@ const ja: TranslationResource = {
       retry_image: "画像を再生成",
     },
     referencesAdded: "参考画像を追加しました",
+    sentByOtherApp: "外部アプリから送信",
     openInEditor: "エディターで開く",
     toolStatus: {
       running: "実行中",
@@ -351,6 +352,8 @@ const ja: TranslationResource = {
     },
     // Failures the backend sends as a code (`code` / `params`), with the CLI's own words in `detail`.
     failures: {
+      approve_in_window:
+        "外部アプリからのメッセージでは確定できません。「設定画を確定」または「正面図を確定」のボタンを押してください。",
       cli_not_found:
         "{{name}} の CLI（{{program}}）が見つかりません。インストールしてログインするか、設定で API キー方式に切り替えてください。",
       cli_start_failed: "{{name}} の CLI を起動できませんでした。",
@@ -476,6 +479,19 @@ const ja: TranslationResource = {
     appearanceHint:
       "ボタンや選んだ項目などの色と、背景の色の組み合わせです。明るい・暗いは画面右上のボタンで切り替えます。選ぶとすぐに反映されます。",
     paletteDefault: "既定",
+    externalAccess: {
+      section: "外部アプリからの操作",
+      allow: "外部アプリからの操作を許可する",
+      hint: "この PC で動く外部アプリ（Claude Code など）から、プロジェクトの作成・参考画像の追加・チャットへの送信・画像のインポートと保存ができるようになります。チャットに送信すると、画面から送信したときと同じように料金がかかることがあります。設定画・正面図の確定と設定の変更は、Maskette の画面でのみ行えます。",
+      address: "アドレス",
+      key: "アクセスキー",
+      keyOnce: "このキーは今だけ表示されます。コピーして、操作を許可するアプリに設定してください。",
+      renew: "作り直す",
+      renewHint: "作り直すと、前のキーは使用できなくなります。",
+      portInUse:
+        "ポート {{port}} を別のアプリが使用しているため、外部アプリからの操作を受け付けられません。そのアプリを終了してから、チェックを入れ直してください。",
+      notListening: "外部アプリからの操作の受け付けを開始できませんでした。チェックを入れ直してください。",
+    },
     autoEyeSymmetrySection: "生成後の自動補正",
     autoEyeSymmetryLabel: "左右の目のずれを自動で補正する",
     autoEyeSymmetryHint:

@@ -235,6 +235,7 @@ const zhCN = {
       retry_image: "重新生成图片",
     },
     referencesAdded: "添加了参考图",
+    sentByOtherApp: "由外部应用发送",
     openInEditor: "在编辑器中打开",
     toolStatus: {
       running: "进行中",
@@ -335,6 +336,7 @@ const zhCN = {
     },
     // Failures the backend sends as a code (`code` / `params`), with the CLI's own words in `detail`.
     failures: {
+      approve_in_window: "外部应用发送的消息不能用于确认。请点击“确认设定图”或“确认正视图”按钮。",
       cli_not_found: "找不到 {{name}} 的 CLI（{{program}}）。请安装并登录，或在设置中改用 API Key 的接入方式。",
       cli_start_failed: "无法启动 {{name}} 的 CLI。",
       cli_timeout: "{{name}} 的 CLI 在 {{seconds}} 秒内没有回应，已停止。请重试。",
@@ -445,6 +447,18 @@ const zhCN = {
     appearanceHint:
       "主按钮、选中项和焦点的颜色，以及背景色的组合。明暗可在标题栏切换。选择后立即生效，并保存在这台电脑上。",
     paletteDefault: "默认",
+    externalAccess: {
+      section: "外部应用控制",
+      allow: "允许外部应用操作 Maskette",
+      hint: "允许后，本机上的外部应用（如 Claude Code）可以创建项目、添加参考图、发送聊天消息，以及导入和保存图片。与在界面中发送一样，发送聊天消息可能会产生费用。设定图和正视图的确认以及设置的更改只能在 Maskette 的界面中进行。",
+      address: "地址",
+      key: "访问密钥",
+      keyOnce: "此密钥仅显示这一次。请复制并填写到允许操作的应用中。",
+      renew: "重新生成",
+      renewHint: "重新生成后，旧密钥将失效。",
+      portInUse: "端口 {{port}} 已被其他程序占用，外部应用无法连接。请关闭该程序，然后重新勾选。",
+      notListening: "未能开始接收外部应用的连接。请重新勾选。",
+    },
     autoEyeSymmetrySection: "生成后的自动修正",
     autoEyeSymmetryLabel: "自动修正左右眼不对称",
     autoEyeSymmetryHint:

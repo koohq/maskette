@@ -44,6 +44,9 @@ const initial: BackendSettings = {
   },
 };
 
+/** Other apps may not control Maskette and have no key, as at first. */
+const noAccess = { enabled: false, running: false, address: "http://127.0.0.1:26275", key_hint: null, error: null };
+
 /** Answers the settings API: the model lists with `models` (none by default), everything else with `settings`. */
 function backend(settings: BackendSettings, models: (url: string) => ModelCandidate[] = () => []) {
   return vi.fn(async (url: string, _init?: RequestInit) =>
@@ -106,6 +109,7 @@ describe("SettingsPage", () => {
       (url: string) =>
         new Promise<Response>((resolve) => {
           if (url.startsWith("/api/settings/models/")) resolve(new Response(JSON.stringify({ models: [] })));
+          else if (url === "/api/external-access") resolve(new Response(JSON.stringify(noAccess)));
           else answer = resolve;
         }),
     );
@@ -120,6 +124,25 @@ describe("SettingsPage", () => {
     const autoFix = await screen.findByRole("heading", { name: "生成后的自动修正" });
     const image = screen.getByRole("radiogroup", { name: "生图后端" });
     expect(image.compareDocumentPosition(autoFix) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("offers the reset when all there is to reset is another app's access", async () => {
+    let access: object = noAccess;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url === "/api/external-access"
+          ? new Response(JSON.stringify(access))
+          : new Response(JSON.stringify(url.includes("/models/") ? { models: [] } : { ...initial, keys: {} })),
+      ),
+    );
+    const { unmount } = renderPage();
+    expect(await screen.findByRole("button", { name: "全部恢复默认" })).toBeDisabled();
+    unmount();
+
+    access = { ...noAccess, enabled: true, running: true, key_hint: "7f3c" };
+    renderPage();
+    await waitFor(() => expect(screen.getByRole("button", { name: "全部恢复默认" })).toBeEnabled());
   });
 
   it("still shows the app's own settings when the backend settings cannot be read", async () => {
