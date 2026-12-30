@@ -49,8 +49,9 @@ Stop it in Maskette's window.
   not run it twice. Use a new `request_id` for anything new, including trying
   again after a failure. Maskette never tries again by itself.
 - Nothing here approves a design or a front view, changes a setting, reads an
-  API key or deletes anything. A message asking the assistant to approve is
-  refused too. Ask the user to press the approve button.
+  API key or deletes anything. Once another app has worked on a project, the
+  assistant no longer approves on a chat message either, even the user's
+  own. Ask the user to press the approve button in the window.
 - Send text as UTF-8. On Windows, put JSON with non-ASCII text in a file
   (`--data-binary @message.json`), because shells may change the encoding of
   text on the command line.
@@ -98,7 +99,7 @@ curl -s -H "$auth" -F request_id=fix-1 -F base_version=design-1 \
 | `PATCH /v1/projects/{id}/references/{reference_id}` | JSON `kind`. A new `front` turns the old one into `supplemental` |
 | `POST /v1/projects/{id}/messages` | **May cost money.** JSON `request_id`, `text` (up to 4,000 characters; longer text is refused, not cut). Returns at once |
 | `GET /v1/projects/{id}/messages/{request_id}` | How that message went. `?wait=SECONDS` (up to 60) answers as soon as it ends |
-| `POST /v1/projects/{id}/cancel` | Stops the generation another app started. An image already being made may still be charged |
+| `POST /v1/projects/{id}/cancel` | Stops the generation another app started, not one the user started or ran again. An image already being made may still be charged |
 | `POST /v1/projects/{id}/versions` | Form with `request_id`, `file` (up to 20 MB), `base_version` (the version it was edited from) and optional `note`. Becomes the current version, like “Import” in the window. Keep the image size as it is |
 | `GET /v1/projects/{id}/versions/{version_id}/image` | The image without the “Maskette AI generated” label |
 
@@ -109,7 +110,8 @@ A message's `state` is one of:
   usually a question from the assistant.
 - `failed`: `error` has a `code` and a `message`. Versions may still have been
   made before the failure.
-- `cancelled`
+- `cancelled`: an image that was finished before the cancel is kept and named
+  in `versions`.
 - `interrupted`: Maskette was closed before it ended.
 
 `steps` lists what the assistant has done so far, each with a `status` and a
@@ -140,4 +142,5 @@ Errors are JSON with a `detail`.
 | 404 | `not_found`, `project_not_found`, `reference_not_found`, `message_not_found`, `version_not_found`, `version_file_missing` |
 | 405 | `method_not_allowed` |
 | 409 | `project_running`; `request_id_reused`: that id belongs to a message with other text; `started_in_window`: only the user can stop what they started |
-| 413, 422 | The request is too large, or not the JSON or form described above |
+| 413 | `request_too_large` |
+| 422 | The request is not the JSON or form described above |

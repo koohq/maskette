@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Deserializer, Serialize};
@@ -252,6 +253,10 @@ impl<'a> Asker<'a> {
     }
 }
 
+fn from_other_app(event: &JsonObject) -> bool {
+    event.get("via").and_then(Value::as_str) == Some(VIA_OTHER_APP)
+}
+
 impl Conversation {
     fn new(id: &str, locale: &str) -> Self {
         Self {
@@ -267,14 +272,48 @@ impl Conversation {
         }
     }
 
-    /// Whether the last message came from another app. The assistant may do
-    /// less for it than for the user's own (see `tools::only_in_window`).
-    pub fn asked_by_other_app(&self) -> bool {
-        self.events
+    /// The events from the last message on.
+    fn since_last_message(&self) -> &[JsonObject] {
+        let sent = self
+            .events
             .iter()
-            .rev()
-            .find(|event| event_type(event) == "user_message")
-            .is_some_and(|event| event.get("via").and_then(Value::as_str) == Some(VIA_OTHER_APP))
+            .rposition(|event| event_type(event) == "user_message");
+        sent.map_or(&[], |index| &self.events[index..])
+    }
+
+    /// Whether the last message came from another app. It gets fewer images
+    /// than the user's own.
+    pub fn asked_by_other_app(&self) -> bool {
+        self.since_last_message()
+            .first()
+            .is_some_and(from_other_app)
+    }
+
+    /// Whether the run at work is the one another app's message started.
+    /// Running that message again is the user's doing, in the window.
+    pub fn run_by_other_app(&self) -> bool {
+        let mut runs = self
+            .since_last_message()
+            .iter()
+            .filter(|event| event_type(event) == "run_state")
+            .map(|event| event.get("status").and_then(Value::as_str));
+        // The first run's start, unless it is not written yet.
+        let first = runs.next().is_none_or(|status| status == Some("running"));
+        self.asked_by_other_app() && first && runs.next().is_none()
+    }
+
+    /// Whether another app has had a hand in this project. What it wrote
+    /// stays in the transcript, where the model cannot tell it from the
+    /// user's own words, so from then on words approve nothing
+    /// (see `tools::only_by_button`).
+    pub fn used_by_other_app(&self) -> bool {
+        self.request_id.is_some()
+            || self.events.iter().any(from_other_app)
+            || self
+                .state
+                .images
+                .iter()
+                .any(|image| image.request_id.is_some())
     }
 
     pub fn last_seq(&self) -> u64 {
@@ -292,6 +331,9 @@ pub struct Entry {
     conversation: Mutex<Conversation>,
     /// The last event's `seq`, for live listeners.
     seq: watch::Sender<u64>,
+    /// Set once the user deletes the project: whoever still holds the entry
+    /// must not write its file again.
+    deleted: AtomicBool,
 }
 
 impl Entry {
@@ -301,6 +343,7 @@ impl Entry {
             path,
             conversation: Mutex::new(conversation),
             seq,
+            deleted: AtomicBool::new(false),
         }
     }
 
@@ -320,9 +363,22 @@ impl Entry {
         self.seq.receiver_count() > 0
     }
 
+    /// Marks the project as deleted. Call it with the conversation locked,
+    /// as whoever changes one looks at the mark under the same lock.
+    pub fn mark_deleted(&self) {
+        self.deleted.store(true, Ordering::SeqCst);
+    }
+
+    pub fn is_deleted(&self) -> bool {
+        self.deleted.load(Ordering::SeqCst)
+    }
+
     /// Writes the conversation through a temporary file. A failure is
     /// logged: the conversation stays usable, only the copy on disk lags.
     pub fn save(&self, conversation: &Conversation) {
+        if self.is_deleted() {
+            return;
+        }
         if let Err(error) = write_json(&self.path, conversation) {
             log::error!("saving conversation {} failed: {error}", conversation.id);
         }

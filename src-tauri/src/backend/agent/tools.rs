@@ -623,13 +623,14 @@ async fn revise_design(arguments: &JsonObject, context: &ToolContext) -> ToolRes
     Ok(image_result(&image))
 }
 
-/// Refuses what only the user may do, in the window, while the turn answers
-/// another app's message: whatever that app writes, it cannot approve.
-fn only_in_window(conversation: &Conversation) -> Result<(), Failure> {
-    if conversation.asked_by_other_app() {
+/// Refuses what only the user may do, in a project another app has used:
+/// whatever that app wrote there, now or earlier, it cannot approve. The
+/// approve buttons do not come through here.
+fn only_by_button(conversation: &Conversation) -> Result<(), Failure> {
+    if conversation.used_by_other_app() {
         return Err(Failure::coded(
             "approve_in_window",
-            "This message was sent by another app. Only the user can approve a version, with the approve button in Maskette's window, and the design stage cannot be skipped. Tell them so and stop; do not try again.",
+            "Another app has worked on this project, so a chat message cannot approve a version or skip the design stage. Only the user can approve, with the approve button in Maskette's window. Tell them so and stop; do not try again.",
         ));
     }
     Ok(())
@@ -637,7 +638,7 @@ fn only_in_window(conversation: &Conversation) -> Result<(), Failure> {
 
 fn approve_design_tool(arguments: &JsonObject, context: &ToolContext) -> ToolResult {
     let mut conversation = context.entry.lock();
-    only_in_window(&conversation)?;
+    only_by_button(&conversation)?;
     let image_id = arg_text(arguments, "image_id");
     let Some(image) = conversation
         .state
@@ -681,7 +682,7 @@ async fn generate_front_view(arguments: &JsonObject, context: &ToolContext) -> T
                 if !arg_flag(arguments, "skip_design") {
                     return Err("No approved character design yet. Generate a design with generate_design and wait for the user to approve it, or pass skip_design=true only if the user explicitly asked to skip the design stage.".into());
                 }
-                only_in_window(&conversation)?;
+                only_by_button(&conversation)?;
                 require_character_references(&conversation)?;
                 request.reference_keys = character_reference_keys(&conversation);
             }
@@ -753,7 +754,7 @@ async fn revise_front_view(arguments: &JsonObject, context: &ToolContext) -> Too
 
 fn approve_front_view(arguments: &JsonObject, context: &ToolContext) -> ToolResult {
     let mut conversation = context.entry.lock();
-    only_in_window(&conversation)?;
+    only_by_button(&conversation)?;
     let image_id = arg_text(arguments, "image_id");
     let Some(image) = conversation
         .state

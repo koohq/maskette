@@ -353,7 +353,7 @@ const ja: TranslationResource = {
     // Failures the backend sends as a code (`code` / `params`), with the CLI's own words in `detail`.
     failures: {
       approve_in_window:
-        "外部アプリからのメッセージでは確定できません。「設定画を確定」または「正面図を確定」のボタンを押してください。",
+        "外部アプリから操作したプロジェクトは、チャットのメッセージでは確定できません。「設定画を確定」または「正面図を確定」のボタンを押してください。",
       cli_not_found:
         "{{name}} の CLI（{{program}}）が見つかりません。インストールしてログインするか、設定で API キー方式に切り替えてください。",
       cli_start_failed: "{{name}} の CLI を起動できませんでした。",

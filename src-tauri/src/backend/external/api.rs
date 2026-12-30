@@ -14,6 +14,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use axum::body::Body;
 use axum::extract::multipart::{Multipart, MultipartRejection};
 use axum::extract::rejection::{JsonRejection, QueryRejection};
 use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
@@ -87,10 +88,29 @@ struct Guard {
 
 /// Lets a request in only with the access key, and never one of a web page.
 async fn admit(State(guard): State<Arc<Guard>>, request: Request, next: Next) -> Response {
-    match guard.check(request.headers()) {
-        Ok(()) => next.run(request).await,
-        Err(refused) => refused.into_response(),
+    if let Err(refused) = guard.check(request.headers()) {
+        return refused.into_response();
     }
+    // The body can come long after the headers. Taken in whole here, so that
+    // a request held back is refused once the user takes the key away.
+    let (parts, body) = request.into_parts();
+    let Ok(body) = axum::body::to_bytes(body, MAX_UPLOAD_BYTES).await else {
+        return ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "request_too_large").into_response();
+    };
+    if let Err(refused) = guard.check(&parts.headers) {
+        return refused.into_response();
+    }
+    next.run(Request::from_parts(parts, Body::from(body))).await
+}
+
+/// The access key a request carries.
+fn bearer(headers: &HeaderMap) -> Option<&str> {
+    let value = headers.get(AUTHORIZATION)?.to_str().ok()?;
+    value.strip_prefix("Bearer ").map(str::trim)
+}
+
+fn key_rejected() -> ApiError {
+    ApiError::new(StatusCode::UNAUTHORIZED, "access_key_rejected")
 }
 
 impl Guard {
@@ -112,14 +132,10 @@ impl Guard {
                 "web_pages_not_allowed",
             ));
         }
-        let key = text(AUTHORIZATION).strip_prefix("Bearer ").map(str::trim);
-        if key.is_some_and(|key| self.state.external.accepts(key)) {
+        if bearer(headers).is_some_and(|key| self.state.external.accepts(key)) {
             Ok(())
         } else {
-            Err(ApiError::new(
-                StatusCode::UNAUTHORIZED,
-                "access_key_rejected",
-            ))
+            Err(key_rejected())
         }
     }
 }
@@ -303,7 +319,8 @@ async fn add_reference(
             &[upload],
             (!kind.is_empty()).then_some(kind.as_str()),
             asker,
-        )?;
+        )
+        .map_err(own_words)?;
         (Value::from(added[0].id.as_str()), false)
     };
     Ok(Json(json!({
@@ -328,6 +345,7 @@ async fn tag_reference(
     let entry = project(&state, &id)?;
     let Json(tag) = body?;
     let mut conversation = entry.lock();
+    agent::ensure_kept(&entry).map_err(own_words)?;
     if agent::retag_reference(&state, &mut conversation, &reference_id, &tag.kind)
         .map_err(own_words)?
     {
@@ -407,6 +425,7 @@ async fn get_message(
     State(state): State<SharedState>,
     Path((id, request_id)): Path<(String, String)>,
     query: Result<Query<Wait>, QueryRejection>,
+    headers: HeaderMap,
 ) -> Result<Json<Value>, ApiError> {
     let entry = project(&state, &id)?;
     let Query(query) = query.map_err(|_| ApiError::bad_request("wait_invalid"))?;
@@ -422,11 +441,8 @@ async fn get_message(
         // Looks again now and then instead of listening for events: whoever
         // listens counts as the window showing the project.
         tokio::time::sleep(LOOK_AGAIN).await;
-        if !state.external.is_enabled() {
-            return Err(ApiError::new(
-                StatusCode::UNAUTHORIZED,
-                "access_key_rejected",
-            ));
+        if !bearer(&headers).is_some_and(|key| state.external.accepts(key)) {
+            return Err(key_rejected());
         }
     }
 }
@@ -441,7 +457,7 @@ async fn cancel(
     let conversation = entry.lock();
     let running = state.agent.runner.is_running(&id);
     if running {
-        if !conversation.asked_by_other_app() {
+        if !conversation.run_by_other_app() {
             return Err(ApiError::new(StatusCode::CONFLICT, "started_in_window"));
         }
         state.agent.runner.cancel(&id);

@@ -336,7 +336,7 @@ const zhCN = {
     },
     // Failures the backend sends as a code (`code` / `params`), with the CLI's own words in `detail`.
     failures: {
-      approve_in_window: "外部应用发送的消息不能用于确认。请点击“确认设定图”或“确认正视图”按钮。",
+      approve_in_window: "外部应用操作过的项目不能通过聊天消息确认。请点击“确认设定图”或“确认正视图”按钮。",
       cli_not_found: "找不到 {{name}} 的 CLI（{{program}}）。请安装并登录，或在设置中改用 API Key 的接入方式。",
       cli_start_failed: "无法启动 {{name}} 的 CLI。",
       cli_timeout: "{{name}} 的 CLI 在 {{seconds}} 秒内没有回应，已停止。请重试。",

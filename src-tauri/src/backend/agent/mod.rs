@@ -224,6 +224,16 @@ fn conflict(detail: &str) -> ApiError {
     ApiError::new(StatusCode::CONFLICT, detail)
 }
 
+/// Refuses a change to a project deleted while the request was on its way.
+/// Call it with the conversation locked.
+pub fn ensure_kept(entry: &Entry) -> Result<(), ApiError> {
+    if entry.is_deleted() {
+        Err(not_found("conversation_not_found"))
+    } else {
+        Ok(())
+    }
+}
+
 pub fn ensure_idle(state: &SharedState, id: &str) -> Result<(), ApiError> {
     if state.agent.runner.is_running(id) {
         Err(conflict("conversation_running"))
@@ -514,8 +524,12 @@ async fn delete_conversation(
     UrlPath(id): UrlPath<String>,
 ) -> Result<Json<Value>, ApiError> {
     let entry = require(&state, &id)?;
-    ensure_idle(&state, &id)?;
-    let session = entry.lock().state.character_session_id.clone();
+    let session = {
+        let conversation = entry.lock();
+        ensure_idle(&state, &id)?;
+        entry.mark_deleted();
+        conversation.state.character_session_id.clone()
+    };
     let data_dir = state.data_dir.clone();
     let removed = blocking(move || {
         let removed = state.agent.store.delete(&id);
@@ -594,6 +608,7 @@ pub fn accept_message(
         image_id,
         files,
     } = message;
+    ensure_kept(entry)?;
     ensure_idle(state, &conversation.id)?;
     if files.len() > MAX_FILES_PER_MESSAGE {
         return Err(ApiError::bad_request("too_many_files"));
@@ -854,6 +869,7 @@ pub fn add_references(
     kind: Option<&str>,
     asker: Asker<'_>,
 ) -> Result<Vec<ReferenceImage>, ApiError> {
+    ensure_kept(entry)?;
     if files.len() > MAX_FILES_PER_MESSAGE {
         return Err(ApiError::bad_request("too_many_files"));
     }
@@ -1226,6 +1242,7 @@ pub async fn add_version(
     } = version;
     let (id, base, session) = {
         let conversation = entry.lock();
+        ensure_kept(entry)?;
         ensure_idle(state, &conversation.id)?;
         let base = conversation
             .state
@@ -1290,6 +1307,7 @@ pub async fn add_version(
     if let Some(made) = version_of_request(&conversation, asker) {
         return Ok(made.clone());
     }
+    ensure_kept(entry)?;
     ensure_idle(state, &id)?;
     let version = tools::register_version(
         &state.data_dir,

@@ -26,6 +26,12 @@ project (`src-tauri/sample/`) is added. The sample comes in the system's
 language; debug builds take `MASKETTE_SAMPLE_LOCALE` (`en`, `ja` or `zh-CN`)
 instead when it is set.
 
+With “Control from other apps” on, debug builds listen on port 26276 rather
+than 26275, so they can run beside the installed app
+([LOCAL-API.md](LOCAL-API.md)). API keys are in the same credential store for
+both: “Reset all to defaults” in a debug build removes the installed app's
+keys too.
+
 ## Other scripts
 
 | Script | What it does |

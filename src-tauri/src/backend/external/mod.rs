@@ -61,6 +61,18 @@ struct Saved {
     key_hint: Option<String>,
 }
 
+impl Saved {
+    fn read(path: &Path) -> Self {
+        let Ok(text) = std::fs::read_to_string(path) else {
+            return Self::default();
+        };
+        serde_json::from_str(&text).unwrap_or_else(|error| {
+            log::warn!("ignoring unreadable {FILE_NAME}: {error}");
+            Self::default()
+        })
+    }
+}
+
 struct Server {
     port: u16,
     /// Dropping it stops the server.
@@ -114,13 +126,7 @@ impl Access {
     /// off, with no key.
     pub fn new(data_dir: &Path, port: u16) -> Self {
         let path = data_dir.join(FILE_NAME);
-        let saved = match std::fs::read_to_string(&path) {
-            Ok(text) => serde_json::from_str(&text).unwrap_or_else(|error| {
-                log::warn!("ignoring unreadable {FILE_NAME}: {error}");
-                Saved::default()
-            }),
-            Err(_) => Saved::default(),
-        };
+        let saved = Saved::read(&path);
         Self {
             path,
             port,
@@ -146,11 +152,24 @@ impl Access {
         self.lock().saved.enabled
     }
 
-    /// Whether `key` lets its bearer in now.
+    /// Whether `key` lets its bearer in now. The file has the last word:
+    /// Maskette can be open twice, and turning the access off or replacing
+    /// the key in one window must hold for the server of the other.
     fn accepts(&self, key: &str) -> bool {
         let inner = self.lock();
+        if !inner.saved.enabled {
+            return false;
+        }
+        let saved = Saved::read(&self.path);
         // Comparing hashes: how far they agree says nothing of the key.
-        inner.saved.enabled && inner.saved.key_sha256.as_deref() == Some(sha256(key).as_str())
+        saved.enabled && saved.key_sha256.as_deref() == Some(sha256(key).as_str())
+    }
+
+    /// What to change from: the file, as a second window may have replaced
+    /// the key since, and the one before must not come back.
+    fn latest(&self) -> Saved {
+        let _inner = self.lock();
+        Saved::read(&self.path)
     }
 
     fn out(&self, key: Option<String>) -> Json<AccessOut> {
@@ -171,6 +190,8 @@ impl Access {
 
     /// Writes `saved` to the disk, then takes it on.
     fn save(&self, saved: Saved) -> Result<(), ApiError> {
+        // Held while writing, so no request reads the file meanwhile.
+        let mut inner = self.lock();
         let write = || -> std::io::Result<()> {
             if let Some(parent) = self.path.parent() {
                 std::fs::create_dir_all(parent)?;
@@ -183,7 +204,7 @@ impl Access {
             log::error!("cannot write {FILE_NAME}: {error}");
             ApiError::internal(format!("settings_not_saved: {error}"))
         })?;
-        self.lock().saved = saved;
+        inner.saved = saved;
         Ok(())
     }
 
@@ -259,8 +280,11 @@ impl Access {
         enabled: bool,
     ) -> Result<Json<AccessOut>, ApiError> {
         let _changing = self.changing.lock().await;
-        let mut saved = self.lock().saved.clone();
+        let mut saved = self.latest();
         saved.enabled = enabled;
+        if !enabled {
+            self.close();
+        }
         let key = if enabled && saved.key_sha256.is_none() {
             Some(Self::make_key(&mut saved)?)
         } else {
@@ -269,8 +293,6 @@ impl Access {
         self.save(saved)?;
         if enabled {
             self.listen(state).await;
-        } else {
-            self.close();
         }
         Ok(self.out(key))
     }
@@ -278,7 +300,7 @@ impl Access {
     /// Replaces the key; the one before stops working at once.
     async fn renew_key(&self) -> Result<Json<AccessOut>, ApiError> {
         let _changing = self.changing.lock().await;
-        let mut saved = self.lock().saved.clone();
+        let mut saved = self.latest();
         let key = Self::make_key(&mut saved)?;
         self.save(saved)?;
         Ok(self.out(Some(key)))
@@ -287,13 +309,15 @@ impl Access {
     /// Off and without a key, as at first.
     pub async fn reset(&self) -> Result<(), ApiError> {
         let _changing = self.changing.lock().await;
-        self.save(Saved::default())?;
         self.close();
-        Ok(())
+        self.save(Saved::default())
     }
 
+    /// Off from now on, before the disk knows: a file that cannot be written
+    /// must not keep the access open.
     fn close(&self) {
         let mut inner = self.lock();
+        inner.saved.enabled = false;
         inner.server = None;
         inner.error = None;
     }

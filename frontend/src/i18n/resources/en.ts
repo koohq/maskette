@@ -346,7 +346,7 @@ const en: TranslationResource = {
     // Failures the backend sends as a code (`code` / `params`), with the CLI's own words in `detail`.
     failures: {
       approve_in_window:
-        "A message from another app cannot approve a version. Use the “Approve design” or “Approve front view” button.",
+        "In a project that another app has worked on, a chat message cannot approve a version. Use the “Approve design” or “Approve front view” button.",
       cli_not_found:
         "The {{name}} CLI ({{program}}) was not found. Install it and log in, or choose a backend that uses an API key in the settings.",
       cli_start_failed: "Could not start the {{name}} CLI.",

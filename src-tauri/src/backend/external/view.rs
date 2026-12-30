@@ -2,7 +2,9 @@
 //! its last message went.
 
 use std::collections::HashSet;
+use std::sync::LazyLock;
 
+use regex::Regex;
 use serde_json::{Value, json};
 
 use crate::backend::SharedState;
@@ -13,8 +15,14 @@ fn text<'a>(event: &'a JsonObject, key: &str) -> Option<&'a str> {
     event.get(key).and_then(Value::as_str)
 }
 
-fn error_out(code: Option<&str>, message: Option<&str>) -> Value {
-    json!({"code": code, "message": message.unwrap_or_default()})
+static URL: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"(?i)\b[a-z][a-z0-9+.-]*://[^\s"'<>)]+"#).expect("URL"));
+
+/// Why something failed. The address of an AI service is a setting, and can
+/// carry a key, so it stays out of the message.
+pub(super) fn error_out(code: Option<&str>, message: Option<&str>) -> Value {
+    let message = URL.replace_all(message.unwrap_or_default(), "[address]");
+    json!({"code": code, "message": message})
 }
 
 pub fn version(conversation: &Conversation, image: &DesignImage) -> Value {
