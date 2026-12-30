@@ -56,9 +56,10 @@ Stop it in Maskette's window.
 - Nothing here approves a design or a front view, changes a setting, reads an
   API key or deletes anything. Once another app has worked on a project, the
   assistant no longer approves on a chat message either, even the user's
-  own. Ask the user to press the approve button in the window. That also
-  starts the next image, the front view or the four-view sheet, so do not
-  send a message asking for it.
+  own. Ask the user to press the approve button in the window. Maskette then
+  starts generating the next image (the front view or the four-view sheet) by
+  itself, so do not send a message asking for it: that would make a
+  duplicate, which may cost extra.
 - Send text as UTF-8. On Windows, put JSON with non-ASCII text in a file
   (`--data-binary @message.json`), because shells may change the encoding of
   text on the command line.
