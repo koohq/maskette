@@ -316,6 +316,30 @@ for them in the chat: “Write design notes.”
   the pictures before you use them. If you approve the front view again,
   have the design notes rewritten too.
 
+## Controlling Maskette from another app
+
+Another app on the same PC, such as Claude Code or a script of your own, can
+create projects, add reference images, send chat messages, and import and
+save images. This is off by default.
+
+1. In Settings, under “Control from other apps”, check “Allow other apps to
+   control Maskette”.
+2. Copy the access key that appears into the app you want to allow. The key
+   is shown only at this point.
+
+- An app that has the key can read the images and the latest messages of
+  every project, and sending chat messages may cost money. Give the key only
+  to apps you trust.
+- One message from another app makes one image at most.
+- Approving designs and front views, changing settings, and deleting projects
+  or images are done in Maskette's own window. Other apps cannot read your
+  API keys.
+- Only apps on the same PC can connect. Web pages and other PCs cannot.
+- When you do not need it, clear the check box. If the key may have leaked,
+  press “Create a new key”; the old key stops working.
+
+[LOCAL-API.md](LOCAL-API.md) explains how to call Maskette.
+
 ## Where your data is kept
 
 - Projects and images are saved in this folder:

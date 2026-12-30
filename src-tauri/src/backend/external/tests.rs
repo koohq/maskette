@@ -799,3 +799,29 @@ async fn a_picture_edited_elsewhere_becomes_a_version_once() {
         (404, "version_not_found".to_owned())
     );
 }
+
+// --- The guide ----------------------------------------------------------------
+
+#[test]
+fn the_guide_names_every_route_and_error() {
+    let guide = include_str!("../../../../LOCAL-API.md");
+    let source = include_str!("api.rs");
+    let find = |pattern: &str| -> Vec<String> {
+        regex::Regex::new(pattern)
+            .unwrap()
+            .captures_iter(source)
+            .map(|found| found[1].to_owned())
+            .collect()
+    };
+    let routes = find(r#""(/v1/[^" ]*)""#);
+    assert_eq!(routes.len(), 10, "{routes:?}");
+    for route in routes {
+        assert!(guide.contains(&format!(" {route}`")), "{route}");
+    }
+    let errors = find(r#"(?:bad_request\(|StatusCode::[A-Z_]+,\s*|=> )"([a-z]+(?:_[a-z]+)+)""#);
+    assert!(errors.len() > 15, "{errors:?}");
+    for error in errors {
+        assert!(guide.contains(&format!("`{error}`")), "{error}");
+    }
+    assert!(guide.contains(&format!("127.0.0.1:{}", 26275)));
+}
