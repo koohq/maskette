@@ -424,6 +424,48 @@ async fn web_pages_and_requests_without_the_key_are_refused() {
 }
 
 #[tokio::test]
+async fn the_guide_is_read_without_the_key_but_not_by_web_pages() {
+    let backend = TestBackend::new(true);
+    let app = OtherApp {
+        // As in a debug build: the guide names the port it is answered on.
+        router: api::router(backend.state.clone(), 26276),
+        key: String::new(),
+    };
+    let ask = |method: Method, host: &str| {
+        Request::builder()
+            .method(method)
+            .uri("/")
+            .header(header::HOST, host)
+    };
+    let host = "127.0.0.1:26276";
+
+    let answer = app
+        .call(ask(Method::GET, host).body(Body::empty()).unwrap())
+        .await;
+    assert_eq!(answer.status(), StatusCode::OK);
+    assert_eq!(
+        answer.headers()[header::CONTENT_TYPE],
+        "text/markdown; charset=utf-8"
+    );
+    let guide = answer.into_body().collect().await.unwrap().to_bytes();
+    let guide = std::str::from_utf8(&guide).unwrap();
+    assert!(guide.contains("http://127.0.0.1:26276/v1"), "{guide}");
+    assert!(!guide.contains("26275"), "{guide}");
+
+    for (request, status) in [
+        (
+            ask(Method::GET, host).header(header::ORIGIN, "https://example.com"),
+            403,
+        ),
+        (ask(Method::GET, "example.com:26276"), 403),
+        (ask(Method::POST, host), 405),
+    ] {
+        let answer = app.call(request.body(Body::empty()).unwrap()).await;
+        assert_eq!(answer.status(), status);
+    }
+}
+
+#[tokio::test]
 async fn the_key_opens_neither_the_windows_api_nor_what_is_the_users() {
     let setup = setup(auto_design).await;
     let app = allowed(&setup).await;
@@ -1073,5 +1115,6 @@ fn the_guide_names_every_route_and_error() {
     for error in errors {
         assert!(guide.contains(&format!("`{error}`")), "{error}");
     }
-    assert!(guide.contains(&format!("127.0.0.1:{}", 26275)));
+    assert!(guide.contains("| `GET /` |"));
+    assert!(guide.contains(HOST));
 }

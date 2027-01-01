@@ -91,11 +91,31 @@ export function ExternalAccessSection() {
           </dd>
         </dl>
       ) : null}
+      {data?.running ? (
+        <div className="mt-3 border-t border-(--ide-border) pt-3">
+          <CopyButton
+            label={t("settings.externalAccess.agentCopy")}
+            text={t("settings.externalAccess.agentInstructions", { address: data.address })}
+          />
+          <p className="mt-2 text-xs text-(--ide-text-muted)">{t("settings.externalAccess.agentHint")}</p>
+        </div>
+      ) : null}
     </section>
   );
 }
 
 function NewKey({ value }: { value: string }) {
+  const { t } = useTranslation();
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <code className="select-text wrap-anywhere text-xs">{value}</code>
+      <CopyButton label={t("agent.designNotes.copy")} text={value} />
+    </span>
+  );
+}
+
+/** Copies `text`, and says next to the button how that went. */
+function CopyButton({ label, text }: { label: string; text: string }) {
   const { t } = useTranslation();
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
 
@@ -107,14 +127,13 @@ function NewKey({ value }: { value: string }) {
 
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <code className="select-text wrap-anywhere text-xs">{value}</code>
       <button
         className="ide-button"
-        onClick={() => void copyToClipboard(value).then((done) => setCopy(done ? "copied" : "failed"))}
+        onClick={() => void copyToClipboard(text).then((done) => setCopy(done ? "copied" : "failed"))}
         type="button"
       >
         {copy === "copied" ? <IconCheck size={14} /> : <IconCopy size={14} />}
-        {t("agent.designNotes.copy")}
+        {label}
       </button>
       <span aria-live="polite" className="text-xs text-(--ide-text-muted)">
         {copy === "copied" ? t("agent.designNotes.copied") : copy === "failed" ? t("agent.designNotes.copyFailed") : ""}

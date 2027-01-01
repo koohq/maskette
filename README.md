@@ -323,9 +323,12 @@ create projects, add reference images, send chat messages, and import and
 save images. This is off by default.
 
 1. In Settings, under “Control from other apps”, check “Allow other apps to
-   control Maskette”.
-2. Copy the access key that appears and enter it in the app you want to
-   allow. The key is shown only once.
+   control Maskette”. An access key appears. It is shown only once.
+2. For an AI agent such as Claude Code, press “Copy instructions for an AI
+   agent” and paste them into its chat. The agent reads how to control
+   Maskette and helps you save the access key.
+3. For a script of your own, copy the access key and save it where the
+   script can read it.
 
 - An app that has the key can read the images and the latest messages of
   every project, and sending chat messages may cost money. Give the key only
@@ -338,8 +341,8 @@ save images. This is off by default.
 - When you do not need it, clear the checkbox. If the key may have leaked,
   press “Create a new key”; the old key will stop working.
 
-[LOCAL-API.md](LOCAL-API.md) explains how to control Maskette from another
-app.
+[LOCAL-API.md](LOCAL-API.md) explains what other apps can do and how. AI
+agents read the same guide from Maskette itself.
 
 ## Where your data is kept
 

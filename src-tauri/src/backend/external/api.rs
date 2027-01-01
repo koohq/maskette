@@ -1,5 +1,7 @@
 //! The routes other apps get, on their own port (see [`super`]). The public
-//! guide is `LOCAL-API.md`; keep the two in step.
+//! guide is `LOCAL-API.md`; keep the two in step. It is part of the app and
+//! answered at `/`, so that an AI agent told only the address reads the guide
+//! of the version it talks to.
 //!
 //! What a caller can count on:
 //! - Only sending a message can cost money: it starts the assistant, which
@@ -14,7 +16,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::body::Body;
+use axum::body::{Body, Bytes};
 use axum::extract::multipart::{Multipart, MultipartRejection};
 use axum::extract::rejection::{JsonRejection, QueryRejection};
 use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
@@ -43,6 +45,10 @@ const MAX_WAIT_SECONDS: u64 = 60;
 /// How often a waiting request looks again.
 const LOOK_AGAIN: Duration = Duration::from_millis(250);
 const MAX_REQUEST_ID_CHARS: usize = 100;
+const GUIDE: &str = include_str!("../../../../LOCAL-API.md");
+/// Where the guide says Maskette is; replaced with where it really is.
+const GUIDE_HOST: &str = "127.0.0.1:26275";
+const GUIDE_PATH: &str = "/";
 
 pub fn router(state: SharedState, port: u16) -> Router {
     let form_limit = DefaultBodyLimit::max(MAX_UPLOAD_BYTES);
@@ -50,7 +56,18 @@ pub fn router(state: SharedState, port: u16) -> Router {
         state: state.clone(),
         hosts: [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
     };
+    let guide = Bytes::from(GUIDE.replace(GUIDE_HOST, &guard.hosts[0]));
     Router::new()
+        .route(
+            GUIDE_PATH,
+            get(move || async move {
+                let markdown = "text/markdown; charset=utf-8";
+                (
+                    [(CONTENT_TYPE, markdown), (CACHE_CONTROL, "no-store")],
+                    guide,
+                )
+            }),
+        )
         .route("/v1/status", get(status))
         .route("/v1/projects", get(list_projects).post(create_project))
         .route("/v1/projects/{id}", get(get_project))
@@ -87,7 +104,15 @@ struct Guard {
 }
 
 /// Lets a request in only with the access key, and never one of a web page.
+/// The guide needs no key: it is public, holds nothing of the user's, and
+/// says how to save the key in the first place.
 async fn admit(State(guard): State<Arc<Guard>>, request: Request, next: Next) -> Response {
+    if request.uri().path() == GUIDE_PATH {
+        return match guard.check_sender(request.headers()) {
+            Ok(()) => next.run(request).await,
+            Err(refused) => refused.into_response(),
+        };
+    }
     if let Err(refused) = guard.check(request.headers()) {
         return refused.into_response();
     }
@@ -117,9 +142,8 @@ impl Guard {
     /// A browser cannot send the key without asking first (CORS), which
     /// nothing here ever allows. Refusing its `Origin`, and any host but this
     /// PC's own (a site can point its name at 127.0.0.1), keeps pages out
-    /// even if one got hold of the key. The key is taken from the header
-    /// only, so it does not end up in the addresses that programs log.
-    fn check(&self, headers: &HeaderMap) -> Result<(), ApiError> {
+    /// even if one got hold of the key.
+    fn check_sender(&self, headers: &HeaderMap) -> Result<(), ApiError> {
         let text = |name| {
             headers
                 .get(name)
@@ -132,6 +156,13 @@ impl Guard {
                 "web_pages_not_allowed",
             ));
         }
+        Ok(())
+    }
+
+    /// The key is taken from the header only, so it does not end up in the
+    /// addresses that programs log.
+    fn check(&self, headers: &HeaderMap) -> Result<(), ApiError> {
+        self.check_sender(headers)?;
         if bearer(headers).is_some_and(|key| self.state.external.accepts(key)) {
             Ok(())
         } else {

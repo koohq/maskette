@@ -107,8 +107,8 @@ const signatureFile = `${installer}.sig`;
 // Where `tauri build` left it, and the ones before it. Asked now, so that nothing can fail on it after publishing.
 const buildFolder = join(cargoTargetDirectory(root), "release", "bundle", "nsis");
 
-// Built after the last commit to the app, so it is what main holds.
-const appPaths = ["src-tauri", "frontend", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"];
+// Built after the last commit to the app, so it is what main holds. The app answers other apps with LOCAL-API.md.
+const appPaths = ["src-tauri", "frontend", "LOCAL-API.md", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"];
 const lastChange = Number(run("git", ["log", "-1", "--format=%ct", "--", ...appPaths])) * 1000;
 if (statSync(installer).mtimeMs < lastChange) {
   fail("the installer is older than the last commit to the app. Run `pnpm bundle` again.");

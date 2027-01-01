@@ -15,6 +15,7 @@ const OFF: ExternalAccess = {
 const ON: ExternalAccess = { ...OFF, enabled: true, running: true, key_hint: "7f3c" };
 const FIRST_KEY = "mk_00000000000000007f3c";
 const SECOND_KEY = "mk_1111111111111111a0b1";
+const AGENT_COPY = "AI エージェントに渡す説明をコピー";
 
 /** Answers with `first`, then with each of `next` as the section asks for changes. */
 function backend(first: ExternalAccess, ...next: ExternalAccess[]) {
@@ -79,6 +80,22 @@ describe("ExternalAccessSection", () => {
     expect(writeText).toHaveBeenCalledWith(FIRST_KEY);
   });
 
+  it("copies instructions for an AI agent that say where Maskette is, without the key", async () => {
+    const writeText = vi.fn(async (_text: string) => undefined);
+    vi.stubGlobal("navigator", { ...window.navigator, clipboard: { writeText } });
+    backend(OFF, { ...ON, address: "http://127.0.0.1:26276", key: FIRST_KEY });
+    renderSection();
+    await waitFor(() => expect(toggle()).toBeEnabled());
+    expect(screen.queryByRole("button", { name: AGENT_COPY })).toBeNull();
+    fireEvent.click(toggle());
+    fireEvent.click(await screen.findByRole("button", { name: AGENT_COPY }));
+    expect(await screen.findByText("コピーしました")).toBeVisible();
+    const copied = writeText.mock.calls[0]?.[0] ?? "";
+    expect(copied).toContain("http://127.0.0.1:26276/ ");
+    expect(copied).not.toContain("{{");
+    expect(copied).not.toContain(FIRST_KEY);
+  });
+
   it("replaces the key, and hides everything about it once turned off", async () => {
     const fetched = backend(ON, { ...ON, key_hint: "a0b1", key: SECOND_KEY }, { ...OFF, key_hint: "a0b1" });
     renderSection();
@@ -96,6 +113,8 @@ describe("ExternalAccessSection", () => {
     backend({ ...ON, running: false, error: "port_in_use" });
     renderSection();
     expect(await screen.findByRole("alert")).toHaveTextContent("ポート 26275 を別のアプリが使用しているため");
+    // Nothing answers at the address the instructions would name.
+    expect(screen.queryByRole("button", { name: AGENT_COPY })).toBeNull();
   });
 
   it("keeps the state it had when a change is not saved", async () => {

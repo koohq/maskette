@@ -477,9 +477,20 @@ const en: TranslationResource = {
       hint: "Lets apps on this PC, such as Claude Code, create projects, add reference images, send chat messages, and import and save images. Sending chat messages may cost money, just as when you send them in Maskette. You can only approve designs and front views, or change settings, in Maskette's own window.",
       address: "Address",
       key: "Access key",
-      keyOnce: "This key is shown only once. Copy it and enter it in the app you want to allow.",
+      keyOnce: "This key is shown only once. Keep the settings open until the app you want to allow has saved it.",
       renew: "Create a new key",
       renewHint: "Creating a new key stops the old key from working.",
+      agentCopy: "Copy instructions for an AI agent",
+      agentHint:
+        "Paste them into the chat of an AI agent such as Claude Code. It then reads how to control Maskette and helps you save the access key.",
+      agentInstructions: [
+        "Get ready to control Maskette, which is running on this PC.",
+        "",
+        "1. Fetch {{address}}/ with curl or a similar tool and read the guide to the end. It needs no access key.",
+        "2. Help me save the access key as the guide says. I will put it on the clipboard by pressing “Copy” in Maskette's settings, or “Create a new key” first if the key is no longer shown. Do not ask me to paste the key into the chat, and do not print it.",
+        "3. Save the steps as a skill so that you can do this next time too. Write down Maskette's address, how to read the saved key, and that you must read the guide again before each use. Do not put the key itself in it.",
+        "4. When you are ready, tell me briefly what you can do.",
+      ].join("\n"),
       portInUse:
         "Other apps cannot connect because port {{port}} is already in use by another program. Close that program, then turn this off and on again.",
       notListening:
