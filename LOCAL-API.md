@@ -8,21 +8,21 @@ next step starts.
 
 Another app on the same PC, such as Claude Code or a script of your own, can
 do the repetitive parts of working with Maskette: create projects, add
-reference images, send chat messages, follow the generation, and import and
-save images. Looking at the results and approving them stays with you, in
+reference images, send chat messages, track generation progress, and import
+and save images. Looking at the results and approving them stays with you, in
 Maskette's window.
 
-This is off until you turn it on. While it is on, Maskette answers
-`http://127.0.0.1:26275/` with this guide, so an AI agent can read it there.
+This is off until you turn it on. While it is on, Maskette serves this guide
+at `http://127.0.0.1:26275/`, so an AI agent can read it there.
 
 ## Turning it on
 
 1. In Maskette, open Settings → “Control from other apps” and check “Allow
    other apps to control Maskette”. An access key appears. It is shown only
-   this once; Maskette keeps nothing it could be read back from.
+   this once; Maskette does not keep a copy that can be shown again.
 2. For an AI agent such as Claude Code, press “Copy instructions for an AI
-   agent” and paste them into its chat. The agent reads this guide and helps
-   you save the key.
+   agent” and paste them into the agent's chat. The agent reads this guide
+   and helps you save the key.
 3. For a script of your own, save the key yourself, as described below.
 
 Give the key only to apps you trust. An app that has it can read every
@@ -31,7 +31,7 @@ messages. The key works only on this PC, while Maskette is running and the
 setting is on. It stays the same after a restart.
 
 - To stop for a while, clear the checkbox. Maskette stops listening at once;
-  checking it again brings back the same key.
+  checking it again re-enables the same key (it is not shown again).
 - If the key may have leaked, press “Create a new key”. The old key stops
   working for good.
 - “Reset all to defaults” turns the setting off and deletes the key.
@@ -114,10 +114,12 @@ Then, with Maskette's settings still open:
 4. If the clipboard history (`Win + V`) is on, the user deletes the key from
    it.
 
-An agent starts with step 3, as a key saved earlier may still work. It does
-everything here except pressing the buttons and clearing the history. It never
-asks for the key in the chat, and never runs `read` by itself, as that would
-print the key into the chat.
+After saving the script (if it is not already there), an agent starts with
+step 3, as a key saved earlier may still work; if it does not, the agent goes
+back to step 1. It does everything here except pressing the buttons and
+clearing the history. It never asks for the key in the chat, never runs `read`
+by itself, and never prints the key (for example with `echo` or `curl -v`), as
+command output appears in the chat.
 
 ## Rules for callers
 

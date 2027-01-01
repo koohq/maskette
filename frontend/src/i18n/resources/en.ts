@@ -482,13 +482,13 @@ const en: TranslationResource = {
       renewHint: "Creating a new key stops the old key from working.",
       agentCopy: "Copy instructions for an AI agent",
       agentHint:
-        "Paste them into the chat of an AI agent such as Claude Code. It then reads how to control Maskette and helps you save the access key.",
+        "Paste them into the chat of an AI agent such as Claude Code. It then reads the guide on how to control Maskette and helps you save the access key.",
       agentInstructions: [
         "Get ready to control Maskette, which is running on this PC.",
         "",
-        "1. Fetch {{address}}/ with curl or a similar tool and read the guide to the end. It needs no access key.",
+        "1. Fetch {{address}}/ with curl or a similar tool and read the guide to the end. No access key is needed to fetch it.",
         "2. Help me save the access key as the guide says. I will put it on the clipboard by pressing “Copy” in Maskette's settings, or “Create a new key” first if the key is no longer shown. Do not ask me to paste the key into the chat, and do not print it.",
-        "3. Save the steps as a skill so that you can do this next time too. Write down Maskette's address, how to read the saved key, and that you must read the guide again before each use. Do not put the key itself in it.",
+        "3. Save the steps as a skill so that you can control Maskette next time too. Write down Maskette's address, how to read the saved key, and that you must read the guide again before each use. Do not put the key itself in the skill.",
         "4. When you are ready, tell me briefly what you can do.",
       ].join("\n"),
       portInUse:

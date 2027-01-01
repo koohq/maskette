@@ -325,8 +325,8 @@ save images. This is off by default.
 1. In Settings, under “Control from other apps”, check “Allow other apps to
    control Maskette”. An access key appears. It is shown only once.
 2. For an AI agent such as Claude Code, press “Copy instructions for an AI
-   agent” and paste them into its chat. The agent reads how to control
-   Maskette and helps you save the access key.
+   agent” and paste them into the agent's chat. The agent reads the guide on
+   how to control Maskette and helps you save the access key.
 3. For a script of your own, copy the access key and save it where the
    script can read it.
 
