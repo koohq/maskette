@@ -59,6 +59,7 @@ keys too.
 | `pnpm release:copy` | Copy the latest built installer to `release/` again (Cargo may build outside the repository); `--notes <file>` puts release notes into `latest.json` |
 | `pnpm release:notes` | Draft the release notes for the version in `tauri.conf.json` into `release/notes-<version>.txt`: the `feat:` commits since the last release under "New" and the `fix:` commits under "Fixes". With something under "New", it also leaves a line to write in Japanese and in Chinese. `--since <ref>` starts after another tag or commit; `--force` drafts over an existing file |
 | `pnpm release:publish` | Publish the signed build, with the macOS and Linux builds of `bundle-other-os.yml`, as a GitHub release, after checking them, then wait until installed copies can find it (below) |
+| `pnpm models:watch` | Look at OpenRouter's model lists for new models that could do one of the app's roles, and for a default model that costs more, has an end date or is gone. It calls no model and needs no key. The workflow `model-watch.yml` runs it every Monday and opens an issue for what no earlier issue has said |
 | `pnpm lint` | Biome check |
 
 ## Releasing an update

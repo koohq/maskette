@@ -1,0 +1,37 @@
+name: Model watch
+
+# Looks at OpenRouter's model lists every week and opens an issue when there is
+# something to decide: new models that could do one of the app's roles, or a
+# default model that costs more, has an end date or is gone. It calls no model
+# and needs no key. Run it from the Actions tab to look at once.
+on:
+  schedule:
+    - cron: "17 0 * * 1" # Mondays, 09:17 in Japan
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Look for new models and changes to the defaults
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The script uses only what comes with Node, so nothing is installed.
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: node
+
+      - run: node scripts/model-watch.ts --open-issue
+        env:
+          GH_TOKEN: ${{ github.token }}
