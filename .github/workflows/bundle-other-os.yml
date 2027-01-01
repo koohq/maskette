@@ -48,7 +48,7 @@ jobs:
 
       # Node and Rust come from mise.toml; pnpm then switches itself to the
       # `packageManager` version in package.json.
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
           install_args: node pnpm rust
 
